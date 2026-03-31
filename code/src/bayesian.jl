@@ -1,0 +1,322 @@
+using DifferentialEquations, Interpolations, LinearAlgebra, Statistics
+
+# ---------------------------------------------------------------------------
+# Grid-based Bayesian data assimilation
+# (Al-Attar, Data Assimilation course notes)
+# ---------------------------------------------------------------------------
+
+"""
+    make_grid(traj; n_per_axis=50, margin=0.2)
+    -> (x1_nodes, x2_nodes, x3_nodes, dx)
+
+Build a 3D grid covering the attractor bounding box plus `margin` fraction padding.
+
+Returns:
+- `x1_nodes`, `x2_nodes`, `x3_nodes`: 1D node arrays (length n_per_axis each)
+- `dx`: tuple of grid spacings (dx1, dx2, dx3)
+"""
+function make_grid(traj; n_per_axis=50, margin=0.2)
+    lo = minimum(traj, dims=1)[1, :]
+    hi = maximum(traj, dims=1)[1, :]
+    span = hi .- lo
+    lo .-= margin .* span
+    hi .+= margin .* span
+    x1_nodes = LinRange(lo[1], hi[1], n_per_axis)
+    x2_nodes = LinRange(lo[2], hi[2], n_per_axis)
+    x3_nodes = LinRange(lo[3], hi[3], n_per_axis)
+    dx = (step(x1_nodes), step(x2_nodes), step(x3_nodes))
+    return x1_nodes, x2_nodes, x3_nodes, dx
+end
+
+"""
+    gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ, σ_prior=0.1)
+    -> Array{Float64, 3}
+
+Initialise a trivariate Gaussian prior PDF on the grid.
+`μ` is the 3-vector mean; `σ_prior` is the (isotropic) standard deviation.
+The array is normalised so that ∑ p × ΔV = 1.
+"""
+function gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ, σ_prior=0.1)
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+    p = Array{Float64}(undef, n1, n2, n3)
+    σ² = σ_prior^2
+    @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
+        d² = (x1_nodes[i] - μ[1])^2 + (x2_nodes[j] - μ[2])^2 + (x3_nodes[k] - μ[3])^2
+        p[i, j, k] = exp(-0.5 * d² / σ²)
+    end
+    # Normalise by grid quadrature
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    p ./= (sum(p) * dx1 * dx2 * dx3)
+    return p
+end
+
+"""
+    uniform_prior(x1_nodes, x2_nodes, x3_nodes) -> Array{Float64, 3}
+
+Uninformative (flat) prior: constant probability density across the entire grid.
+Normalised so that ∑ p × ΔV = 1.
+"""
+function uniform_prior(x1_nodes, x2_nodes, x3_nodes)
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+    p = ones(n1, n2, n3)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    p ./= (sum(p) * dx1 * dx2 * dx3)
+    return p
+end
+
+# ---------------------------------------------------------------------------
+# Augmented ODE for backward integration + log-Jacobian tracking
+# ---------------------------------------------------------------------------
+# State: [x₁, x₂, x₃, logJ]
+# Forward: dx/dt = f(x),  d(logJ)/dt = tr(J(x))
+# Backward (negate f and logJ ODE):
+#   dx/dt = -f(x),  d(logJ)/dt = -tr(J(x))
+# Then the pushforward density at grid point x_t is:
+#   p(x_t) = p_prev(x_0) * exp(-logJ)   [where logJ was accumulated backward]
+
+function _aug_backward!(du, u, p_sys, t)
+    # Unpack manually to avoid view allocation issues
+    x1, x2, x3 = u[1], u[2], u[3]
+    x_tmp = (x1, x2, x3)   # tuple for read-only access
+    # Backward ODE: du[1:3] = -f(x)
+    ex = exp(x1)
+    (; β₁, β₂, ρ, κ, v₀) = p_sys
+    spring = κ * (ex - v₀)
+    du[1] =  spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
+    du[2] =  spring
+    du[3] =  ρ * ex * (β₂ * x1 + x3)
+    # d(logJ)/dt under backward integration = -tr(J_forward(x))
+    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
+    J33 = -ρ * ex
+    du[4] = -(J11 + J33)   # = -tr(J) (backward sign)
+    return nothing
+end
+
+"""
+    predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_obs;
+                  abstol=1e-8, reltol=1e-8)
+
+Prediction step: push the PDF `p_prev` forward by `dt_obs` using backward
+ODE integration with Jacobian-determinant tracking.
+
+For each grid point x_t (at the new time):
+  1. Integrate backward by dt_obs → obtain pre-image x_0 and logJ
+  2. p_new[x_t] = interpolate(p_prev, x_0) * exp(-logJ)
+
+Mutates `p_new` in place. Uses `Threads.@threads` for parallelism.
+"""
+function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
+                       p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+
+    # Build interpolant for p_prev on the grid
+    itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_prev, Gridded(Linear()))
+    lo1, hi1 = x1_nodes[1], x1_nodes[end]
+    lo2, hi2 = x2_nodes[1], x2_nodes[end]
+    lo3, hi3 = x3_nodes[1], x3_nodes[end]
+
+    # Flatten grid indices for threading
+    n_total = n1 * n2 * n3
+    Threads.@threads for idx in 1:n_total
+        k = (idx - 1) ÷ (n1 * n2) + 1
+        rem1 = (idx - 1) % (n1 * n2)
+        j = rem1 ÷ n1 + 1
+        i = rem1 % n1 + 1
+
+        x_t = [x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0]
+        prob = ODEProblem(_aug_backward!, x_t, (0.0, dt_obs), p_sys)
+        sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false,
+                    verbose=false)
+        u_end = sol.u[end]
+        x0 = u_end[1:3]
+        logJ = u_end[4]
+
+        # Zero out density for grid points whose pre-image lies outside the grid.
+        # Clamping would contaminate the density estimate with boundary artefacts;
+        # zeroing is conservative but physically correct when the grid covers the
+        # support of the prior.
+        if x0[1] < lo1 || x0[1] > hi1 || x0[2] < lo2 || x0[2] > hi2 || x0[3] < lo3 || x0[3] > hi3
+            p_new[i, j, k] = 0.0
+        else
+            # Clamp logJ to prevent exp overflow from extremely unstable paths
+            logJ_safe = clamp(logJ, -30.0, 30.0)
+            p_new[i, j, k] = itp(x0[1], x0[2], x0[3]) * exp(-logJ_safe)
+        end
+    end
+
+    # Clip negatives (can arise from interpolation near zero)
+    p_new .= max.(p_new, 0.0)
+    # Normalise
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    total = sum(p_new) * dx1 * dx2 * dx3
+    total > 0 && (p_new ./= total)
+    return nothing
+end
+
+"""
+    analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
+                   y_obs, σ_obs)
+
+Analysis step: Bayes update with a scalar Gaussian observation of x₁.
+
+    p_post(x) ∝ L(x) × p_pred(x)
+    L(x) = exp(-0.5 * (y_obs - x₁)² / σ_obs²)
+
+Mutates `p_post` in place and normalises.
+"""
+function analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
+                        y_obs, σ_obs)
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+    inv2σ² = 0.5 / σ_obs^2
+    @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
+        L = exp(-inv2σ² * (y_obs - x1_nodes[i])^2)
+        p_post[i, j, k] = L * p_pred[i, j, k]
+    end
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    total = sum(p_post) * dx1 * dx2 * dx3
+    total > 0 && (p_post ./= total)
+    return nothing
+end
+
+"""
+    reanalysis(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
+               n_steps=10, abstol=1e-8, reltol=1e-8)
+    -> Array{Float64, 3}
+
+Push the final posterior `p_final` backward by total time `T_back` to obtain
+the posterior at the initial time.
+
+Uses `n_steps` sub-steps of `T_back/n_steps` each to avoid large single-step
+backward integrations, which cause pre-images to leave the grid and produce
+spiky artefacts in the reanalysis density.
+"""
+function reanalysis(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
+                    n_steps=10, abstol=1e-8, reltol=1e-8)
+    dt_step = T_back / n_steps
+    p_current = copy(p_final)
+    p_tmp = similar(p_current)
+    for _ in 1:n_steps
+        predict_step!(p_tmp, p_current, x1_nodes, x2_nodes, x3_nodes,
+                      p_sys, dt_step; abstol, reltol)
+        copy!(p_current, p_tmp)
+    end
+    return p_current
+end
+
+# ---------------------------------------------------------------------------
+# Diagnostics
+# ---------------------------------------------------------------------------
+
+"""
+    marginal_x1(p, x1_nodes, x2_nodes, x3_nodes) -> Vector{Float64}
+
+Marginalise the 3D PDF over x₂ and x₃, returning the 1D marginal on x₁.
+"""
+function marginal_x1(p, x1_nodes, x2_nodes, x3_nodes)
+    dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    return vec(sum(p, dims=(2, 3))) .* dx2 .* dx3
+end
+
+"""
+    posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
+    -> (μ, σ²) as 3-vectors
+
+Compute the mean and marginal variance of the PDF on the grid.
+"""
+function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dV = dx1 * dx2 * dx3
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+    μ = zeros(3)
+    for k in 1:n3, j in 1:n2, i in 1:n1
+        pv = p[i, j, k] * dV
+        μ[1] += x1_nodes[i] * pv
+        μ[2] += x2_nodes[j] * pv
+        μ[3] += x3_nodes[k] * pv
+    end
+    σ² = zeros(3)
+    for k in 1:n3, j in 1:n2, i in 1:n1
+        pv = p[i, j, k] * dV
+        σ²[1] += (x1_nodes[i] - μ[1])^2 * pv
+        σ²[2] += (x2_nodes[j] - μ[2])^2 * pv
+        σ²[3] += (x3_nodes[k] - μ[3])^2 * pv
+    end
+    return μ, σ²
+end
+
+"""
+    kl_divergence(p, q, x1_nodes, x2_nodes, x3_nodes; ε=1e-300) -> Float64
+
+KL divergence D_KL(p ‖ q) = ∫ p log(p/q) dV, evaluated on the shared grid.
+Both `p` and `q` must be normalised PDFs on the same grid. Returns 0 when p = 0.
+"""
+function kl_divergence(p, q, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dV  = dx1 * dx2 * dx3
+    kl  = 0.0
+    @inbounds for idx in eachindex(p)
+        pv = p[idx]
+        pv > ε || continue
+        kl += pv * log(pv / max(q[idx], ε)) * dV
+    end
+    return kl
+end
+
+"""
+    differential_entropy(p, x1_nodes, x2_nodes, x3_nodes; ε=1e-300) -> Float64
+
+Differential entropy H(p) = -∫ p log(p) dV, evaluated on the 3-D grid.
+"""
+function differential_entropy(p, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dV  = dx1 * dx2 * dx3
+    h   = 0.0
+    @inbounds for pv in p
+        pv > ε || continue
+        h -= pv * log(pv) * dV
+    end
+    return h
+end
+
+"""
+    attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes) -> Float64
+
+Estimate the differential entropy of the natural (SRB) measure on the attractor
+by binning the trajectory `traj` (3 × n_t matrix) into the grid as a histogram PDF.
+Used as the climate baseline H_∞ for predictability analysis.
+"""
+function attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes)
+    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    counts = zeros(n1, n2, n3)
+    for col in eachcol(traj)
+        i = clamp(round(Int, (col[1] - x1_nodes[1]) / dx1) + 1, 1, n1)
+        j = clamp(round(Int, (col[2] - x2_nodes[1]) / dx2) + 1, 1, n2)
+        k = clamp(round(Int, (col[3] - x3_nodes[1]) / dx3) + 1, 1, n3)
+        counts[i, j, k] += 1
+    end
+    dV = dx1 * dx2 * dx3
+    p_hist = counts ./ (sum(counts) * dV)
+    return differential_entropy(p_hist, x1_nodes, x2_nodes, x3_nodes)
+end
+
+"""
+    true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true, dx)
+    -> Float64  (0 to 1)
+
+Return the fraction of total probability mass in grid cells with PDF value
+below that at the nearest grid point to `x_true`. A value > 0.5 means the
+true state is in the top-50% probability region.
+"""
+function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    # Nearest grid index
+    i = clamp(round(Int, (x_true[1] - x1_nodes[1]) / dx1) + 1, 1, length(x1_nodes))
+    j = clamp(round(Int, (x_true[2] - x2_nodes[1]) / dx2) + 1, 1, length(x2_nodes))
+    k = clamp(round(Int, (x_true[3] - x3_nodes[1]) / dx3) + 1, 1, length(x3_nodes))
+    p_true = p[i, j, k]
+    # Fraction of mass below p_true
+    dV = dx1 * dx2 * dx3
+    frac_below = sum(p[p .< p_true]) * dV
+    return 1.0 - frac_below   # fraction at or above this density value
+end
