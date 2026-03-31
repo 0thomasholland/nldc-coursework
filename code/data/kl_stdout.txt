@@ -1,0 +1,9 @@
+Loading /Users/thomasholland/Documents/nldc-coursework/code/data/bayes_det.jld2...
+  Det KL range: 0.387 – 5.265
+  Saved figE2a_kl_det.png
+Loading /Users/thomasholland/Documents/nldc-coursework/code/data/bayes_sde.jld2...
+  SDE KL range: 0.349 – 5.27
+  Saved figE2b_kl_sde.png
+  Saved figE2c_kl_comparison.png
+
+=== KL analysis complete ===
