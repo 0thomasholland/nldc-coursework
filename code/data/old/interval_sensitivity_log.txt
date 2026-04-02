@@ -1,0 +1,66 @@
+Threads available: 8
+Lyapunov time τ_L = 199.48
+T_START_IDX = 1  (t = 400.0)
+
+Grid: 30³ = 27000 points
+  x₁: [-2.664, 3.58]
+Prior: N([0.0, 0.0, 0.0], 1.5²I)
+
+━━━ dt_obs = 1  (0.00501 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=0.1
+  [Grid] RMSE=0.0609  spread=0.0341  z-std=5.5772  skill=0.442
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0248  spread=0.037  z-std=0.6491  rank=0.5
+
+━━━ dt_obs = 2  (0.01 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=0.2
+  [Grid] RMSE=0.0619  spread=0.0409  z-std=15.2689  skill=0.415
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0532  spread=0.0446  z-std=1.1494  rank=0.638
+
+━━━ dt_obs = 4  (0.0201 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=0.4
+  [Grid] RMSE=0.0502  spread=0.0346  z-std=5.5848  skill=0.244
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0448  spread=0.042  z-std=1.0425  rank=0.634
+
+━━━ dt_obs = 8  (0.0401 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=0.8
+  [Grid] RMSE=0.04  spread=0.0279  z-std=8.4275  skill=0.337
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0382  spread=0.0474  z-std=0.7941  rank=0.539
+
+━━━ dt_obs = 16  (0.0802 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=1.6
+  [Grid] RMSE=0.0458  spread=0.031  z-std=8.9699  skill=0.528
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0452  spread=0.0507  z-std=0.9272  rank=0.548
+
+━━━ dt_obs = 32  (0.16 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=3.2
+  [Grid] RMSE=0.0774  spread=0.0412  z-std=4.6133  skill=0.784
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=0.0583  spread=0.051  z-std=1.1499  rank=0.544
+
+━━━ dt_obs = 64  (0.321 τ_L) ━━━
+  [Grid] N_SUBSTEPS=10, dt_sub=6.4
+  [Grid] RMSE=0.0671  spread=0.0534  z-std=6.404  skill=0.799
+  [EnKF] N_ENS=200
+  [EnKF] RMSE=1.1615  spread=0.0473  z-std=64.176  rank=0.607
+
+Saved interval_sensitivity.jld2
+
+── Summary ──────────────────────────────────────────────────────────────
+  dt_obs  dt/τL     Grid RMSE  Grid spread  Grid z-std | EnKF RMSE  EnKF spread  EnKF z-std
+  1	0.00501	   0.0609     0.0341     5.5772 |    0.0248      0.037     0.6491
+  2	0.01	   0.0619     0.0409    15.2689 |    0.0532     0.0446     1.1494
+  4	0.0201	   0.0502     0.0346     5.5848 |    0.0448      0.042     1.0425
+  8	0.0401	     0.04     0.0279     8.4275 |    0.0382     0.0474     0.7941
+  16	0.0802	   0.0458      0.031     8.9699 |    0.0452     0.0507     0.9272
+  32	0.16	   0.0774     0.0412     4.6133 |    0.0583      0.051     1.1499
+  64	0.321	   0.0671     0.0534      6.404 |    1.1615     0.0473     64.176
+
+--- Plotting ---
+Saved fig6_interval_sensitivity.png
+
+=== Interval sensitivity study complete ===

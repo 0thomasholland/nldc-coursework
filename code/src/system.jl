@@ -11,6 +11,7 @@ struct SpringSliderParams
     κ::Float64
     v₀::Float64
     σ::Float64   # noise amplitude (0 for deterministic)
+    ν::Float64   # radiation damping (0 for quasistatic)
 end
 
 """
@@ -36,9 +37,9 @@ end
 
 Construct a `SpringSliderParams` with κ computed from the critical stiffness formula.
 """
-function make_params(; β₁=1.0, β₂=0.84, ρ=0.048, κ_prime=0.8544, v₀=1.0, σ=0.0)
+function make_params(; β₁=1.0, β₂=0.84, ρ=0.048, κ_prime=0.8544, v₀=1.0, σ=0.0, ν=0.0)
     κ = compute_kappa(β₁, β₂, ρ, κ_prime)
-    return SpringSliderParams(β₁, β₂, ρ, κ, v₀, σ)
+    return SpringSliderParams(β₁, β₂, ρ, κ, v₀, σ, ν)
 end
 
 # ---------------------------------------------------------------------------
@@ -48,19 +49,24 @@ end
 """
     ode!(du, u, p, t)
 
-In-place RHS for the two-state-variable quasi-static spring-slider:
+In-place RHS for the two-state-variable spring-slider with radiation damping:
 
-    ẋ₁ = -κ(eˣ¹ - v₀) + eˣ¹[x₁(β₁-1) + x₂ - x₃] + ρeˣ¹(β₂x₁ + x₃)
-    ẋ₂ = -κ(eˣ¹ - v₀)
+    ẋ₁ = [-κ(eˣ¹ - v₀) + eˣ¹(x₁(β₁-1) + x₂ - x₃) + ρeˣ¹(β₂x₁ + x₃)] / (1 + νeˣ¹)
+    ẋ₂ = -κ(eˣ¹ - v₀) - νeˣ¹ẋ₁
     ẋ₃ = -ρeˣ¹(β₂x₁ + x₃)
+
+ν=0 recovers the quasistatic limit. The denominator (1 + νeˣ¹) bounds velocity
+growth during slip events, preventing divergence (Rice 1993).
 """
 function ode!(du, u, p::SpringSliderParams, t)
     x₁, x₂, x₃ = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ, v₀) = p
+    (; β₁, β₂, ρ, κ, v₀, ν) = p
     ex = exp(x₁)
     spring = κ * (ex - v₀)
-    du[1] = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
-    du[2] = -spring
+    A = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    D = 1 + ν * ex
+    du[1] = A / D
+    du[2] = -spring - ν * ex * du[1]
     du[3] = -ρ * ex * (β₂ * x₁ + x₃)
     return nothing
 end
@@ -85,41 +91,64 @@ end
 """
     jacobian_f(u, p) -> SMatrix{3,3,Float64}
 
-Analytical Jacobian of the ODE right-hand side.
+Analytical Jacobian of the ODE right-hand side with radiation damping ν.
 
-J₁₁ = eˣ¹[-κ + (1+x₁)(β₁-1) + x₂ - x₃ + ρβ₂(1+x₁) + ρx₃]
-J₁₂ = eˣ¹
-J₁₃ = eˣ¹(ρ - 1)
-J₂₁ = -κeˣ¹,  J₂₂ = 0,  J₂₃ = 0
-J₃₁ = -ρeˣ¹(β₂(1+x₁) + x₃),  J₃₂ = 0,  J₃₃ = -ρeˣ¹
+With D = 1 + νeˣ¹ and ẋ₁ = A/D:
+
+J₁₁ = (J₁₁⁰ - νeˣ¹ẋ₁) / D,   J₁₂ = eˣ¹/D,   J₁₃ = eˣ¹(ρ-1)/D
+J₂₁ = J₂₁⁰ - νeˣ¹(ẋ₁ + J₁₁),  J₂₂ = -νe²ˣ¹/D,  J₂₃ = -νe²ˣ¹(ρ-1)/D
+J₃₁ = -ρeˣ¹(β₂(1+x₁) + x₃),   J₃₂ = 0,          J₃₃ = -ρeˣ¹
+
+where J₁₁⁰ = eˣ¹[-κ + (1+x₁)(β₁-1) + x₂ - x₃ + ρβ₂(1+x₁) + ρx₃] and
+J₂₁⁰ = -κeˣ¹ are the quasistatic terms. ν=0 recovers the original Jacobian.
 """
 function jacobian_f(u, p::SpringSliderParams)
     x₁, x₂, x₃ = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ) = p
+    (; β₁, β₂, ρ, κ, v₀, ν) = p
     ex = exp(x₁)
-    J11 = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
-    J12 = ex
-    J13 = ex * (ρ - 1)
-    J21 = -κ * ex
-    J31 = -ρ * ex * (β₂ * (1 + x₁) + x₃)
-    J33 = -ρ * ex
+    # Quasistatic Jacobian entries
+    J11_qs = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
+    J21_qs = -κ * ex
+    J31    = -ρ * ex * (β₂ * (1 + x₁) + x₃)
+    J33    = -ρ * ex
+    # Radiation damping correction
+    D   = 1 + ν * ex
+    A   = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    dx1 = A / D
+    J11 = (J11_qs - ν * ex * dx1) / D
+    J12 = ex / D
+    J13 = ex * (ρ - 1) / D
+    J21 = J21_qs - ν * ex * (dx1 + J11)
+    J22 = -ν * ex * J12     # = -νe²ˣ¹/D
+    J23 = -ν * ex * J13     # = -νe²ˣ¹(ρ-1)/D
     return @SMatrix [J11 J12 J13;
-                     J21 0.0 0.0;
+                     J21 J22 J23;
                      J31 0.0 J33]
 end
 
 """
     trace_jac(u, p) -> Float64
 
-Scalar trace of the Jacobian: tr(∂f/∂x) = J₁₁ - ρeˣ¹.
+Scalar trace of the Jacobian: tr(∂f/∂x) = J₁₁ + J₂₂ + J₃₃.
 Used for Jacobian determinant tracking in the DA prediction step.
+
+With radiation damping D = 1 + νeˣ¹:
+    J₁₁ = (J₁₁⁰ - νeˣ¹ẋ₁) / D
+    J₂₂ = -νe²ˣ¹ / D
+    J₃₃ = -ρeˣ¹
 """
 function trace_jac(u, p::SpringSliderParams)
     x₁, x₂, x₃ = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ) = p
+    (; β₁, β₂, ρ, κ, v₀, ν) = p
     ex = exp(x₁)
-    J11 = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
-    return J11 - ρ * ex
+    J11_qs = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
+    D   = 1 + ν * ex
+    A   = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    dx1 = A / D
+    J11 = (J11_qs - ν * ex * dx1) / D
+    J22 = -ν * ex * ex / D
+    J33 = -ρ * ex
+    return J11 + J22 + J33
 end
 
 # ---------------------------------------------------------------------------

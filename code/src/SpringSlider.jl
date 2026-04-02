@@ -18,12 +18,13 @@ export
     autocorr_zero, theiler_window, correlation_dimension,
     # bayesian.jl
     make_grid, gaussian_prior, predict_step!, analysis_step!, reanalysis,
-    marginal_x1, posterior_mean_var, true_state_quantile,
+    marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
     # enkf.jl
     init_ensemble, enkf_predict!, enkf_analysis!,
     ensemble_mean_var, enkf_rank_fraction,
     # plots.jl
     plot_timeseries, plot_attractor, plot_lyapunov,
-    plot_sde_ensemble, plot_assimilation, plot_interval_sensitivity
+    plot_sde_ensemble, plot_assimilation, plot_interval_sensitivity,
+    plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_forecast_skill_horizon
 
 end

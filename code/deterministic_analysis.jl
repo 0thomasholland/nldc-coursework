@@ -37,7 +37,7 @@ tlog(args...) = (Base.println(args...); Base.println(_log_io, args...); flush(_l
 # ---------------------------------------------------------------------------
 # Parameters
 # ---------------------------------------------------------------------------
-p = make_params()
+p = make_params()   # quasistatic (ν=0): pure Becker (2000) two-state spring-slider
 tlog("Parameters:")
 tlog("  β₁ = $(p.β₁),  β₂ = $(p.β₂),  ρ = $(p.ρ)")
 tlog("  κ  = $(round(p.κ, digits=6))  (κ' = 0.8544)")

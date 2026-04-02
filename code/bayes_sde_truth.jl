@@ -63,6 +63,7 @@ end
 # ---------------------------------------------------------------------------
 p_det = make_params()
 const σ_SDE = 0.01        # SDE noise amplitude (0.5% of attractor extent ≈ Gualandi level)
+const ν_RAD = 0.001       # small radiation damping — consistent with deterministic run (~1% effect)
 const N_OBS = 40
 const DT_OBS = 4          # same as Section 3
 const σ_OBS = 0.05
@@ -75,7 +76,7 @@ const DT_SUB = DT_OBS / N_SUBSTEPS
 # Generate SDE truth trajectory
 # ---------------------------------------------------------------------------
 tlog("\n--- Generating SDE truth trajectory (σ = $σ_SDE) ---")
-p_sde = make_params(; σ=σ_SDE)
+p_sde = make_params(; σ=σ_SDE, ν=ν_RAD)
 
 # Use same observation window as Section 3: auto-detect a slip event and
 # start the window ~3 obs intervals before it.

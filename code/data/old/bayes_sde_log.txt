@@ -1,0 +1,158 @@
+Threads available: 8
+[ Info: Loaded Section 3 results for comparison ]
+
+--- Generating SDE truth trajectory (σ = 0.01) ---
+T_START_IDX = 195  (t = 419.4)
+  SDE truth x₁ at obs times: [-0.546, 0.235, 1.878, -0.014, -1.056, -1.471, -1.587, -1.589, -1.499, -1.275, -0.89, -0.177, 1.185, 0.646, -0.747, -1.228, -1.401, -1.416, -1.285, -1.052, -0.625, 0.16, 1.626, 0.197, -0.892, -1.277, -1.399, -1.383, -1.253, -1.022, -0.554, 0.235, 1.609, 0.158, -0.873, -1.212, -1.316, -1.287, -1.169, -0.893]
+
+Grid: 50³ = 125000 points
+Initial prior: μ_prior = [0.0, 0.0, 0.0],  σ = 1.5
+  (SDE true initial state: [-0.9797, -0.0941, -0.2492])
+
+--- Prediction-Analysis loop (SDE truth, deterministic model) ---
+  Observation 1 / 40  (t = 423.4)
+    Post mean x₁ = -0.5203,  std = 0.0507
+    SDE true x₁  = -0.5465,  skill = 0.654,  KL = 2.7664
+  Observation 2 / 40  (t = 427.4)
+    Post mean x₁ = 0.1381,  std = 0.0345
+    SDE true x₁  = 0.2345,  skill = 0.936,  KL = 3.959
+  Observation 3 / 40  (t = 431.4)
+    Post mean x₁ = 1.8926,  std = 0.0557
+    SDE true x₁  = 1.8777,  skill = 0.408,  KL = 3.8754
+  Observation 4 / 40  (t = 435.4)
+    Post mean x₁ = -0.0488,  std = 0.0639
+    SDE true x₁  = -0.0144,  skill = 0.349,  KL = 0.8599
+  Observation 5 / 40  (t = 439.4)
+    Post mean x₁ = -1.0132,  std = 0.0339
+    SDE true x₁  = -1.0557,  skill = 0.463,  KL = 0.9559
+  Observation 6 / 40  (t = 443.4)
+    Post mean x₁ = -1.5279,  std = 0.0393
+    SDE true x₁  = -1.4708,  skill = 0.276,  KL = 1.4914
+  Observation 7 / 40  (t = 447.4)
+    Post mean x₁ = -1.5307,  std = 0.0401
+    SDE true x₁  = -1.5875,  skill = 0.843,  KL = 0.6107
+  Observation 8 / 40  (t = 451.4)
+    Post mean x₁ = -1.5259,  std = 0.0337
+    SDE true x₁  = -1.5887,  skill = 0.903,  KL = 0.441
+  Observation 9 / 40  (t = 455.4)
+    Post mean x₁ = -1.5443,  std = 0.0526
+    SDE true x₁  = -1.4994,  skill = 0.287,  KL = 0.7462
+  Observation 10 / 40  (t = 459.4)
+    Post mean x₁ = -1.2233,  std = 0.0592
+    SDE true x₁  = -1.2747,  skill = 0.199,  KL = 1.3707
+  Observation 11 / 40  (t = 463.4)
+    Post mean x₁ = -0.8644,  std = 0.0443
+    SDE true x₁  = -0.8896,  skill = 0.105,  KL = 1.3666
+  Observation 12 / 40  (t = 467.4)
+    Post mean x₁ = -0.2207,  std = 0.0498
+    SDE true x₁  = -0.1771,  skill = 0.671,  KL = 1.6658
+  Observation 13 / 40  (t = 471.4)
+    Post mean x₁ = 1.1352,  std = 0.0514
+    SDE true x₁  = 1.1853,  skill = 0.113,  KL = 2.3814
+  Observation 14 / 40  (t = 475.4)
+    Post mean x₁ = 0.71,  std = 0.064
+    SDE true x₁  = 0.6456,  skill = 0.388,  KL = 1.2989
+  Observation 15 / 40  (t = 479.4)
+    Post mean x₁ = -0.859,  std = 0.0485
+    SDE true x₁  = -0.7469,  skill = 0.677,  KL = 1.3656
+  Observation 16 / 40  (t = 483.4)
+    Post mean x₁ = -1.198,  std = 0.0639
+    SDE true x₁  = -1.2278,  skill = 0.096,  KL = 0.8038
+  Observation 17 / 40  (t = 487.4)
+    Post mean x₁ = -1.3757,  std = 0.0419
+    SDE true x₁  = -1.4006,  skill = 0.017,  KL = 0.847
+  Observation 18 / 40  (t = 491.4)
+    Post mean x₁ = -1.4212,  std = 0.0553
+    SDE true x₁  = -1.4158,  skill = 0.03,  KL = 0.3354
+  Observation 19 / 40  (t = 495.4)
+    Post mean x₁ = -1.2956,  std = 0.0571
+    SDE true x₁  = -1.2851,  skill = 0.033,  KL = 0.8669
+  Observation 20 / 40  (t = 499.4)
+    Post mean x₁ = -1.1423,  std = 0.0369
+    SDE true x₁  = -1.0525,  skill = 0.962,  KL = 1.2147
+  Observation 21 / 40  (t = 503.4)
+    Post mean x₁ = -0.674,  std = 0.0625
+    SDE true x₁  = -0.625,  skill = 0.027,  KL = 1.2576
+  Observation 22 / 40  (t = 507.4)
+    Post mean x₁ = 0.0376,  std = 0.0523
+    SDE true x₁  = 0.1601,  skill = 0.614,  KL = 1.7689
+  Observation 23 / 40  (t = 511.4)
+    Post mean x₁ = 1.7186,  std = 0.0626
+    SDE true x₁  = 1.6258,  skill = 0.064,  KL = 2.774
+  Observation 24 / 40  (t = 515.4)
+    Post mean x₁ = 0.1789,  std = 0.0592
+    SDE true x₁  = 0.1971,  skill = 0.169,  KL = 1.25
+  Observation 25 / 40  (t = 519.4)
+    Post mean x₁ = -0.8849,  std = 0.0332
+    SDE true x₁  = -0.8922,  skill = 0.029,  KL = 1.0016
+  Observation 26 / 40  (t = 523.4)
+    Post mean x₁ = -1.2679,  std = 0.0339
+    SDE true x₁  = -1.2772,  skill = 0.022,  KL = 0.9671
+  Observation 27 / 40  (t = 527.4)
+    Post mean x₁ = -1.4282,  std = 0.0591
+    SDE true x₁  = -1.3989,  skill = 0.016,  KL = 0.6162
+  Observation 28 / 40  (t = 531.4)
+    Post mean x₁ = -1.4077,  std = 0.0452
+    SDE true x₁  = -1.3828,  skill = 0.02,  KL = 0.4768
+  Observation 29 / 40  (t = 535.4)
+    Post mean x₁ = -1.2301,  std = 0.0561
+    SDE true x₁  = -1.2526,  skill = 0.019,  KL = 1.0466
+  Observation 30 / 40  (t = 539.4)
+    Post mean x₁ = -1.07,  std = 0.064
+    SDE true x₁  = -1.0218,  skill = 0.012,  KL = 0.9325
+  Observation 31 / 40  (t = 543.4)
+    Post mean x₁ = -0.6045,  std = 0.0486
+    SDE true x₁  = -0.5542,  skill = 0.674,  KL = 1.4747
+  Observation 32 / 40  (t = 547.4)
+    Post mean x₁ = 0.2599,  std = 0.0374
+    SDE true x₁  = 0.235,  skill = 0.069,  KL = 2.0565
+  Observation 33 / 40  (t = 551.4)
+    Post mean x₁ = 1.6344,  std = 0.0572
+    SDE true x₁  = 1.6095,  skill = 0.226,  KL = 2.4876
+  Observation 34 / 40  (t = 555.4)
+    Post mean x₁ = 0.2337,  std = 0.0567
+    SDE true x₁  = 0.1576,  skill = 0.499,  KL = 1.6059
+  Observation 35 / 40  (t = 559.4)
+    Post mean x₁ = -0.8859,  std = 0.0342
+    SDE true x₁  = -0.8728,  skill = 0.063,  KL = 1.0172
+  Observation 36 / 40  (t = 563.4)
+    Post mean x₁ = -1.1959,  std = 0.0639
+    SDE true x₁  = -1.2116,  skill = 0.09,  KL = 0.6269
+  Observation 37 / 40  (t = 567.4)
+    Post mean x₁ = -1.2673,  std = 0.0319
+    SDE true x₁  = -1.3162,  skill = 0.047,  KL = 0.8468
+  Observation 38 / 40  (t = 571.4)
+    Post mean x₁ = -1.2558,  std = 0.0288
+    SDE true x₁  = -1.2867,  skill = 0.051,  KL = 0.5329
+  Observation 39 / 40  (t = 575.4)
+    Post mean x₁ = -1.2328,  std = 0.0536
+    SDE true x₁  = -1.1695,  skill = 0.529,  KL = 0.4998
+  Observation 40 / 40  (t = 579.4)
+    Post mean x₁ = -0.9193,  std = 0.0596
+    SDE true x₁  = -0.8934,  skill = 0.07,  KL = 1.2954
+
+--- Reanalysis (expected to fail with SDE truth) ---
+  Reanalysis mean x₁   = -0.0402
+  True SDE initial x₁  = -0.9797
+  Det initial x₁       = -0.9797
+  NOTE: reanalysis should be broader/displaced vs Section 3
+
+--- Comparison ---
+  Mean skill (det. truth, Sec 3): 0.371
+  Mean skill (SDE truth,  Sec 4): 0.293
+  Mean post. var x₁ (det.): 0.00195
+  Mean post. var x₁ (SDE): 0.00256
+
+--- Figure B: DA snapshots (SDE truth) ---
+  Saved figE2b_kl_sde.png
+  Saved fig5c_da_snapshots_sde.png
+
+--- Plotting ---
+  Posterior z-scores: [-0.516, 2.801, -0.267, 0.538, -1.254, 1.452, -1.416, -1.862, 0.853, -0.869, -0.57, 0.876, 0.975, -1.007, 2.309, -0.466, -0.594, 0.099, 0.183, 2.434, 0.785, 2.345, -1.482, 0.307, -0.222, -0.274, 0.495, 0.551, -0.401, 0.754, 1.034, -0.664, -0.436, -1.341, 0.383, -0.247, -1.536, -1.072, 1.182, 0.434]
+  Prior    z-scores: [0.515, 1.52, 1.87, 0.795, -0.119, -0.764, 0.305, -0.654, -0.552, 0.524, -0.367, -0.129, 0.349, 0.31, -0.327, 0.471, -0.248, -0.099, 0.366, -0.05, 0.417, -0.051, 0.816, 1.103, 0.119, -0.151, -0.06, 0.38, 0.262, -0.433, 0.2, -0.08, 0.628, 0.833, -0.169, 0.194, -0.013, -0.275, -0.252, 0.526]
+  Saved assimilation and reanalysis figures
+  Saved tracking skill comparison figure
+  Saved z-score KDE figure
+  Saved bayes_sde.jld2
+
+=== Section 4 complete ===

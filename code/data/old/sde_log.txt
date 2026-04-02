@@ -1,0 +1,25 @@
+[ Info: Loading deterministic trajectory ]
+
+--- Running SDE ensembles  (t ∈ [400.0, 800.0], saveat=0.1) ---
+  σ = 0.005  (200 trajectories, 8 threads)...
+    Mean ensemble spread (std x₁): 0.4261
+  σ = 0.01  (200 trajectories, 8 threads)...
+    Mean ensemble spread (std x₁): 0.7213
+  σ = 0.02  (200 trajectories, 8 threads)...
+    Mean ensemble spread (std x₁): 0.8251
+  Deterministic: 44 events,  mean interval = 80.39
+
+--- Plotting ---
+  Saved fig3_sde_ensemble.png
+  Saved fig3b_recurrence.png
+
+--- Generating 3D divergence plot ---
+  Saved fig3c_divergence_3d.png
+  Saved fig3d_sde_spread.png
+
+--- Phase-plane distribution push ---
+  Running 500 trajectories (σ=0.01, 8 threads)...
+  Saved fig3e_phase_push.png
+  Saved sde_ensembles.jld2
+
+=== Section 2 complete ===
