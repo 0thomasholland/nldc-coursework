@@ -1,0 +1,121 @@
+Threads available: 8
+Lyapunov time τ_L = 199.477
+Total deterministic trajectory: t ∈ [400.0, 4000.0]
+
+--- Detecting stick-slip events ---
+Assimilation events (15):
+  Event 1: t = 432.4
+  Event 2: t = 512.9
+  Event 3: t = 593.1
+  Event 4: t = 673.8
+  Event 5: t = 754.0
+  Event 6: t = 834.4
+  Event 7: t = 914.7
+  Event 8: t = 995.2
+  Event 9: t = 1075.5
+  Event 10: t = 1156.1
+  Event 11: t = 1236.3
+  Event 12: t = 1316.8
+  Event 13: t = 1397.0
+  Event 14: t = 1477.7
+  Event 15: t = 1557.9
+Future events (10):
+  Event 1: t = 1638.2
+  Event 2: t = 1718.7
+  Event 3: t = 1798.9
+  Event 4: t = 1879.6
+  Event 5: t = 1959.8
+  Event 6: t = 2040.1
+  Event 7: t = 2120.6
+  Event 8: t = 2200.9
+  Event 9: t = 2281.4
+  Event 10: t = 2361.7
+
+Total observations: 75  (15 events × 5 per burst)
+Assimilation window: t ∈ [428.4, 1561.9]
+
+Assimilation grid: 50³  x₁ ∈ [-2.66, 3.58]
+Forecast grid:     30³
+
+Climatological std of x₁: 0.9788
+
+============================================================
+  CASE: ODE truth
+============================================================
+Using deterministic truth trajectory
+
+Initial prior: N(0, σ=1.5)
+
+--- Assimilation phase ---
+  Event 1 / 15  (t = 432.4)  post.mean = 2.656  true x₁ = 2.626
+  Event 2 / 15  (t = 512.9)  post.mean = 2.343  true x₁ = 2.345
+  Event 3 / 15  (t = 593.1)  post.mean = 2.687  true x₁ = 2.672
+  Event 4 / 15  (t = 673.8)  post.mean = 2.299  true x₁ = 2.259
+  Event 5 / 15  (t = 754.0)  post.mean = 2.618  true x₁ = 2.54
+  Event 6 / 15  (t = 834.4)  post.mean = 2.441  true x₁ = 2.501
+  Event 7 / 15  (t = 914.7)  post.mean = 2.579  true x₁ = 2.576
+  Event 8 / 15  (t = 995.2)  post.mean = 2.442  true x₁ = 2.443
+  Event 9 / 15  (t = 1075.5)  post.mean = 2.635  true x₁ = 2.656
+  Event 10 / 15  (t = 1156.1)  post.mean = 2.29  true x₁ = 2.291
+  Event 11 / 15  (t = 1236.3)  post.mean = 2.47  true x₁ = 2.602
+  Event 12 / 15  (t = 1316.8)  post.mean = 2.418  true x₁ = 2.388
+  Event 13 / 15  (t = 1397.0)  post.mean = 2.809  true x₁ = 2.688
+  Event 14 / 15  (t = 1477.7)  post.mean = 2.075  true x₁ = 2.235
+  Event 15 / 15  (t = 1557.9)  post.mean = 2.465  true x₁ = 2.486
+Assimilation complete.
+
+Interpolating posterior to forecast grid (30³)...
+  Interpolation done. Total mass on forecast grid: 1.179646
+
+--- Forecast phase (no observations) ---
+Forecast window: t ∈ [1561.9, 2366.7]
+Forecast complete.  403 steps.
+  Skill horizon: 38.0 time units  (0.19 Lyapunov times)
+
+============================================================
+  CASE: SDE truth
+============================================================
+Generating SDE truth (σ = 0.01) ...
+  SDE solved: 19454 saved steps
+
+Initial prior: N(0, σ=1.5)
+
+--- Assimilation phase ---
+  Event 1 / 15  (t = 432.4)  post.mean = 2.28  true x₁ = 2.324
+  Event 2 / 15  (t = 512.9)  post.mean = 1.786  true x₁ = 1.734
+  Event 3 / 15  (t = 593.1)  post.mean = 1.602  true x₁ = 1.604
+  Event 4 / 15  (t = 673.8)  post.mean = 1.535  true x₁ = 1.468
+  Event 5 / 15  (t = 754.0)  post.mean = 2.432  true x₁ = 2.363
+  Event 6 / 15  (t = 834.4)  post.mean = 2.082  true x₁ = 2.159
+  Event 7 / 15  (t = 914.7)  post.mean = 3.253  true x₁ = 3.228
+  Event 8 / 15  (t = 995.2)  post.mean = -1.135  true x₁ = -1.268
+  Event 9 / 15  (t = 1075.5)  post.mean = -0.37  true x₁ = -0.342
+  Event 10 / 15  (t = 1156.1)  post.mean = 0.57  true x₁ = 0.531
+  Event 11 / 15  (t = 1236.3)  post.mean = 0.381  true x₁ = 0.396
+  Event 12 / 15  (t = 1316.8)  post.mean = -2.154  true x₁ = -2.356
+  Event 13 / 15  (t = 1397.0)  post.mean = -0.374  true x₁ = -0.429
+  Event 14 / 15  (t = 1477.7)  post.mean = -0.223  true x₁ = -0.262
+  Event 15 / 15  (t = 1557.9)  post.mean = 0.579  true x₁ = 0.596
+Assimilation complete.
+
+Interpolating posterior to forecast grid (30³)...
+  Interpolation done. Total mass on forecast grid: 1.173277
+
+--- Forecast phase (no observations) ---
+Forecast window: t ∈ [1561.9, 2366.7]
+Forecast complete.  403 steps.
+  Skill horizon: 36.0 time units  (0.18 Lyapunov times)
+
+--- Saving results ---
+  Saved event_forecast.jld2
+
+--- Plotting ---
+  Saved figE_forecast_ode.png
+  Saved figE_forecast_sde.png
+  Saved figE_forecast_comparison.png
+  Saved figE_forecast_skill_horizon.png
+
+=== Event forecasting complete ===
+  ODE skill horizon: 38.0 time units  (0.19 τ_L)
+  SDE skill horizon: 36.0 time units  (0.18 τ_L)
+  Ratio SDE/ODE: 0.95

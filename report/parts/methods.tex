@@ -1,0 +1,151 @@
+% ----------------------------------------------------------------
+% Methods
+% ----------------------------------------------------------------
+
+\subsection{Deterministic spring-slider system}
+\label{sec:methods_det}
+
+The two-state-variable quasi-static spring-slider is governed by three coupled ODEs in the logarithmic slip-velocity and state variables $[x_1, x_2, x_3]$:
+
+\begin{align}
+\dot{x}_1 &= -\kappa(e^{x_1}-v_0) + e^{x_1}\bigl[x_1(\beta_1-1)+x_2-x_3\bigr] \nonumber\\
+&\quad{} + \rho e^{x_1}(\beta_2 x_1+x_3), \label{eq:ode1}\\
+\dot{x}_2 &= -\kappa(e^{x_1}-v_0), \label{eq:ode2}\\
+\dot{x}_3 &= -\rho e^{x_1}(\beta_2 x_1+x_3). \label{eq:ode3}
+\end{align}
+
+\begin{itemize}
+  \item \textbf{Parameters.} Following \citet{beckerDeterministicChaosTwo2000} and Gualandi (course notes), we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, and $\kappa' = 0.8544$ (yielding the physical stiffness $\kappa$ via the two critical stiffness values $\kappa_{\rm cr}^{(1)}=\beta_1-1$ and $\kappa_{\rm cr}^{(2)}$); $v_0=1$.
+
+  \item \textbf{Integration.} The system is integrated in Julia using \texttt{DifferentialEquations.jl} with the Vern9 adaptive solver (absolute and relative tolerances $10^{-10}$) from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient.
+
+  \item \textbf{Lyapunov spectrum.} The three Lyapunov exponents are computed by co-integrating the $3\times3$ tangent frame $Q$ alongside the trajectory \cite{benettinLyapunovCharacteristicExponents1980}.  $Q$ is QR re-orthonormalised every 1 time unit post-transient; the exponents are accumulated as $\lambda_i = \sum_k \log|R_{ii}^{(k)}| / T$. The Kaplan--Yorke dimension follows from the ordered spectrum: $D_{\rm KY} = j + \sum_{i=1}^{j}\lambda_i / |\lambda_{j+1}|$.
+
+  \item \textbf{Correlation dimension.} The Grassberger--Procaccia algorithm \cite{grassbergerMeasuringStrangenessStrange1983} is applied to a subsampled post-transient trajectory ($n=5000$ points).  The correlation integral $C(\varepsilon)$ is computed with and without a Theiler window (set from the first zero-crossing of the autocorrelation of $x_1$) to exclude temporally correlated pairs.  The dimension $d_2$ is estimated as the slope of $\log_{10}C$ vs $\log_{10}\varepsilon$ in the middle 50\% of the log--log scaling region.
+\end{itemize}
+
+
+\subsection{Stochastic extension}
+\label{sec:methods_sde}
+
+Following \citet{gualandiDeterministicStochasticChaos2023}, additive Gaussian white noise is applied to the log slip-velocity $x_1$ to represent unresolved stress perturbations:
+%
+\begin{equation}
+  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (1,0,0)^\top,
+\end{equation}
+%
+where $\sigma$ is the noise amplitude and $\mathrm{d}W$ is a scalar Wiener increment.
+
+\begin{itemize}
+  \item \textbf{Solver.} The SDE is integrated with the EulerHeun scheme (\texttt{StochasticDiffEq.jl}), fixed step $\Delta t = 10^{-3}$, saving every 0.1 time units.  All ensemble members share the same on-attractor initial condition (the first post-transient point of the deterministic trajectory).
+
+  \item \textbf{Ensemble.} An ensemble of 200 trajectories is simulated in parallel (Julia multi-threading) at three noise amplitudes $\sigma \in \{5\times10^{-3},\,10^{-2},\,2\times10^{-2}\}$ over $t\in[400,\,800]$.
+
+  \item \textbf{Diagnostics.} Ensemble spread is quantified by the mean standard deviation of $x_1$ across members.  Stick-slip events are identified by upward threshold crossings of $x_1 = 2$; inter-event intervals are pooled across all ensemble members to compare recurrence statistics against the deterministic baseline.
+
+  \item \textbf{Phase-space distribution push.} To visualise how an initial point mass spreads over the attractor under stochastic forcing, 500 trajectories are integrated at $\sigma=10^{-2}$ from a single on-attractor seed, with snapshots of the 3D cloud saved at $\Delta t = 1,\,20,\,40,\,60,\,90$ time units.
+\end{itemize}
+
+
+\subsection{Bayesian data assimilation: deterministic truth}
+\label{sec:methods_da_det}
+
+We implement the grid-based exact Bayesian framework of \citet{al-attarDa380QCES_data_assimilation2026} directly in Julia.  The state-space PDF is represented on a regular $50^3$ grid covering the attractor bounding box with a 20\% margin in each dimension.
+
+\begin{itemize}
+  \item \textbf{Initial prior.} A trivariate isotropic Gaussian $\mathcal{N}(\mathbf{0},\,\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$ is placed on the grid, deliberately centred away from the true initial state to test whether the filter can converge from an uninformative prior.
+
+  \item \textbf{Prediction step (push-forward).}  For each grid point $\mathbf{x}_t$ at the new observation time, the pre-image $\mathbf{x}_0$ is found by integrating the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$) with $\Delta t_{\rm obs}/10 = 0.4$ sub-steps. The log-Jacobian determinant $\log|J|$ is accumulated simultaneously via the scalar auxiliary ODE $\mathrm{d}(\log|J|)/\mathrm{d}t = -\mathrm{tr}(\partial f/\partial\mathbf{x})$ during backward integration. The pushed-forward density is then $p_t(\mathbf{x}_t) = p_{t-1}(\mathbf{x}_0)\exp(\log|J|)$, with trilinear interpolation for off-node pre-images. Grid points whose pre-image falls outside the grid are assigned zero density.
+
+  \item \textbf{Analysis step.}  Synthetic observations of $x_1$ alone are generated by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise ($\sigma_{\rm obs}=0.05$) to the true deterministic trajectory at $N_{\rm obs}=40$ equally spaced observation times, chosen so that a stick-slip event falls within the window. The posterior is obtained by pointwise multiplication of the prior by the Gaussian likelihood and renormalisation.
+
+  \item \textbf{Tracking skill.}  At each analysis step, the fraction of total probability mass below the density value at the nearest grid point to the true state is recorded as a skill score $q \in [0,1]$; $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
+
+  \item \textbf{Reanalysis.}  The final posterior is propagated backward by $T_{\rm back} = N_{\rm obs}\Delta t_{\rm obs} = 160$ time units in $N_{\rm steps}=10$ backward sub-steps, yielding the smoothed initial-state PDF for comparison with the original prior.
+\end{itemize}
+
+
+\subsection{Bayesian data assimilation: SDE truth with deterministic forward model} \label{sec:methods_da_sde}
+
+The assimilation of Section~\ref{sec:methods_da_det} is repeated with truth data generated by the SDE ($\sigma_{\rm SDE}=10^{-2}$), while the forward model in the prediction step remains purely deterministic.  All grid, prior, and observation settings are identical to those of Section~\ref{sec:methods_da_det} to isolate the effect of model error.
+
+\begin{itemize}
+  \item \textbf{SDE truth trajectory.}  A single SDE realisation is integrated (EulerHeun, $\mathrm{d}t = 5\times10^{-4}$) from the same on-attractor starting point, and $x_1$ is observed with noise ($\sigma_{\rm obs}=0.05$) at the same 40 times used in the deterministic-truth experiment (Section~\ref{sec:methods_da_det}).
+
+  \item \textbf{Model error.}  The deterministic prediction step cannot recover the stochastic increments accumulated by the true trajectory between observations. This is quantified by comparing the tracking skill and posterior variance between the two experiments.
+
+  \item \textbf{Reanalysis failure.}  Because the backward deterministic flow does not invert the SDE path, the reanalysis posterior is expected to be broader and mis-centred relative to the true initial state, in contrast to the deterministic-truth case.
+
+  \item \textbf{Diagnostics.}  Posterior and prior z-scores, $z_n = (x_{1,\rm true}^{(n)} - \mu_{\rm post}^{(n)}) / \sigma_{\rm post}^{(n)}$, are computed at each analysis step for both experiments and compared via kernel density estimation to assess calibration.
+\end{itemize}
+
+
+\subsection{Observation interval sensitivity and Ensemble Kalman Filter}
+\label{sec:methods_sensitivity}
+
+To investigate how filter performance degrades as the observation interval grows from sub- to super-Lyapunov timescales, the experiment of Section~\ref{sec:methods_da_det} is repeated across seven observation intervals $\Delta t_{\rm obs} \in \{1,\,2,\,4,\,8,\,16,\,32,\,64\}$ time units ($0.005$--$0.32\,\tau_L$). For computational efficiency the grid is reduced to $30^3$ nodes. Two filters are compared at each interval using identical noisy observations of the same deterministic truth trajectory:
+
+\begin{itemize}
+  \item \textbf{Grid-based Bayesian filter.}  The push-forward and Bayes-update scheme of Section~\ref{sec:methods_da_det} is applied with $N_{\rm sub}=10$ sub-steps of $\Delta t_{\rm obs}/10$ each.  The same uninformative Gaussian prior $\mathcal{N}(\mathbf{0},\,1.5^2 I)$ is used at the start of each experiment.
+
+  \item \textbf{Ensemble Kalman Filter (EnKF).}  A 200-member ensemble is initialised from the same $\mathcal{N}(\mathbf{0},\,1.5^2 I)$ prior and propagated by integrating each member through the deterministic ODE (Vern9, tolerances $10^{-8}$) over the full interval $\Delta t_{\rm obs}$ at each step. The perturbed-observations analysis update for the scalar observation $H=[1,0,0]$ is
+ %
+ \begin{align}
+   \mathbf{K} &= \mathbf{P}^f \mathbf{H}^\top \bigl(\mathbf{H}\mathbf{P}^f\mathbf{H}^\top + \sigma_{\rm obs}^2\bigr)^{-1}, \label{eq:enkf} \\
+   \mathbf{x}_i^a &= \mathbf{x}_i^f + \mathbf{K}\bigl(y + \varepsilon_i - H\mathbf{x}_i^f\bigr), \quad \varepsilon_i \sim \mathcal{N}(0,\sigma_{\rm obs}^2), \nonumber
+ \end{align}
+ %
+ where $\mathbf{P}^f = \frac{1}{N-1}\mathbf{A}\mathbf{A}^\top$ is the sample forecast covariance from the $3\times N$ ensemble anomaly matrix $\mathbf{A}$. Since $H$ selects only the first state component, the $\mathbf{P}^f\mathbf{H}^\top$ cross-covariance reduces to a single column of $\mathbf{P}^f$, avoiding a full matrix multiply.
+\end{itemize}
+
+For each $\Delta t_{\rm obs}$ value, $N_{\rm obs}=20$ observations are assimilated. Filter performance is compared via mean RMSE of the posterior mean $x_1$, mean posterior spread (std~$x_1$), and the standard deviation of z-scores across all analysis steps (a well-calibrated filter should give z-score std $\approx 1$).
+
+
+\subsection{Bifurcation diagram over dimensionless stiffness $\kappa'$}
+\label{sec:methods_bifurcation}
+
+The dimensionless stiffness $\kappa'$ parametrises the distance from the second critical stiffness $\kappa_{\rm cr}^{(2)}$ at which the fixed-point equilibrium loses stability.  The default value $\kappa'=0.8544$ lies in the chaotic regime; the full bifurcation structure is revealed by sweeping $\kappa'\in[0.2,1.1]$.
+
+\begin{itemize}
+  \item \textbf{Sweep.}  1000 values of $\kappa'$ uniformly spaced in $[0.2,1.1]$ are evaluated in parallel (Julia multi-threading). For each, the ODE is integrated (Vern9, tolerances $10^{-8}$) for $t\in[0,3000]$ with \texttt{saveat}=0.05, and the first 1000 time units are discarded as transient.
+
+  \item \textbf{Local maxima.}  Stick-slip and limit-cycle structure are captured by recording the value of $x_1$ at each local maximum of the post-transient trajectory.  Plotting these maxima against $\kappa'$ reveals the period-doubling cascade: periodic orbits appear as isolated horizontal bands, period doublings as splitting of those bands, and chaos as a dense scatter.
+\end{itemize}
+
+
+\subsection{Information gain per observation: KL divergence}
+\label{sec:methods_kl}
+
+The per-step information gain is quantified by the Kullback--Leibler divergence from the prediction to the posterior on the $x_1$ marginal:
+\begin{equation}
+  D_{\rm KL}^{(n)} = \int p^{(n)}_{\rm post}(x_1)\,\log\frac{p^{(n)}_{\rm post}(x_1)}{p^{(n)}_{\rm pred}(x_1)}\,\mathrm{d}x_1 \;\geq\; 0,
+  \label{eq:kl}
+\end{equation}
+where $p^{(n)}_{\rm pred}$ is the pushed-forward prior immediately before the $n$-th observation and $p^{(n)}_{\rm post}$ is the Bayes-updated posterior.  A large $D_{\rm KL}^{(n)}$ indicates that the $n$-th observation substantially reshapes the prior; a value near zero indicates an observation that is already consistent with the current prior and adds little new information.  The $x_1$-marginal KL is computed directly from the saved marginal density vectors and is a lower bound (by the data-processing inequality) to the full 3-D KL.
+
+
+\subsection{Predictability horizon via entropy growth}
+\label{sec:methods_predictability}
+
+A localised distribution is initialised as an isotropic Gaussian $\mathcal{N}(\mu_0, \sigma_{\rm init}^2 I)$ with $\sigma_{\rm init}=0.05$ centred on an on-attractor point and discretised onto a $30^3$ grid.  The prediction push-forward operator is then applied repeatedly without any analysis step, advancing the PDF in time steps of $\Delta t = 5$ (approximately $0.025\,\tau_L$) for a total forecast horizon of $4\,\tau_L$.
+
+The differential entropy $H(t) = -\int p(\mathbf{x},t)\log p(\mathbf{x},t)\,\mathrm{d}^3\mathbf{x}$ is computed on the grid at each step.  For a chaotic system, the uncertainty grows initially at rate
+\begin{equation}
+  \frac{\mathrm{d}H}{\mathrm{d}t} \approx \lambda_1 \label{eq:entropy_growth}
+\end{equation}
+(the leading Lyapunov exponent), then saturates at the \emph{climate entropy} $H_\infty$ — the entropy of the attractor measure, estimated by binning the long deterministic trajectory as a histogram on the same grid.  The predictability horizon $T^\star$ is defined as the lead time at which $H(T^\star) = H_0 + (1-e^{-1})(H_\infty - H_0)$, i.e.\ the $1/e$-saturation time.  This is compared with $\tau_L$ and with the observation interval at which filter skill degrades in Section~\ref{sec:methods_sensitivity}.
+
+\subsection{Event-triggered Bayesian forecasting}
+\label{sec:methods_event_forecast}
+
+A variant observation strategy concentrates measurements near detected stick-slip events. This mimics seismic networks that trigger on mainshock detection and record high-rate data around peak slip velocity.
+
+\begin{itemize}
+  \item \textbf{Event detection.}  Local maxima of $x_1 \geq 2.0$ in the post-transient deterministic trajectory are identified automatically; the peak of each event (maximum $x_1$ within a sliding window) is marked as the event time.  The first $N_{\rm obs, events} = 15$ events in the deterministic trajectory are selected as assimilation targets.
+
+  \item \textbf{Burst observations.}  For each detected event at time $t_{\rm event}$, five observations are collected within a window of approximately $\pm 4$ time units: at $t_{\rm event} - 4, -2, 0, +2, +4$ (with exact times slightly offset to match grid node positions). The observation noise is $\mathcal{N}(0, \sigma_{\rm obs}^2)$ with $\sigma_{\rm obs} = 0.05$, identical to the fixed-interval experiments.
+
+  \item \textbf{Assimilation and forecast.}  The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) is applied to all 75 burst observations ($N_{\rm obs, events} \times 5$) assimilated over the assimilation window. A $50^3$ grid is used during assimilation; the final posterior is interpolated to a coarser $30^3$ grid for computational efficiency. The posterior is then propagated forward without further observations over the next $N_{\rm forecast} = 10$ events, with sub-steps of $\Delta t_{\rm sub} = 2.0$ time units.
+
+  \item \textbf{Forecast diagnostics.}  At each forecast sub-step, the posterior mean and spread of $x_1$ are recorded, as is the probability $P(x_1 > 2.0)$ (the predicted likelihood of ongoing slip). The forecast skill horizon is defined as the lead time at which the absolute error $|\mu_{\rm forecast}(t) - x_1^{\rm true}(t)|$ exceeds the climatological standard deviation of $x_1$ on the attractor (the natural variability scale of the system).
+\end{itemize}

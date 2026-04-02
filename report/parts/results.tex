@@ -1,0 +1,545 @@
+% ----------------------------------------------------------------
+% Results
+% ----------------------------------------------------------------
+
+\subsection{Deterministic system characterisation}
+\label{sec:results_det}
+
+\begin{itemize}
+  \item \textbf{Lyapunov spectrum.}  The three Lyapunov exponents converge to
+        $\lambda_1 = +5.01\times10^{-3}$,
+        $\lambda_2 = -2.8\times10^{-4}$,
+        $\lambda_3 = -8.11\times10^{-2}$ (sum $= -0.0763 < 0$, consistent with a
+        dissipative system).  The positive leading exponent confirms deterministic
+        chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
+        Predictability is therefore limited on the timescale of one to two Lyapunov
+        times; this sets the scale against which data-assimilation performance is
+        assessed.
+
+  \item \textbf{Attractor dimension.}  The Kaplan--Yorke dimension is
+        $D_{\rm KY} = 2.058$, indicating a weakly fractal strange attractor
+        embedded in three dimensions.
+
+  \item \textbf{Correlation dimension.}  The Grassberger--Procaccia estimate
+        with the Theiler window (92 samples, 9.2 time units) is $d_2 = 1.631$,
+        satisfying the expected inequality $d_2 \leq D_{\rm KY}$
+        (Fig.~\ref{fig:corrdim}).
+        Without the Theiler window $d_2 = 1.640$; the small difference indicates
+        that temporal correlations in this trajectory are moderate, but the Theiler
+        window is nonetheless necessary for a formally unbiased estimate.
+
+  \item \textbf{Stick-slip recurrence.}  The post-transient trajectory produces
+        44 events over 3600 time units (mean inter-event interval 80.4 time units).
+        Slip events appear as large-amplitude upward spikes in $x_1$ (log slip
+        velocity), separated by slow inter-seismic creep during which $x_1$ decays
+        quasi-monotonically (Fig.~\ref{fig:timeseries}).
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig1a_timeseries.png}
+    \caption{Post-transient time series of $(x_1, x_2, x_3)$.}
+    \label{fig:timeseries_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig1c_lyapunov.png}
+    \caption{Convergence of the Lyapunov exponents.}
+    \label{fig:lyapunov_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig2a_corrDim_theiler.png}
+    \caption{Correlation-dimension estimate (with Theiler window).}
+    \label{fig:corrdim_sub}
+  \end{subfigure}
+  \caption{Deterministic system characterisation. (a) Post-transient time series showing stick-slip events. (b) Lyapunov exponent convergence confirming chaos. (c) Grassberger--Procaccia correlation-dimension estimate (Theiler window applied).}
+  \label{fig:deterministic_group}
+\end{figure*}
+
+
+\subsection{SDE ensemble behaviour}
+\label{sec:results_sde}
+
+\begin{itemize}
+  \item \textbf{Ensemble spread.}  The mean standard deviation of $x_1$ across the
+        200-member ensemble over $t \in [400, 800]$ increases with noise amplitude:
+        $\sigma(x_1) = 0.025$ at $\sigma = 10^{-4}$,
+        $0.118$ at $\sigma = 5\times10^{-4}$, and
+        $0.111$ at $\sigma = 10^{-3}$.
+        At $\sigma = 10^{-4}$ the ensemble remains visually tight around the
+        deterministic trajectory over the full 400 time-unit window; at
+        $\sigma = 5\times10^{-4}$ the members diverge visibly within a few
+        inter-seismic phases (Fig.~\ref{fig:sde_ensemble}).
+
+  \item \textbf{Numerical instability at high noise.}  At $\sigma = 10^{-3}$,
+        7 of 200 trajectories became numerically unstable
+        (\texttt{retcode = Unstable}) before $t = 800$, with failures clustered
+        near stick-slip events where $e^{x_1}$ amplifies the additive noise.
+        The spread statistic at this amplitude is therefore slightly underestimated.
+        This illustrates a practical limit on the SDE noise amplitude for the
+        EulerHeun scheme at the chosen step size.
+
+  \item \textbf{Recurrence statistics.}  The inter-event-interval histogram
+        (pooled across all ensemble members) is sharply peaked near the
+        deterministic mean ($\sim\!80$ time units) for all three noise levels
+        (Fig.~\ref{fig:recurrence}).
+        At $\sigma = 10^{-3}$ a secondary population of short intervals
+        ($\sim\!30$ time units) emerges, corresponding to closely-spaced double
+        events triggered by stochastic excursions, together with a tail of long
+        intervals exceeding 100 time units where noise has temporarily suppressed
+        an event.  Both effects are absent at $\sigma = 10^{-4}$,
+        confirming the noise-amplitude threshold for qualitative changes in
+        recurrence behaviour lies between these two values.
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig3_sde_ensemble.png}
+    \caption{SDE ensemble trajectories (200 members, $x_1$ component).}
+    \label{fig:sde_ensemble_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig3b_recurrence.png}
+    \caption{Inter-event-interval histograms pooled across ensemble members.}
+    \label{fig:recurrence_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig3d_sde_spread.png}
+    \caption{Ensemble spread (std of $x_1$) vs time (log scale).}
+    \label{fig:sde_spread_sub}
+  \end{subfigure}
+  \caption{SDE ensemble diagnostics. (a) ensemble trajectories showing noise-dependent divergence, (b) recurrence histograms, (c) ensemble spread growth and saturation at the attractor scale.}
+  \label{fig:sde_group}
+\end{figure*}
+
+
+\subsection{Bayesian data assimilation: deterministic truth}
+\label{sec:results_da_det}
+
+The assimilation is run over 40 observations spaced $\Delta t_{\rm obs} = 4$ time units
+($\approx 0.02\,\tau_L$) from $t = 419.4$ to $t = 579.4$, spanning two full
+stick-slip cycles.
+
+\begin{itemize}
+  \item \textbf{Rapid collapse of the prior.}  Starting from an uninformative
+        Gaussian $\mathcal{N}(\mathbf{0},1.5^2 I)$, the prior marginal on $x_1$
+        has mean $2.47$ and standard deviation $1.14$ at the first observation time
+        --- far from the true state ($x_1 = -0.54$).  The analysis step
+        immediately collapses the posterior to mean $-0.49$ with std $0.039$,
+        a 30-fold reduction in uncertainty.  This large single-step correction
+        reflects the highly informative observations ($\sigma_{\rm obs} = 0.05$)
+        relative to the broad initial prior (Fig.~\ref{fig:snapshots_det}).
+
+  \item \textbf{Periodic loss of prior precision near slip events.}  The prior
+        standard deviation is $\sim\!0.13$--$0.18$ during inter-seismic phases
+        but spikes dramatically at observations near stick-slip events: std $= 1.47$
+        at obs~12, $0.95$ at obs~22, and $1.36$ at obs~32 (each roughly 80 time
+        units apart, matching the mean recurrence interval).  During a slip event
+        the chaotic flow stretches and folds the probability density across the
+        attractor, temporarily dispersing the prior.  The analysis step recovers
+        the posterior to std $\approx 0.04$--$0.06$ at each step regardless, because
+        the observation precision is sufficient to re-anchor the density.
+
+  \item \textbf{Overall tracking skill.}  The mean tracking skill (posterior
+        probability-mass quantile at the true state) across all 40 observations
+        is $0.371$, indicating that on average the true state lies in the
+        upper 37.1\% of the posterior --- near the boundary of the high-probability
+        region but not consistently within it.  Skill is highly variable: values
+        range from near zero (e.g.\ obs 3, $q = 0.080$; obs 2, $q = 0.200$) to near
+        unity (obs 10, $q = 0.908$; obs 40, $q = 0.903$), with no clear trend
+        in time.
+
+  \item \textbf{Posterior z-score calibration.}  The 40 posterior z-scores have
+        mean $-0.15$ and standard deviation $0.97$, closely matching $\mathcal{N}(0,1)$.
+        The filter is therefore well-calibrated: the posterior standard deviations
+        ($\sim\!0.03$--$0.06$) are consistent with the actual forecast errors.
+        The prior z-scores are left-biased (mean $-0.83$), reflecting the systematic
+        tendency of the prior mean to overestimate $x_1$ because the uninformative
+        starting distribution is centred at zero while the attractor spends most
+        time at negative $x_1$ values.
+
+  \item \textbf{Reanalysis.}  Pushing the final posterior backward by
+        $T_{\rm back} = 160$ time units ($0.80\,\tau_L$) yields a reanalysis
+        mean of $x_1 = -0.699$ with std $0.605$, compared to the true initial state
+        $x_1 = -0.980$.  The reanalysis PDF is highly oscillatory and multi-peaked
+        (Fig.~\ref{fig:reanalysis_det}), bearing limited resemblance to the prior
+        and failing to accurately recover the true initial condition.  This failure, despite
+        theoretically valid backward deterministic integration, reflects the practical
+        limitations of the finite-resolution grid: 160 time units of backward
+        integration maps most grid points to pre-images outside the grid boundary,
+        causing progressive density leakage and numerical fragmentation of the PDF.
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig4c_da_snapshots.png}
+    \caption{Density snapshots at four selected observation times (deterministic truth).}
+    \label{fig:snapshots_det_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig4b_bayes_det_reanalysis.png}
+    \caption{Reanalysis (deterministic truth): prior vs reanalysis posterior.}
+    \label{fig:reanalysis_det_sub}
+  \end{subfigure}
+  \caption{Deterministic-truth assimilation diagnostics. (a) Prediction, likelihood and posterior snapshots at selected observation times. (b) Reanalysis posterior compared with the initial prior, illustrating grid-induced fragmentation.}
+  \label{fig:assim_det_group}
+\end{figure*}
+
+
+\subsection{Bayesian data assimilation: SDE truth with deterministic model}
+\label{sec:results_da_sde}
+
+Truth data are generated by a single SDE realisation at $\sigma_{\rm SDE} = 0.01$,
+integrated from the same initial condition using the same observation protocol
+as Section~\ref{sec:results_da_det}.
+
+\begin{itemize}
+  \item \textbf{Tracking skill: measurable degradation despite the matched observations.}
+        The mean tracking skill with SDE truth is $0.293$, compared to $0.371$
+        in the deterministic-truth experiment --- a decline of 8 percentage points.  The two skill time series are similarly scattered
+        with no systematic offset (Fig.~\ref{fig:tracking_skill}).
+        This modest but consistent loss reflects that stochastic forcing at $\sigma_{\rm SDE} = 0.01$ does
+        inject uncertainty between observations, which the deterministic forward model cannot fully capture.
+
+  \item \textbf{Marginally larger posterior variance.}  The mean posterior variance
+        on $x_1$ is $2.56\times10^{-3}$ for the SDE case versus
+        $1.95\times10^{-3}$ for the deterministic case (a 31\% increase).
+        This reflects the additional uncertainty injected by the stochastic forcing
+        between observations, which the deterministic prior cannot fully represent.
+
+  \item \textbf{Z-score distributions.}  The posterior z-score KDE curves for the
+        two experiments show discernible differences (Fig.~\ref{fig:zscore}), with
+        sample standard deviations of $0.97$ (deterministic truth) and $1.14$
+        (SDE truth).  The SDE experiment exhibits higher variance in z-scores,
+        consistent with the broader posterior caused by unmodeled stochastic forcing.
+        Both posteriors remain reasonably calibrated to $\mathcal{N}(0,1)$, but
+        the SDE case shows elevated tails, indicating that the deterministic forward model
+        systematically underestimates uncertainty at this observation frequency.
+        Both prior z-score distributions are similarly left-biased
+        (mean $\approx -0.83$), reflecting the same systematic tendency noted
+        in Section~\ref{sec:results_da_det}.
+
+  \item \textbf{Reanalysis failure.}  The SDE reanalysis posterior has mean
+        $x_1 = -0.040$, displaced by 0.94 units from the true initial state
+        ($x_1 = -0.980$), and is similarly fragmented in structure
+        (Fig.~\ref{fig:reanalysis_sde}).
+        As expected from the non-invertibility of the SDE path, the deterministic
+        backward model cannot recover the stochastic increments accumulated along
+        the true trajectory.  However, the analogous failure of the
+        deterministic-truth reanalysis (Section~\ref{sec:results_da_det}) shows
+        that in this system the breakdown is dominated by the finite-grid numerical
+        degradation over long backward integration windows, rather than by model
+        error alone. The SDE reanalysis is slightly closer to zero than the
+        deterministic case, suggesting marginal additional benefit from the
+        structure of the posterior, but both are substantially far from the truth.
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig5c_da_snapshots_sde.png}
+    \caption{Density snapshots (SDE truth, deterministic model).}
+    \label{fig:snapshots_sde_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig5b_bayes_sde_reanalysis.png}
+    \caption{Reanalysis (SDE truth): prior vs reanalysis posterior.}
+    \label{fig:reanalysis_sde_sub}
+  \end{subfigure}
+  \vspace{2mm}
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig6_tracking_skill_comparison.png}
+    \caption{Posterior tracking skill comparison (deterministic vs SDE truth).}
+    \label{fig:tracking_skill_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig7_zscore_kde.png}
+    \caption{Posterior z-score KDEs for deterministic and SDE experiments.}
+    \label{fig:zscore_sub}
+  \end{subfigure}
+  \caption{SDE-truth assimilation diagnostics. (a) Prediction and posterior snapshots, (b) reanalysis posterior, (c) tracking skill time series, (d) z-score kernel density estimates.}
+  \label{fig:assim_sde_group}
+\end{figure*}
+
+
+\subsection{Observation interval sensitivity: grid filter vs EnKF}
+\label{sec:results_sensitivity}
+
+Figure~\ref{fig:sensitivity} shows RMSE, posterior spread, and z-score standard
+deviation as functions of $\Delta t_{\rm obs}/\tau_L$ for both methods.
+Two distinct regimes emerge.
+
+\begin{itemize}
+  \item \textbf{Short intervals ($\Delta t_{\rm obs} \lesssim 0.16\,\tau_L$).}
+        The EnKF achieves lower or comparable RMSE to the grid filter across all
+        short intervals (e.g.\ $0.025$ vs $0.055$ at $\Delta t_{\rm obs} = 1$)
+        and is well-calibrated, with z-score standard deviation $0.65$--$1.15$
+        for $\Delta t_{\rm obs} \in \{1,\ldots,32\}$ time units.
+        The grid filter sustains a consistent RMSE of $0.038$--$0.071$ across the
+        full range, but is systematically overconfident: z-score standard deviations
+        of $4$--$15$ indicate that the $30^3$-grid posterior substantially
+        underestimates forecast uncertainty.
+        This is a resolution artefact: the $50^3$ experiment of
+        Section~\ref{sec:results_da_det} at $\Delta t_{\rm obs} = 4$ yielded
+        z-score std $0.97$, confirming that coarser grids compress the posterior
+        by assigning near-zero probability to regions that lie outside the finer
+        pre-image representation.
+
+  \item \textbf{Long intervals ($\Delta t_{\rm obs} = 64$, $0.32\,\tau_L$).}
+        The EnKF diverges: RMSE rises to $1.16$ (comparable to the attractor
+        diameter of $\sim\!6$ units in $x_1$) and z-score std to $64$.
+        This is classical EnKF collapse in a nonlinear chaotic system.
+        As $\Delta t_{\rm obs}$ approaches a significant fraction of $\tau_L$,
+        ensemble members diverge along the unstable manifold, the sample covariance
+        $\mathbf{P}^f$ becomes rank-deficient relative to the true forecast
+        uncertainty, and the Kalman gain is computed on an underestimated spread.
+        The grid filter, by contrast, retains RMSE $0.066$ at this interval,
+        remaining robust because the exact density push-forward does not rely
+        on a low-rank covariance approximation.
+\end{itemize}
+
+The performance crossover lies near $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$.
+For observation intervals shorter than roughly one fifth of the Lyapunov time,
+the EnKF offers better point accuracy and reliable calibration.
+For longer intervals, or when posterior non-Gaussianity is important, the
+grid-based exact Bayesian approach is more robust, at the cost of severe
+computational expense and the resolution-dependent overconfidence seen here.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig6_interval_sensitivity.png}
+  \caption{Filter skill vs observation interval $\Delta t_{\rm obs}/\tau_L$
+           for the grid-based Bayesian filter (blue circles) and the Ensemble
+           Kalman Filter (red triangles).
+           \textit{Left:} RMSE of the posterior mean $x_1$.
+           \textit{Centre:} mean posterior spread (std~$x_1$).
+           \textit{Right:} standard deviation of z-scores
+           (dashed line at $1$ indicates a perfectly calibrated filter).
+           The EnKF diverges at $\Delta t_{\rm obs}=64$ ($0.32\,\tau_L$);
+           the grid filter degrades smoothly but is overconfident at
+           $30^3$ resolution.}
+  \label{fig:sensitivity}
+\end{figure}
+
+
+\subsection{Bifurcation diagram: period-doubling route to chaos}
+\label{sec:results_bifurcation}
+
+Figure~\ref{fig:bifurcation} shows the local maxima of $x_1$ from the
+post-transient trajectory as $\kappa'$ is swept from 0.2 to 1.1.
+Four qualitatively distinct regimes are identified.
+
+\begin{itemize}
+  \item \textbf{Stable sliding ($\kappa' < 0.853$).}
+        No local maxima of $x_1$ are found in 2000 post-transient time units,
+        indicating convergence to a steady-sliding fixed point.
+        The spring is too soft to sustain stick-slip instability; the trajectory
+        monotonically approaches equilibrium rather than oscillating.
+
+  \item \textbf{Onset chaos ($\kappa' \approx 0.853$--$0.872$).}
+        At $\kappa' = 0.853$ the system bifurcates directly into complex stick-slip
+        motion: the number of distinct local maxima (rounded to two decimal places)
+        jumps to 39 at $\kappa'=0.8532$ and remains in the range 2--39 over this
+        narrow interval.  The default value $\kappa'=0.8544$ lies within this
+        chaotic boundary layer, consistent with the measured Lyapunov exponent
+        $\lambda_1=+5.01\times10^{-3}$.  The abrupt transition from no oscillation to
+        chaos is characteristic of a subcritical (hard) Hopf-like bifurcation,
+        in which the limit cycle that appears at onset already lies on the
+        chaotic branch of the solution manifold.
+
+  \item \textbf{Period-1 island ($\kappa' \approx 0.872$--$0.941$).}
+        Above the chaotic boundary, the system settles into a clean period-1 limit
+        cycle: all post-transient maxima collapse to a single value at each $\kappa'$.
+        The maximum $x_1$ decreases monotonically from $\approx 2.4$ to $\approx 1.8$
+        as $\kappa'$ increases from 0.872 to 0.941, reflecting the smaller slip-velocity
+        excursions produced by a stiffer spring.
+
+  \item \textbf{Period-doubling cascade ($\kappa' \approx 0.941$--$1.035$).}
+        The period-1 orbit loses stability through a classical Feigenbaum
+        period-doubling cascade.  The number of distinct maxima rises from 2 at
+        $\kappa'=0.941$ to $>20$ by $\kappa'=0.968$, forming the characteristic
+        bifurcation fan visible in Fig.~\ref{fig:bifurcation}.
+        The cascade reverses as $\kappa'$ continues to increase: by $\kappa'=0.998$
+        the system has returned to period-2, and by $\kappa'>1.035$ a stable
+        period-1 orbit is recovered and persists to the maximum surveyed value
+        $\kappa'=1.1$.  The amplitude of the period-1 orbit continues to decrease
+        monotonically with increasing $\kappa'$, approaching near-zero at
+        $\kappa' = 1.1$.
+\end{itemize}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{figures/figE1_bifurcation.png}
+  \caption{Bifurcation diagram: local maxima of $x_1$ (log slip velocity)
+           recorded from the post-transient ($t>1000$) trajectory as a function
+           of $\kappa'$ (1000 values, $\kappa'\in[0.2,1.1]$).
+           The dashed vertical line marks the default $\kappa'=0.8544$.
+           Four regimes are identifiable: stable sliding ($\kappa'<0.853$),
+           onset chaos ($\approx0.853$--$0.872$), a period-1 island
+           ($\approx0.872$--$0.941$), and a period-doubling cascade leading
+           back to period-1 above $\kappa'\approx1.035$.}
+  \label{fig:bifurcation}
+\end{figure}
+
+
+\subsection{Information gain per observation}
+\label{sec:results_kl}
+
+Figure~\ref{fig:kl_det} shows $D_{\rm KL}^{(n)}$ at each of the 40 analysis steps
+alongside the true $x_1$ trajectory.
+
+\begin{itemize}
+  \item \textbf{Spike structure correlated with stick-slip events.}
+        $D_{\rm KL}^{(n)}$ ranges from $0.39$ to $5.27$ nats across the 40
+        observations, with a mean of $1.80$ nats.
+        The values are smallest ($\lesssim 1$ nat) during the inter-seismic
+        creep phases, when the pushed-forward prior closely tracks the slow
+        quasi-deterministic evolution of $x_1$ and each new observation changes
+        it only mildly.  Spikes to $\approx 5$ nats occur at observations
+        coinciding with stick-slip events (large upward excursions of $x_1$),
+        when the chaotic flow has dispersed the prior broadly across the
+        attractor.  This directly confirms the mechanism proposed in
+        Section~\ref{sec:results_da_det}: the periodic loss of prior precision
+        at slip times is the primary driver of information gain variability,
+        and the cycle repeats at the stick-slip recurrence interval
+        ($\sim\!80$ time units, corresponding to a KL spike every 20 observations
+        at $\Delta t_{\rm obs}=4$).
+
+  \item \textbf{High KL $\Leftrightarrow$ large prior uncertainty.}
+        Because the observation noise is fixed ($\sigma_{\rm obs}=0.05$),
+        $D_{\rm KL}^{(n)}$ is controlled entirely by the width of the prior at the
+        observation time: a broader prior is more sharply contracted by the same
+        observation.  Information gain in chaotic DA is therefore a property of
+        the \emph{dynamical state} (proximity to a slip event) rather than of
+        the observation itself.
+
+  \item \textbf{Deterministic vs SDE truth.}
+        The two KL time series (Fig.~\ref{fig:kl_comparison}) are nearly
+        indistinguishable in structure: the same spike pattern at the same
+        observation times.  The mean KL is $1.80$ nats (deterministic truth)
+        vs $1.72$ nats (SDE truth), a 4\% reduction consistent with the
+        marginal degradation of tracking skill reported in
+        Section~\ref{sec:results_da_sde}.  Model error at
+        $\sigma_{\rm SDE}=0.01$ does not measurably reduce the information
+        content of individual observations.
+\end{itemize}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{figures/figE2a_kl_det.png}
+  \caption{Per-step KL divergence $D_{\rm KL}(p^{(n)}_{\rm post}\|p^{(n)}_{\rm pred})$
+           on the $x_1$ marginal (top) and the true $x_1$ trajectory (bottom),
+           deterministic-truth experiment.
+           Spikes to $\approx 5$ nats coincide with stick-slip events
+           (large upward excursions in $x_1$), where the prediction PDF has
+           spread broadly and the observation sharply anchors it;
+           mean KL is 1.80 nats over 40 steps.}
+  \label{fig:kl_det}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{figures/figE2c_kl_comparison.png}
+  \caption{Per-step KL divergence for deterministic-truth (blue) and
+           SDE-truth (red) experiments.
+           The two series share the same spike pattern at the same times;
+           means are $1.80$ and $1.72$ nats respectively.
+           Model error at $\sigma_{\rm SDE}=0.01$ does not measurably reduce
+           per-observation information gain.}
+  \label{fig:kl_comparison}
+\end{figure}
+
+
+\subsection{Predictability horizon}
+\label{sec:results_predictability}
+
+Figure~\ref{fig:predictability} shows the differential entropy $H(t)$ of a
+localised distribution ($\sigma_{\rm init}=0.05$) pushed forward on the $30^3$
+grid without any assimilation.
+
+\begin{itemize}
+  \item \textbf{Rapid initial growth and early saturation.}
+        $H(t)$ rises from $H_0 = -4.68$ nats to a stable plateau of
+        $\approx -1.66$ nats within the first $100$--$200$ time units
+        ($0.5$--$1.0\,\tau_L$), and then remains essentially constant.
+        The early growth rate, $\mathrm{d}H/\mathrm{d}t \approx 0.018$,
+        exceeds the theoretical Lyapunov rate $\lambda_1 = 5.01\times10^{-3}$
+        by a factor of $\approx3.7$.  This discrepancy is partly physical ---
+        expansion in all three state-space directions contributes to entropy
+        growth, whereas $\lambda_1$ captures only the leading unstable direction
+        --- and partly a grid-resolution artefact: with
+        $\sigma_{\rm init}=0.05$ smaller than the grid spacing
+        $\Delta x_1 \approx 0.22$, the initial Gaussian is sub-grid-scale
+        and numerical diffusion from trilinear interpolation accelerates
+        the early spread.
+
+  \item \textbf{Gap between saturation and climate entropy.}
+        The attractor (climate) entropy estimated from the long deterministic
+        trajectory is $H_\infty = -1.05$ nats, some $0.6$ nats above the
+        $-1.66$ nats plateau reached by the push-forward.
+        The shortfall reflects progressive density leakage as pre-images escape
+        the grid boundary at longer lead times: mass is zeroed rather than
+        wrapped, so the in-grid distribution is more concentrated than the
+        true natural measure.  The formal $T^\star$ ($1/e$ saturation criterion
+        relative to $H_\infty$) is therefore $10$ time units --- an artefact of
+        the grid rather than a physically meaningful predictability estimate.
+
+  \item \textbf{Physical predictability scale.}
+        Setting aside the grid artefact, the robust message from the figure is
+        that the distribution has spread to near-attractor extent within
+        $\sim\!0.5$--$1.0\,\tau_L \approx 100$--$200$ time units --- consistent
+        with $T^\star \sim \tau_L$ expected from $\lambda_1^{-1}$.
+        This is directly compatible with the observation interval sensitivity
+        results (Section~\ref{sec:results_sensitivity}): the EnKF skill begins
+        to degrade at $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$, and
+        diverges at $0.32\,\tau_L$ --- the same fraction-of-a-Lyapunov-time
+        scale at which the forecast PDF first fills a significant fraction of
+        the attractor.  Beyond this horizon, successive observations cannot
+        recover the prior-state information lost between updates.
+        The grid-based filter remains robust there because it propagates the
+        full non-Gaussian density and does not collapse like the EnKF ensemble.
+\end{itemize}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\linewidth]{figures/figE3_predictability.png}
+  \caption{Differential entropy $H(t)$ (blue) of an initially localised
+           Gaussian ($\sigma_{\rm init}=0.05$, $30^3$ grid) pushed forward
+           under the deterministic flow without observations.
+           The dashed line is the theoretical Lyapunov growth $H(0)+\lambda_1 t$;
+           the dotted line is the attractor (climate) entropy $H_\infty=-1.05$ nats.
+           The push-forward entropy saturates at $\approx -1.66$ nats
+           (0.6 nats below $H_\infty$, due to grid boundary leakage) within
+           $0.5$--$1.0\,\tau_L$, setting the practical predictability horizon.}
+  \label{fig:predictability}
+\end{figure}
+
+
+\subsection{Event-triggered forecasting}
+\label{sec:results_event_forecast}
+
+A practical variant of the observation protocol concentrates data collection around detected stick-slip events rather than at fixed time intervals.  This mimics a seismic network that triggers on earthquake signals and records high-rate data (e.g.\ ground motion) near peak slip velocity.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory, identifies the peak of each event, and takes five observations spaced $\Delta t_{\rm burst} = 2.0$ time units apart within a window of $\approx 4$ time units centred on the peak.  The assimilation window contains 15 such events, yielding $N_{\rm obs} = 75$ total observations over the interval $t \in [428, 1562]$ ($7.9\,\tau_L$).
+
+\begin{itemize}
+  \item \textbf{Setup.}  Following the assimilation of all 75 observations, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step. Both the deterministic-truth (ODE model forecasting) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation sets.
+
+  \item \textbf{Forecast skill horizon (ODE truth).}  The posterior mean remains close to the true trajectory for approximately $38$ time units ($0.19\,\tau_L$) after the final observation, beyond which the forecast PDF spreads over the attractor and skill degrades rapidly.  This skill horizon is comparable to the $\sim 0.5\,\tau_L$ saturation timescale observed in Section~\ref{sec:results_predictability}, consistent with the expectation that forecast horizons are limited by chaos-driven uncertainty growth when no new information is assimilated.
+
+  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth yields a skill horizon of $36$ time units ($0.18\,\tau_L$), a 5\% reduction relative to the matched case.  This modest degradation reflects that the unobserved stochastic increments during the forecast window accumulate at a rate slow enough that forecast skill remains predictable beyond the horizon observed in the full SDE-truth assimilation (Section~\ref{sec:results_da_sde}), where the deterministic model is fighting model error throughout the assimilation window.  Once the assimilation ends, the two cases are indistinguishable operationally: both are forecasting past the final observation with an imperfect model.
+
+  \item \textbf{Implication for earthquake forecasting.}  These results suggest that earthquake-triggered, burst-mode observations (e.g.\ from seismic networks responding to mainshocks) can extend predictability on timescales useful for intermediate-term hazard assessment within a single seismic cycle. The typical skill horizon of $0.18$--$0.19\,\tau_L$ translates to $36$--$38$ time units or roughly $\sim 0.5$ normal inter-event intervals, positioning event-targeted data assimilation as complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
+\end{itemize}

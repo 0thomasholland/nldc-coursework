@@ -140,7 +140,7 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
         else
             # Clamp logJ to prevent exp overflow from extremely unstable paths
             logJ_safe = clamp(logJ, -30.0, 30.0)
-            p_new[i, j, k] = itp(x0[1], x0[2], x0[3]) * exp(-logJ_safe)
+            p_new[i, j, k] = itp(x0[1], x0[2], x0[3]) * exp(logJ_safe)
         end
     end
 
@@ -215,6 +215,26 @@ Marginalise the 3D PDF over x₂ and x₃, returning the 1D marginal on x₁.
 function marginal_x1(p, x1_nodes, x2_nodes, x3_nodes)
     dx2 = step(x2_nodes); dx3 = step(x3_nodes)
     return vec(sum(p, dims=(2, 3))) .* dx2 .* dx3
+end
+
+"""
+    event_probability(p, x1_nodes, x2_nodes, x3_nodes; threshold=2.0) -> Float64
+
+Compute the total probability mass where x₁ > `threshold` (i.e. the probability
+that the system is currently in a stick-slip / earthquake event).
+Returns a value in [0, 1].
+"""
+function event_probability(p, x1_nodes, x2_nodes, x3_nodes; threshold=2.0)
+    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dV  = dx1 * dx2 * dx3
+    prob = 0.0
+    @inbounds for k in 1:length(x3_nodes), j in 1:length(x2_nodes)
+        for i in 1:length(x1_nodes)
+            x1_nodes[i] > threshold || continue
+            prob += p[i, j, k] * dV
+        end
+    end
+    return prob
 end
 
 """

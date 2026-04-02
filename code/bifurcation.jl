@@ -30,12 +30,12 @@ tlog("Threads available: $(Threads.nthreads())")
 # ---------------------------------------------------------------------------
 # Sweep settings
 # ---------------------------------------------------------------------------
-const N_KAPPA    = 300
-const KAPPA_LO   = 0.50
-const KAPPA_HI   = 1.30
+const N_KAPPA    = 1000
+const KAPPA_LO   = 0.20
+const KAPPA_HI   = 1.10
 const T_TOTAL    = 3000.0
 const T_TRANSIENT = 1000.0  # discard this initial segment
-const SAVEAT     = 0.1
+const SAVEAT     = 0.05
 const U0         = [0.05, 0.0, 0.0]
 
 kappa_prime_vals = LinRange(KAPPA_LO, KAPPA_HI, N_KAPPA)

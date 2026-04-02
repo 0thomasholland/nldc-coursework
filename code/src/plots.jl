@@ -20,14 +20,21 @@ end
 """
     plot_timeseries(t, sol; outpath=nothing) -> Figure
 
-Four-panel figure: x₁(t), x₂(t), x₃(t) time series.
+Three-panel figure: x₁(t), x₂(t), x₃(t) time series. Cropped to post-transient window.
 """
 function plot_timeseries(t, sol; outpath=nothing)
     fig = Figure(; size=(1200, 800), fontsize=FONT_SIZE)
     labels = ["x₁ (log velocity)", "x₂ (state variable 1)", "x₃ (state variable 2)"]
+
+    # Crop to post-transient window where stick-slip is legible (t ≈ 400-650)
+    t_min, t_max = 400.0, 650.0
+    mask = (t .>= t_min) .& (t .<= t_max)
+    t_crop = t[mask]
+    sol_crop = sol[:, mask]
+
     for i in 1:3
         ax = Axis(fig[i, 1]; xlabel="t", ylabel=labels[i])
-        lines!(ax, t, sol[i, :]; linewidth=0.8, color=(:royalblue, 0.8))
+        lines!(ax, t_crop, sol_crop[i, :]; linewidth=0.8, color=(:royalblue, 0.8))
     end
     isnothing(outpath) || save(outpath, fig)
     return fig
@@ -418,16 +425,6 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath
     lines!(ax, xs, exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π);
         color=(:black, 0.4), linewidth=1.5, linestyle=:dot, label="N(0,1)")
 
-    # Rug marks (offset rows so they don't overlap)
-    scatter!(ax, z_pred_det, fill(-0.01, length(z_pred_det));
-        color=(:royalblue, 0.5), markersize=10, marker=:vline)
-    scatter!(ax, z_pred_sde, fill(-0.02, length(z_pred_sde));
-        color=(:crimson, 0.5), markersize=10, marker=:vline)
-    scatter!(ax, z_post_det, fill(-0.03, length(z_post_det));
-        color=:royalblue, markersize=10, marker=:vline)
-    scatter!(ax, z_post_sde, fill(-0.04, length(z_post_sde));
-        color=:crimson, markersize=10, marker=:vline)
-
     vlines!(ax, [0.0]; color=(:black, 0.2), linewidth=1)
     axislegend(ax; position=:lt)
     isnothing(outpath) || save(outpath, fig)
@@ -437,18 +434,20 @@ end
 """
     plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing) -> Figure
 
-Compare the posterior 'skill' (true-state quantile in posterior) across
-deterministic vs SDE truth conditions.
+Compare the posterior calibration via histograms of true-state quantiles:
+a well-calibrated filter produces uniform quantiles.
 """
 function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
     fig = Figure(; size=(900, 450), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="Observation time",
-        ylabel="True-state posterior quantile",
-        title="Tracking skill: deterministic vs SDE truth")
-    scatter!(ax, t_obs, skill_det; color=:royalblue, markersize=8, label="det. truth")
-    scatter!(ax, t_obs, skill_sde; color=:crimson, markersize=8, label="SDE truth")
-    hlines!(ax, [0.5]; color=:black, linestyle=:dash, linewidth=1)
-    axislegend(ax)
+    ax = Axis(fig[1, 1]; xlabel="True-state posterior quantile",
+        ylabel="Count",
+        title="Posterior calibration: deterministic vs SDE truth")
+
+    edges = 0:0.1:1
+    hist!(ax, skill_det; bins=edges, color=(:royalblue, 0.6), label="det. truth", alpha=0.7)
+    hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE truth", alpha=0.7)
+
+    axislegend(ax; position=:rt)
     isnothing(outpath) || save(outpath, fig)
     return fig
 end
@@ -685,22 +684,15 @@ events where the observation is most informative.
 """
 function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
                              title="", outpath=nothing)
-    fig = Figure(; size=(1000, 580), fontsize=FONT_SIZE)
+    fig = Figure(; size=(1000, 350), fontsize=FONT_SIZE)
     title_sfx = isempty(title) ? "" : " — $title"
 
     ax_kl = Axis(fig[1, 1];
-        xlabel = "Observation time  t",
+        xlabel = "Observation time",
         ylabel = "D_KL(post ‖ prior)",
-        title  = "Information gain per observation$title_sfx")
+        title  = "Per-observation information gain$title_sfx")
     lines!(ax_kl,  t_obs, kl_vals; color=(:royalblue, 0.5), linewidth=1.5)
     scatter!(ax_kl, t_obs, kl_vals; color=:royalblue, markersize=8)
-
-    ax_x1 = Axis(fig[2, 1];
-        xlabel = "Observation time  t",
-        ylabel = "true x₁",
-        title  = "True log slip velocity (stick-slip events appear as spikes)")
-    lines!(ax_x1,   t_obs, x_true_x1; color=:crimson, linewidth=1.5)
-    scatter!(ax_x1, t_obs, x_true_x1; color=:crimson, markersize=6)
 
     isnothing(outpath) || save(outpath, fig)
     return fig
@@ -735,6 +727,298 @@ function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
         label="Attractor entropy H_∞")
 
     axislegend(ax; position=:lt)
+    isnothing(outpath) || save(outpath, fig)
+    return fig
+end
+
+# ---------------------------------------------------------------------------
+# Extension: Event-based forecasting
+# ---------------------------------------------------------------------------
+
+"""
+    plot_event_forecast_heatmap(
+        t_obs_all, t_forecast, event_times, future_event_times,
+        p_event_assimilation, p_event_forecast,
+        mean_x1_assim, std_x1_assim, mean_x1_forecast, std_x1_forecast,
+        x1_true_assim, x1_true_forecast, x1f_nodes, marg_x1_forecast,
+        σ_climate, T_skill_horizon;
+        title="", outpath=nothing) -> Figure
+
+Four-panel figure for event-based forecast skill:
+  1. P(x₁ > 2) vs time (assimilation + forecast);  true event markers.
+  2. Posterior mean ± 1-std x₁ vs time;  true x₁ overlaid.
+  3. Heatmap of marginal p(x₁) vs forecast lead time;  true x₁ in red.
+  4. |mean x₁ - true x₁| vs lead time; σ_climate baseline; skill horizon.
+"""
+function plot_event_forecast_heatmap(
+        t_obs_all, t_forecast, event_times, future_event_times,
+        p_event_assimilation, p_event_forecast,
+        mean_x1_assim, std_x1_assim,
+        mean_x1_forecast, std_x1_forecast,
+        x1_true_assim, x1_true_forecast,
+        x1f_nodes, marg_x1_forecast,
+        σ_climate, T_skill_horizon;
+        title="", outpath=nothing, max_lead_time=nothing)
+
+    t_assim_end = isempty(t_obs_all) ? 0.0 : t_obs_all[end]
+    lead_times = isempty(t_forecast) ? Float64[] : t_forecast .- t_assim_end
+    title_sfx  = isempty(title) ? "" : " — $title"
+
+    # Trim forecast to useful range (skill horizon + buffer) to avoid redundant empty panels
+    if !isnothing(max_lead_time)
+        mask = lead_times .<= max_lead_time
+        if any(mask)
+            idx_trim = findlast(mask)
+            t_forecast = t_forecast[1:idx_trim]
+            p_event_forecast = p_event_forecast[1:idx_trim]
+            mean_x1_forecast = mean_x1_forecast[1:idx_trim]
+            std_x1_forecast = std_x1_forecast[1:idx_trim]
+            x1_true_forecast = x1_true_forecast[1:idx_trim]
+            marg_x1_forecast = marg_x1_forecast[1:idx_trim]
+            lead_times = lead_times[1:idx_trim]
+        end
+    end
+
+    fig = Figure(; size=(1200, 1000), fontsize=FONT_SIZE)
+
+    # ── Panel 1: P(earthquake) vs lead time ────────────────────────────────
+    ax1 = Axis(fig[1, 1];
+        xlabel = "Lead time (t - t_end_obs)",
+        ylabel = "P(x₁ > 2.0)",
+        title  = "Earthquake probability from posterior$title_sfx")
+    t_all_pev = vcat(t_obs_all, t_forecast)
+    pev_all   = vcat(p_event_assimilation, p_event_forecast)
+    lead_all  = t_all_pev .- t_assim_end
+    if !isempty(lead_all)
+        lines!(ax1, lead_all, pev_all; color=:royalblue, linewidth=1.5)
+    end
+    # Assimilation / forecast boundary
+    vlines!(ax1, [0.0];
+        color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="end of obs")
+    # True event markers (assimilated)
+    for te in event_times
+        vlines!(ax1, [te - t_assim_end]; color=(:forestgreen, 0.6), linewidth=1.0, linestyle=:dot)
+    end
+    # True future event markers
+    for te in future_event_times
+        vlines!(ax1, [te - t_assim_end]; color=(:crimson, 0.7), linewidth=1.2, linestyle=:dash)
+    end
+    ylims!(ax1, 0, 1)
+    axislegend(ax1; position=:lt, merge=true)
+
+    # ── Panel 2: Posterior mean ± std vs lead time ─────────────────────────
+    ax2 = Axis(fig[2, 1];
+        xlabel = "Lead time (t - t_end_obs)",
+        ylabel = "x₁",
+        title  = "Posterior mean x₁ with ±1σ band")
+    t_all_x1  = vcat(t_obs_all, t_forecast)
+    lead_all_x1 = t_all_x1 .- t_assim_end
+    mu_all    = vcat(mean_x1_assim, mean_x1_forecast)
+    sig_all   = vcat(std_x1_assim,  std_x1_forecast)
+    xt_all    = vcat(x1_true_assim, x1_true_forecast)
+    if !isempty(lead_all_x1)
+        band!(ax2, lead_all_x1, mu_all .- sig_all, mu_all .+ sig_all;
+            color=(:royalblue, 0.2))
+        lines!(ax2, lead_all_x1, mu_all; color=:royalblue, linewidth=2.0, label="posterior mean")
+        lines!(ax2, lead_all_x1, xt_all; color=:crimson, linewidth=1.5, linestyle=:dash,
+            label="true x₁")
+    end
+    vlines!(ax2, [0.0];
+        color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+    axislegend(ax2; position=:lt)
+
+    # ── Panel 3: Heatmap of p(x₁) over forecast lead time ─────────────────
+    ax3 = Axis(fig[3, 1];
+        xlabel = "Lead time (t - t_end_obs)",
+        ylabel = "x₁",
+        title  = "Marginal p(x₁) over forecast horizon")
+    if !isempty(marg_x1_forecast) && !isempty(lead_times)
+        marg_mat = Matrix(hcat(marg_x1_forecast...)')   # n_steps × n_x1
+        heatmap!(ax3, lead_times, x1f_nodes, marg_mat; colormap=:Blues)
+        lines!(ax3, lead_times, x1_true_forecast;
+            color=:crimson, linewidth=1.5, label="true x₁")
+        for te in future_event_times
+            lt = te - t_assim_end
+            lt > 0 && vlines!(ax3, [lt];
+                color=(:crimson, 0.6), linewidth=1.0, linestyle=:dash)
+        end
+        axislegend(ax3; position=:lt)
+    end
+
+    # ── Panel 4: Absolute error vs lead time ───────────────────────────────
+    ax4 = Axis(fig[4, 1];
+        xlabel = "Lead time (t - t_end_obs)",
+        ylabel = "|mean x₁ − true x₁|",
+        title  = "Forecast error (absolute) vs lead time")
+    if !isempty(lead_times)
+        abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
+        lines!(ax4, lead_times, abs_err; color=:royalblue, linewidth=2.0)
+        hlines!(ax4, [σ_climate];
+            color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
+        if !isnan(T_skill_horizon)
+            vlines!(ax4, [T_skill_horizon];
+                color=(:darkorange, 0.8), linewidth=1.5, linestyle=:dash,
+                label="skill horizon")
+        end
+        axislegend(ax4; position=:lt)
+    end
+
+    isnothing(outpath) || save(outpath, fig)
+    return fig
+end
+
+"""
+    plot_event_forecast_comparison(ode_data, sde_data,
+                                   event_times, future_event_times,
+                                   σ_climate; outpath=nothing, max_lead_time=nothing) -> Figure
+
+Side-by-side comparison (ODE truth | SDE truth) with four panels per column:
+  Row 1: P(earthquake) vs time
+  Row 2: Posterior mean ± std x₁ vs time
+  Row 3: Marginal p(x₁) heatmap vs forecast lead time
+  Row 4: Absolute forecast error vs lead time
+
+Each `*_data` is a NamedTuple with fields:
+  t_obs_all, t_forecast, p_event_assimilation, p_event_forecast,
+  mean_x1_assim, std_x1_assim, mean_x1_forecast, std_x1_forecast,
+  x1_true_assim, x1_true_forecast, x1f_nodes, marg_x1_forecast,
+  T_skill_horizon
+"""
+function plot_event_forecast_comparison(
+        ode_data, sde_data, event_times, future_event_times, σ_climate;
+        outpath=nothing, max_lead_time=nothing)
+
+    fig = Figure(; size=(1600, 1100), fontsize=FONT_SIZE)
+
+    case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
+    datasets    = [ode_data, sde_data]
+    col_colors  = [:royalblue, :crimson]
+
+    for (col, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
+        t_assim_end = isempty(ds.t_obs_all) ? 0.0 : ds.t_obs_all[end]
+        lead_times  = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
+
+        # Trim forecast data to useful range (skip low-skill tail)
+        t_forecast_plot = ds.t_forecast
+        p_event_forecast_plot = ds.p_event_forecast
+        mean_x1_forecast_plot = ds.mean_x1_forecast
+        std_x1_forecast_plot = ds.std_x1_forecast
+        x1_true_forecast_plot = ds.x1_true_forecast
+        marg_x1_forecast_plot = ds.marg_x1_forecast
+        lead_times_plot = lead_times
+
+        if !isnothing(max_lead_time) && !isempty(lead_times)
+            mask = lead_times .<= max_lead_time
+            if any(mask)
+                idx_trim = findlast(mask)
+                t_forecast_plot = t_forecast_plot[1:idx_trim]
+                p_event_forecast_plot = p_event_forecast_plot[1:idx_trim]
+                mean_x1_forecast_plot = mean_x1_forecast_plot[1:idx_trim]
+                std_x1_forecast_plot = std_x1_forecast_plot[1:idx_trim]
+                x1_true_forecast_plot = x1_true_forecast_plot[1:idx_trim]
+                marg_x1_forecast_plot = marg_x1_forecast_plot[1:idx_trim]
+                lead_times_plot = lead_times_plot[1:idx_trim]
+            end
+        end
+
+        # Panel 1: P(event)
+        ax1 = Axis(fig[1, col];
+            xlabel = "Lead time", ylabel = col == 1 ? "P(x₁ > 2.0)" : "",
+            title  = "$label\nP(earthquake)")
+        t_all_pev = vcat(ds.t_obs_all, t_forecast_plot)
+        pev_all   = vcat(ds.p_event_assimilation, p_event_forecast_plot)
+        lead_all_pev = t_all_pev .- t_assim_end
+        !isempty(lead_all_pev) && lines!(ax1, lead_all_pev, pev_all; color=ccol, linewidth=1.5)
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        for te in future_event_times
+            vlines!(ax1, [te - t_assim_end]; color=(:black, 0.5), linewidth=1.0, linestyle=:dot)
+        end
+        ylims!(ax1, 0, 1)
+
+        # Panel 2: mean ± std
+        ax2 = Axis(fig[2, col];
+            xlabel = "Lead time", ylabel = col == 1 ? "x₁" : "",
+            title  = "Posterior mean ± std x₁")
+        t_all = vcat(ds.t_obs_all, t_forecast_plot)
+        lead_all = t_all .- t_assim_end
+        mu_all  = vcat(ds.mean_x1_assim,  mean_x1_forecast_plot)
+        sig_all = vcat(ds.std_x1_assim,   std_x1_forecast_plot)
+        xt_all  = vcat(ds.x1_true_assim,  x1_true_forecast_plot)
+        if !isempty(lead_all)
+            band!(ax2, lead_all, mu_all .- sig_all, mu_all .+ sig_all; color=(ccol, 0.2))
+            lines!(ax2, lead_all, mu_all; color=ccol, linewidth=2.0, label="post. mean")
+            lines!(ax2, lead_all, xt_all; color=:black, linewidth=1.2,
+                linestyle=:dash, label="true x₁")
+        end
+        vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        col == 1 && axislegend(ax2; position=:lt)
+
+        # Panel 3: heatmap p(x₁) vs lead time
+        ax3 = Axis(fig[3, col];
+            xlabel = "Lead time", ylabel = col == 1 ? "x₁" : "",
+            title  = "p(x₁) heatmap — forecast")
+        if !isempty(marg_x1_forecast_plot) && !isempty(lead_times_plot)
+            marg_mat = Matrix(hcat(marg_x1_forecast_plot...)')
+            heatmap!(ax3, lead_times_plot, ds.x1f_nodes, marg_mat; colormap=:Blues)
+            lines!(ax3, lead_times_plot, x1_true_forecast_plot; color=:crimson, linewidth=1.5)
+            for te in future_event_times
+                lt = te - t_assim_end
+                lt > 0 && vlines!(ax3, [lt]; color=(:crimson, 0.5), linewidth=0.8, linestyle=:dot)
+            end
+        end
+
+        # Panel 4: |error| vs lead time
+        ax4 = Axis(fig[4, col];
+            xlabel = "Lead time", ylabel = col == 1 ? "|error| x₁" : "",
+            title  = "Absolute forecast error")
+        if !isempty(lead_times_plot)
+            abs_err = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot)
+            lines!(ax4, lead_times_plot, abs_err; color=ccol, linewidth=2.0)
+            hlines!(ax4, [σ_climate];
+                color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
+            if !isnan(ds.T_skill_horizon)
+                vlines!(ax4, [ds.T_skill_horizon];
+                    color=:darkorange, linewidth=1.5, linestyle=:dash,
+                    label="skill horizon")
+            end
+            col == 1 && axislegend(ax4; position=:lt)
+        end
+    end
+
+    Label(fig[0, :];
+        text = "Event-based Bayesian forecast: ODE vs SDE truth",
+        fontsize = FONT_SIZE + 2, halign = :center)
+
+    isnothing(outpath) || save(outpath, fig)
+    return fig
+end
+
+"""
+    plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing) -> Figure
+
+Bar chart comparing the forecast skill horizons for ODE (matched) and SDE
+(mismatched) truth cases, with the Lyapunov time τ_L as a reference line.
+"""
+function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
+    fig = Figure(; size=(600, 500), fontsize=FONT_SIZE)
+    ax  = Axis(fig[1, 1];
+        xlabel = "Case",
+        ylabel = "Skill horizon (time units past last observation)",
+        title  = "Forecast skill horizon: error crosses σ_climate")
+
+    labels = ["ODE truth\n(matched)", "SDE truth\n(mismatched)"]
+    vals   = [ode_T, sde_T]
+    colors = [:royalblue, :crimson]
+
+    barplot!(ax, 1:2, vals; color=colors, bar_labels=:y, label_formatter=x -> round(x, digits=1))
+    ax.xticks = (1:2, labels)
+
+    hlines!(ax, [τ_L];
+        color=(:black, 0.6), linewidth=2.0, linestyle=:dash, label="Lyapunov time τ_L")
+
+    ylims!(ax, 0, max(maximum(vals), τ_L) * 1.25)
+    axislegend(ax; position=:rt)
+
     isnothing(outpath) || save(outpath, fig)
     return fig
 end

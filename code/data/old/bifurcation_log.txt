@@ -1,0 +1,17 @@
+Threads available: 8
+κ′ sweep: 0.2 → 1.1,  N = 1000
+Integration: t ∈ [0, 3000.0],  transient discarded up to 1000.0
+Running sweep (threaded)...
+Sweep complete.
+  κ′ values with ≥1 maximum: 277
+  κ′ = 0.2:  0 maxima,  0 distinct (3 dp)
+  κ′ = 0.2667:  0 maxima,  0 distinct (3 dp)
+  κ′ = 0.3342:  0 maxima,  0 distinct (3 dp)
+  κ′ = 0.4018:  0 maxima,  0 distinct (3 dp)
+  κ′ = 0.4694:  0 maxima,  0 distinct (3 dp)
+
+--- Plotting ---
+  Saved figE1_bifurcation.png
+  Saved bifurcation.jld2
+
+=== Bifurcation complete ===

@@ -51,12 +51,14 @@ end
 # SDE ensemble parameters
 # ---------------------------------------------------------------------------
 const N_ENSEMBLE = 200
-const σ_VALS = [0.0001, 0.0005, 0.001]
+const σ_VALS = [0.005, 0.01, 0.02]   # bracketing the Gualandi et al. physical noise scale
+const ν_RAD = 0.001   # small radiation damping — consistent with deterministic run (~1% effect)
 const T_SDE_START = 400.0          # start on attractor (post-transient)
 const T_SDE_END = 800.0          # 500 time units — sufficient for spread/recurrence
 const TSPAN_SDE = (T_SDE_START, T_SDE_END)
 const SAVEAT_SDE = 0.1
 u0_sde = x_det[:, 1]              # attractor point at t=400
+# deterministic.jld2 now uses ν=ν_RAD, so x_det is already on the same attractor
 
 # Expected time axis for SDE (fixed-step → exact length)
 t_sde = collect(range(T_SDE_START, T_SDE_END; step=SAVEAT_SDE))
@@ -75,7 +77,7 @@ intervals_sde = Vector{Vector{Float64}}(undef, length(σ_VALS))
 
 for (iσ, σ) in enumerate(σ_VALS)
     tlog("  σ = $σ  ($(N_ENSEMBLE) trajectories, $(Threads.nthreads()) threads)...")
-    p_sde = make_params(; σ)
+    p_sde = make_params(; σ, ν=ν_RAD)
     x1_mat = fill(NaN, N_T_SDE, N_ENSEMBLE)
 
     Threads.@threads for itraj in 1:N_ENSEMBLE
@@ -108,7 +110,7 @@ for (iσ, σ) in enumerate(σ_VALS)
     tlog("    Mean ensemble spread (std x₁): $(round(spread, digits=4))")
 end
 
-# Deterministic inter-event intervals (from full t_det window)
+# Deterministic inter-event intervals
 intervals_det = Float64[]
 let local_t_last = NaN
     for i in 2:length(t_det)
@@ -126,7 +128,6 @@ tlog("  Deterministic: $(length(intervals_det)) events,  mean interval = $(round
 tlog("\n--- Plotting ---")
 
 # Deterministic reference on the same time window
-# Use nearest-neighbour mapping from t_sde to t_det
 idx_start_det = findfirst(t_det .>= T_SDE_START)
 x_det_sde_window = x_det[1, idx_start_det:idx_start_det+N_T_SDE-1]
 
@@ -146,11 +147,11 @@ tlog("\n--- Generating 3D divergence plot ---")
 # due to stochastic forcing, demonstrating the sensitivity of the SDE to noise.
 u0_div = x_det[:, 1]
 tspan_div = (T_SDE_START, T_SDE_START + 100.0)
-p_div = make_params(; σ=0.001)
+p_div = make_params(; σ=0.01, ν=ν_RAD)
 
 # Extract deterministic baseline for the exact same window
 idx_start_det = findfirst(t_det .>= T_SDE_START)
-idx_end_det = findfirst(t_det .>= T_SDE_START + 100.0)
+idx_end_det   = findfirst(t_det .>= T_SDE_START + 100.0)
 det_traj_3d = x_det[:, idx_start_det:idx_end_det]
 
 trajs_3d = []
@@ -172,9 +173,9 @@ tlog("  Saved fig3d_sde_spread.png")
 tlog("\n--- Phase-plane distribution push ---")
 
 const N_PUSH = 500
-const σ_PUSH = 0.005   # larger σ so spread is visible across the attractor
+const σ_PUSH = 0.01    # matches Gualandi et al. physical noise scale
 const PUSH_SNAPSHOT_OFFSETS = [1.0, 20.0, 40.0, 60.0, 90.0]   # time offsets from u0
-p_push = make_params(; σ=σ_PUSH)
+p_push = make_params(; σ=σ_PUSH, ν=ν_RAD)
 tspan_push = (T_SDE_START, T_SDE_START + maximum(PUSH_SNAPSHOT_OFFSETS))
 n_save_push = length(PUSH_SNAPSHOT_OFFSETS)
 push_clouds = zeros(3, n_save_push, N_PUSH)
