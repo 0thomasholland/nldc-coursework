@@ -1,4 +1,4 @@
-using DifferentialEquations, Interpolations, LinearAlgebra, Statistics
+
 
 # ---------------------------------------------------------------------------
 # Grid-based Bayesian data assimilation
@@ -45,7 +45,9 @@ function gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ, σ_prior=0.1)
         p[i, j, k] = exp(-0.5 * d² / σ²)
     end
     # Normalise by grid quadrature
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     p ./= (sum(p) * dx1 * dx2 * dx3)
     return p
 end
@@ -59,7 +61,9 @@ Normalised so that ∑ p × ΔV = 1.
 function uniform_prior(x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     p = ones(n1, n2, n3)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     p ./= (sum(p) * dx1 * dx2 * dx3)
     return p
 end
@@ -82,9 +86,9 @@ function _aug_backward!(du, u, p_sys, t)
     ex = exp(x1)
     (; β₁, β₂, ρ, κ, v₀) = p_sys
     spring = κ * (ex - v₀)
-    du[1] =  spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
-    du[2] =  spring
-    du[3] =  ρ * ex * (β₂ * x1 + x3)
+    du[1] = spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
+    du[2] = spring
+    du[3] = ρ * ex * (β₂ * x1 + x3)
     # d(logJ)/dt under backward integration = -tr(J_forward(x))
     J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
     J33 = -ρ * ex
@@ -106,7 +110,7 @@ For each grid point x_t (at the new time):
 Mutates `p_new` in place. Uses `Threads.@threads` for parallelism.
 """
 function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
-                       p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
+    p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
     # Build interpolant for p_prev on the grid
@@ -126,7 +130,7 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
         x_t = [x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0]
         prob = ODEProblem(_aug_backward!, x_t, (0.0, dt_obs), p_sys)
         sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false,
-                    verbose=false)
+            verbose=false)
         u_end = sol.u[end]
         x0 = u_end[1:3]
         logJ = u_end[4]
@@ -147,7 +151,9 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     # Clip negatives (can arise from interpolation near zero)
     p_new .= max.(p_new, 0.0)
     # Normalise
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     total = sum(p_new) * dx1 * dx2 * dx3
     total > 0 && (p_new ./= total)
     return nothing
@@ -165,14 +171,16 @@ Analysis step: Bayes update with a scalar Gaussian observation of x₁.
 Mutates `p_post` in place and normalises.
 """
 function analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
-                        y_obs, σ_obs)
+    y_obs, σ_obs)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     inv2σ² = 0.5 / σ_obs^2
     @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
         L = exp(-inv2σ² * (y_obs - x1_nodes[i])^2)
         p_post[i, j, k] = L * p_pred[i, j, k]
     end
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     total = sum(p_post) * dx1 * dx2 * dx3
     total > 0 && (p_post ./= total)
     return nothing
@@ -191,13 +199,13 @@ backward integrations, which cause pre-images to leave the grid and produce
 spiky artefacts in the reanalysis density.
 """
 function reanalysis(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
-                    n_steps=10, abstol=1e-8, reltol=1e-8)
+    n_steps=10, abstol=1e-8, reltol=1e-8)
     dt_step = T_back / n_steps
     p_current = copy(p_final)
     p_tmp = similar(p_current)
     for _ in 1:n_steps
         predict_step!(p_tmp, p_current, x1_nodes, x2_nodes, x3_nodes,
-                      p_sys, dt_step; abstol, reltol)
+            p_sys, dt_step; abstol, reltol)
         copy!(p_current, p_tmp)
     end
     return p_current
@@ -213,7 +221,8 @@ end
 Marginalise the 3D PDF over x₂ and x₃, returning the 1D marginal on x₁.
 """
 function marginal_x1(p, x1_nodes, x2_nodes, x3_nodes)
-    dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     return vec(sum(p, dims=(2, 3))) .* dx2 .* dx3
 end
 
@@ -225,8 +234,10 @@ that the system is currently in a stick-slip / earthquake event).
 Returns a value in [0, 1].
 """
 function event_probability(p, x1_nodes, x2_nodes, x3_nodes; threshold=2.0)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
-    dV  = dx1 * dx2 * dx3
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
+    dV = dx1 * dx2 * dx3
     prob = 0.0
     @inbounds for k in 1:length(x3_nodes), j in 1:length(x2_nodes)
         for i in 1:length(x1_nodes)
@@ -244,7 +255,9 @@ end
 Compute the mean and marginal variance of the PDF on the grid.
 """
 function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     dV = dx1 * dx2 * dx3
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     μ = zeros(3)
@@ -271,9 +284,11 @@ KL divergence D_KL(p ‖ q) = ∫ p log(p/q) dV, evaluated on the shared grid.
 Both `p` and `q` must be normalised PDFs on the same grid. Returns 0 when p = 0.
 """
 function kl_divergence(p, q, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
-    dV  = dx1 * dx2 * dx3
-    kl  = 0.0
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
+    dV = dx1 * dx2 * dx3
+    kl = 0.0
     @inbounds for idx in eachindex(p)
         pv = p[idx]
         pv > ε || continue
@@ -288,9 +303,11 @@ end
 Differential entropy H(p) = -∫ p log(p) dV, evaluated on the 3-D grid.
 """
 function differential_entropy(p, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
-    dV  = dx1 * dx2 * dx3
-    h   = 0.0
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
+    dV = dx1 * dx2 * dx3
+    h = 0.0
     @inbounds for pv in p
         pv > ε || continue
         h -= pv * log(pv) * dV
@@ -307,7 +324,9 @@ Used as the climate baseline H_∞ for predictability analysis.
 """
 function attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     counts = zeros(n1, n2, n3)
     for col in eachcol(traj)
         i = clamp(round(Int, (col[1] - x1_nodes[1]) / dx1) + 1, 1, n1)
@@ -329,7 +348,9 @@ below that at the nearest grid point to `x_true`. A value > 0.5 means the
 true state is in the high-density (top-50%) region of the posterior.
 """
 function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
-    dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    dx3 = step(x3_nodes)
     # Nearest grid index
     i = clamp(round(Int, (x_true[1] - x1_nodes[1]) / dx1) + 1, 1, length(x1_nodes))
     j = clamp(round(Int, (x_true[2] - x2_nodes[1]) / dx2) + 1, 1, length(x2_nodes))
@@ -337,6 +358,6 @@ function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     p_true = p[i, j, k]
     # Fraction of mass below p_true
     dV = dx1 * dx2 * dx3
-    frac_below = sum(p[p .< p_true]) * dV
+    frac_below = sum(p[p.<p_true]) * dV
     return frac_below
 end

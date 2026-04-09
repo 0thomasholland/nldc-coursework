@@ -9,7 +9,7 @@ Run from the code/ directory:
 using Pkg;
 Pkg.activate(@__DIR__);
 
-include("src/system.jl")
+include("src/SpringSlider.jl"); using .SpringSlider
 using DifferentialEquations, StochasticDiffEq
 using JLD2, CairoMakie
 

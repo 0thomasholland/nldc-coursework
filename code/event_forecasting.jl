@@ -25,9 +25,7 @@ using DifferentialEquations, StochasticDiffEq
 using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random
 
-include("src/system.jl")
-include("src/bayesian.jl")
-include("src/plots.jl")
+include("src/SpringSlider.jl"); using .SpringSlider
 
 const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
 const DATA_DIR = joinpath(@__DIR__, "data")

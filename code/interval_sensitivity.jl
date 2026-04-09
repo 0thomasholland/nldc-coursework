@@ -22,10 +22,7 @@ Run with multiple threads for the grid filter prediction step:
 
 using DifferentialEquations, JLD2, Statistics, LinearAlgebra, Random
 
-include("src/system.jl")
-include("src/bayesian.jl")
-include("src/enkf.jl")
-include("src/plots.jl")
+include("src/SpringSlider.jl"); using .SpringSlider
 
 const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
 const DATA_DIR    = joinpath(@__DIR__, "data")

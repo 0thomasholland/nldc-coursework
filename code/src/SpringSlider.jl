@@ -1,5 +1,13 @@
 module SpringSlider
 
+using CairoMakie
+using DifferentialEquations
+using Interpolations
+using LinearAlgebra
+using Random
+using StaticArrays
+using Statistics
+
 include("system.jl")
 include("lyapunov.jl")
 include("dimension.jl")
