@@ -312,6 +312,11 @@ if has_sec3
         z_scores_prior_det, z_scores_prior_sde;
         outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
     tlog("  Saved z-score KDE figure")
+
+    plot_zscore_timeseries(t_obs_abs, z_scores_det, z_scores_sde,
+        z_scores_prior_det, z_scores_prior_sde;
+        outpath=joinpath(FIGURES_DIR, "fig7b_zscore_timeseries.png"))
+    tlog("  Saved z-score time series figure")
 end
 
 # ---------------------------------------------------------------------------

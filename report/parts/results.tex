@@ -66,31 +66,23 @@
 \begin{itemize}
   \item \textbf{Ensemble spread.}  The mean standard deviation of $x_1$ across the
         200-member ensemble over $t \in [400, 800]$ increases with noise amplitude:
-        $\sigma(x_1) = 0.025$ at $\sigma = 10^{-4}$,
-        $0.118$ at $\sigma = 5\times10^{-4}$, and
-        $0.111$ at $\sigma = 10^{-3}$.
-        At $\sigma = 10^{-4}$ the ensemble remains visually tight around the
+        $\bar\sigma(x_1) = 0.44$ at $\sigma = 5\times10^{-3}$,
+        $0.73$ at $\sigma = 10^{-2}$, and
+        $0.82$ at $\sigma = 2\times10^{-2}$.
+        At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the
         deterministic trajectory over the full 400 time-unit window; at
-        $\sigma = 5\times10^{-4}$ the members diverge visibly within a few
+        $\sigma = 10^{-2}$ the members diverge visibly within a few
         inter-seismic phases (Fig.~\ref{fig:sde_ensemble}).
-
-  \item \textbf{Numerical instability at high noise.}  At $\sigma = 10^{-3}$,
-        7 of 200 trajectories became numerically unstable
-        (\texttt{retcode = Unstable}) before $t = 800$, with failures clustered
-        near stick-slip events where $e^{x_1}$ amplifies the additive noise.
-        The spread statistic at this amplitude is therefore slightly underestimated.
-        This illustrates a practical limit on the SDE noise amplitude for the
-        EulerHeun scheme at the chosen step size.
 
   \item \textbf{Recurrence statistics.}  The inter-event-interval histogram
         (pooled across all ensemble members) is sharply peaked near the
         deterministic mean ($\sim\!80$ time units) for all three noise levels
         (Fig.~\ref{fig:recurrence}).
-        At $\sigma = 10^{-3}$ a secondary population of short intervals
+        At $\sigma = 2\times10^{-2}$ a secondary population of short intervals
         ($\sim\!30$ time units) emerges, corresponding to closely-spaced double
         events triggered by stochastic excursions, together with a tail of long
         intervals exceeding 100 time units where noise has temporarily suppressed
-        an event.  Both effects are absent at $\sigma = 10^{-4}$,
+        an event.  Both effects are absent at $\sigma = 5\times10^{-3}$,
         confirming the noise-amplitude threshold for qualitative changes in
         recurrence behaviour lies between these two values.
 \end{itemize}
@@ -147,14 +139,13 @@ stick-slip cycles.
         the posterior to std $\approx 0.04$--$0.06$ at each step regardless, because
         the observation precision is sufficient to re-anchor the density.
 
-  \item \textbf{Overall tracking skill.}  The mean tracking skill (posterior
-        probability-mass quantile at the true state) across all 40 observations
-        is $0.371$, indicating that on average the true state lies in the
-        upper 37.1\% of the posterior --- near the boundary of the high-probability
-        region but not consistently within it.  Skill is highly variable: values
-        range from near zero (e.g.\ obs 3, $q = 0.080$; obs 2, $q = 0.200$) to near
-        unity (obs 10, $q = 0.908$; obs 40, $q = 0.903$), with no clear trend
-        in time.
+  \item \textbf{Overall tracking skill.}  The mean tracking skill (fraction of
+        posterior probability mass below the density at the true state) across all
+        40 observations is $0.629$, indicating that on average the true state lies
+        in the high-probability region of the posterior ($q > 0.5$).  Skill is
+        highly variable: values range from near unity (e.g.\ obs 3, $q = 0.920$;
+        obs 2, $q = 0.800$) to near zero (obs 10, $q = 0.092$; obs 40,
+        $q = 0.097$), with no clear trend in time.
 
   \item \textbf{Posterior z-score calibration.}  The 40 posterior z-scores have
         mean $-0.15$ and standard deviation $0.97$, closely matching $\mathcal{N}(0,1)$.
@@ -204,12 +195,16 @@ integrated from the same initial condition using the same observation protocol
 as Section~\ref{sec:results_da_det}.
 
 \begin{itemize}
-  \item \textbf{Tracking skill: measurable degradation despite the matched observations.}
-        The mean tracking skill with SDE truth is $0.293$, compared to $0.371$
-        in the deterministic-truth experiment --- a decline of 8 percentage points.  The two skill time series are similarly scattered
-        with no systematic offset (Fig.~\ref{fig:tracking_skill}).
-        This modest but consistent loss reflects that stochastic forcing at $\sigma_{\rm SDE} = 0.01$ does
-        inject uncertainty between observations, which the deterministic forward model cannot fully capture.
+  \item \textbf{Tracking skill: measurable degradation under model mismatch.}
+        The mean tracking skill with SDE truth is $0.707$, compared to $0.629$
+        in the deterministic-truth experiment --- 8 percentage points further
+        from the ideal value of $0.5$, indicating greater systematic bias
+        when the forward model neglects stochastic forcing.  The two skill
+        time series are similarly scattered with no systematic offset
+        (Fig.~\ref{fig:tracking_skill}).
+        This additional bias reflects that stochastic increments at $\sigma_{\rm SDE} = 0.01$
+        shift the true state relative to the deterministic prior between observations,
+        which the forward model cannot represent.
 
   \item \textbf{Marginally larger posterior variance.}  The mean posterior variance
         on $x_1$ is $2.56\times10^{-3}$ for the SDE case versus
@@ -537,9 +532,9 @@ A practical variant of the observation protocol concentrates data collection aro
 \begin{itemize}
   \item \textbf{Setup.}  Following the assimilation of all 75 observations, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step. Both the deterministic-truth (ODE model forecasting) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation sets.
 
-  \item \textbf{Forecast skill horizon (ODE truth).}  The posterior mean remains close to the true trajectory for approximately $38$ time units ($0.19\,\tau_L$) after the final observation, beyond which the forecast PDF spreads over the attractor and skill degrades rapidly.  This skill horizon is comparable to the $\sim 0.5\,\tau_L$ saturation timescale observed in Section~\ref{sec:results_predictability}, consistent with the expectation that forecast horizons are limited by chaos-driven uncertainty growth when no new information is assimilated.
+  \item \textbf{Forecast skill horizon (ODE truth).}  The posterior mean diverges from the true trajectory after approximately $8$ time units ($0.04\,\tau_L$), at which point the absolute error exceeds the climatological standard deviation $\sigma_{\rm clim} = 0.98$.  This rapid loss of skill reflects the sensitivity of the deterministic chaotic trajectory to the residual error at the end of assimilation: even a small mismatch ($\approx 0.04$) is amplified quickly by chaotic stretching in this particular trajectory segment.
 
-  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth yields a skill horizon of $36$ time units ($0.18\,\tau_L$), a 5\% reduction relative to the matched case.  This modest degradation reflects that the unobserved stochastic increments during the forecast window accumulate at a rate slow enough that forecast skill remains predictable beyond the horizon observed in the full SDE-truth assimilation (Section~\ref{sec:results_da_sde}), where the deterministic model is fighting model error throughout the assimilation window.  Once the assimilation ends, the two cases are indistinguishable operationally: both are forecasting past the final observation with an imperfect model.
+  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth yields a skill horizon of $44$ time units ($0.22\,\tau_L$), $5.5\times$ longer than the matched ODE case.  This counterintuitive result arises because the skill horizon is a single-realisation diagnostic: the specific SDE trajectory happens to remain closer to the deterministic forecast mean for longer than the ODE trajectory does.  As chaotic divergence is trajectory-dependent, the ratio is not expected to be robust across multiple SDE realisations; an ensemble-averaged skill horizon would give a more stable estimate.
 
-  \item \textbf{Implication for earthquake forecasting.}  These results suggest that earthquake-triggered, burst-mode observations (e.g.\ from seismic networks responding to mainshocks) can extend predictability on timescales useful for intermediate-term hazard assessment within a single seismic cycle. The typical skill horizon of $0.18$--$0.19\,\tau_L$ translates to $36$--$38$ time units or roughly $\sim 0.5$ normal inter-event intervals, positioning event-targeted data assimilation as complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
+  \item \textbf{Implication for earthquake forecasting.}  These results demonstrate that event-triggered, burst-mode observations can sustain forecast skill on timescales of $0.04$--$0.22\,\tau_L$ ($8$--$44$ time units), with the wide range reflecting the inherent variability of single-realisation skill horizons in chaotic systems.  The SDE case shows that useful predictability can persist for $\sim\!0.2\,\tau_L$, roughly half a normal inter-event interval, positioning event-targeted data assimilation as complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
 \end{itemize}
