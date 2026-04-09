@@ -2,11 +2,11 @@
 
 --- Running SDE ensembles  (t ∈ [400.0, 800.0], saveat=0.1) ---
   σ = 0.005  (200 trajectories, 8 threads)...
-    Mean ensemble spread (std x₁): 0.4261
+    Mean ensemble spread (std x₁): 0.4445
   σ = 0.01  (200 trajectories, 8 threads)...
-    Mean ensemble spread (std x₁): 0.7213
+    Mean ensemble spread (std x₁): 0.7326
   σ = 0.02  (200 trajectories, 8 threads)...
-    Mean ensemble spread (std x₁): 0.8251
+    Mean ensemble spread (std x₁): 0.8246
   Deterministic: 44 events,  mean interval = 80.39
 
 --- Plotting ---

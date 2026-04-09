@@ -76,6 +76,7 @@ const σ_PRIOR = 1.5   # prior std (same as other scripts)
 const σ_SDE = 0.01   # SDE noise amplitude — matches Gualandi et al. physical noise scale
 const ν_RAD = 0.001  # small radiation damping — consistent with deterministic run (~1% effect)
 const X1_SLIP_THRESHOLD = 2.0   # earthquake threshold
+const T_EVENT_WINDOW = 10.0    # prospective window for event probability (time units)
 const WARMUP_IDX = 200   # skip first 200 post-transient steps (~20 time units)
 
 # ---------------------------------------------------------------------------
@@ -205,6 +206,13 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         x1_true_at_time = t -> x_sde[1, nearest_idx(t_sde, t)]
     end
 
+    # High-resolution true trajectory for smooth plotting (native dt = 0.1)
+    _t_hi  = truth_mode == :det ? t_det      : t_sde
+    _x1_hi = truth_mode == :det ? x_det[1,:] : x_sde[1,:]
+    _mask_hi = (_t_hi .>= t_obs_all[1] - DT_BURST) .& (_t_hi .<= T_forecast_end)
+    t_true_hires  = _t_hi[_mask_hi]
+    x1_true_hires = _x1_hi[_mask_hi]
+
     # -----------------------------------------------------------------------
     # Synthetic noisy observations
     # -----------------------------------------------------------------------
@@ -224,11 +232,14 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     # -----------------------------------------------------------------------
     tlog("\n--- Assimilation phase ---")
 
-    # Storage for assimilation diagnostics (one entry per observation)
-    post_mean_assim = Float64[]   # posterior mean x₁
-    post_std_assim = Float64[]   # posterior std x₁
-    p_event_assim = Float64[]   # P(earthquake) after each analysis
-    x1_true_assim = Float64[]   # true x₁ at each obs time
+    # Storage for assimilation diagnostics
+    # Dense arrays (one entry per predict sub-step, posterior overwrites at obs times)
+    t_assim_dense       = Float64[]
+    mean_x1_assim_dense = Float64[]
+    std_x1_assim_dense  = Float64[]
+    x1_true_assim_dense = Float64[]
+    # Sparse array (one entry per observation, for event probability)
+    p_event_assim = Float64[]
 
     p_current = copy(p_prior0)
     p_pred = similar(p_current)
@@ -246,11 +257,17 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         nsub = max(1, ceil(Int, Δt / DT_SUB_MAX))
         dt_sub = Δt / nsub
 
-        # Prediction: advance PDF by Δt using sub-steps
+        # Prediction: advance PDF by Δt, recording prior mean/std at each sub-step
         copy!(p_sub, p_current)
         for s in 1:nsub
             predict_step!(p_pred, p_sub, x1_nodes, x2_nodes, x3_nodes,
                 p_det, dt_sub; abstol=1e-8, reltol=1e-8)
+            t_sub = t_prev + s * dt_sub
+            μ_sub, σ²_sub = posterior_mean_var(p_pred, x1_nodes, x2_nodes, x3_nodes)
+            push!(t_assim_dense,       t_sub)
+            push!(mean_x1_assim_dense, μ_sub[1])
+            push!(std_x1_assim_dense,  sqrt(max(σ²_sub[1], 0.0)))
+            push!(x1_true_assim_dense, x1_true_at_time(t_sub))
             copy!(p_sub, p_pred)
         end
 
@@ -264,13 +281,12 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
             y_obs_all[n], σ_OBS)
 
-        # Record diagnostics
+        # Record diagnostics — overwrite last dense entry (prior at t_n) with posterior
         μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
-        push!(post_mean_assim, μ_po[1])
-        push!(post_std_assim, sqrt(max(σ²_po[1], 0.0)))
+        mean_x1_assim_dense[end] = μ_po[1]
+        std_x1_assim_dense[end]  = sqrt(max(σ²_po[1], 0.0))
         push!(p_event_assim, event_probability(p_post, x1_nodes, x2_nodes, x3_nodes;
             threshold=X1_SLIP_THRESHOLD))
-        push!(x1_true_assim, x_true_obs_all[1, n])
 
         # Progress logging at event peaks (obs 3 of each burst = centre)
         if mod(n - 3, N_OBS_PER_EVENT) == 0 && n >= 3
@@ -285,6 +301,12 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     end
 
     tlog("Assimilation complete.")
+
+    # Convert to P(earthquake in next T_EVENT_WINDOW time units) via prospective max
+    let N_win = max(1, ceil(Int, T_EVENT_WINDOW / DT_OBS_REGULAR))
+        p_event_assim .= [maximum(p_event_assim[n:min(end, n + N_win - 1)])
+                          for n in eachindex(p_event_assim)]
+    end
 
     # -----------------------------------------------------------------------
     # Interpolate posterior from 50³ → 30³ forecast grid
@@ -344,6 +366,13 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     end
     tlog("Forecast complete.  $(length(t_forecast)) steps.")
 
+    # Convert to P(earthquake in next T_EVENT_WINDOW time units) via prospective max
+    if !isempty(p_event_forecast)
+        N_win = max(1, ceil(Int, T_EVENT_WINDOW / DT_FORECAST_SUB))
+        p_event_forecast = [maximum(p_event_forecast[i:min(end, i + N_win - 1)])
+                            for i in eachindex(p_event_forecast)]
+    end
+
     # -----------------------------------------------------------------------
     # Skill horizon
     # -----------------------------------------------------------------------
@@ -366,11 +395,14 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         t_forecast=t_forecast,
         p_event_assimilation=p_event_assim,
         p_event_forecast=p_event_forecast,
-        mean_x1_assim=post_mean_assim,
-        std_x1_assim=post_std_assim,
+        t_true_hires=t_true_hires,
+        x1_true_hires=x1_true_hires,
+        t_assim_dense=t_assim_dense,
+        mean_x1_assim=mean_x1_assim_dense,
+        std_x1_assim=std_x1_assim_dense,
         mean_x1_forecast=mean_x1_forecast,
         std_x1_forecast=std_x1_forecast,
-        x1_true_assim=x1_true_assim,
+        x1_true_assim=x1_true_assim_dense,
         x1_true_forecast=x1_true_forecast,
         x1f_nodes=collect(x1f_nodes),
         marg_x1_forecast=marg_x1_forecast,
@@ -439,8 +471,9 @@ plot_event_forecast_heatmap(
     ode.mean_x1_assim, ode.std_x1_assim,
     ode.mean_x1_forecast, ode.std_x1_forecast,
     ode.x1_true_assim, ode.x1_true_forecast,
-    ode.x1f_nodes, ode.marg_x1_forecast,
     σ_climate, ode.T_skill_horizon;
+    t_assim=ode.t_assim_dense,
+    t_true_hires=ode.t_true_hires, x1_true_hires=ode.x1_true_hires,
     title="ODE truth (matched)",
     outpath=joinpath(FIGURES_DIR, "figE_forecast_ode.png"),
     max_lead_time=3.0)
@@ -453,8 +486,9 @@ plot_event_forecast_heatmap(
     sde.mean_x1_assim, sde.std_x1_assim,
     sde.mean_x1_forecast, sde.std_x1_forecast,
     sde.x1_true_assim, sde.x1_true_forecast,
-    sde.x1f_nodes, sde.marg_x1_forecast,
     σ_climate, sde.T_skill_horizon;
+    t_assim=sde.t_assim_dense,
+    t_true_hires=sde.t_true_hires, x1_true_hires=sde.x1_true_hires,
     title="SDE truth (mismatched)",
     outpath=joinpath(FIGURES_DIR, "figE_forecast_sde.png"),
     max_lead_time=3.0)

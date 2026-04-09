@@ -432,6 +432,40 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath
 end
 
 """
+    plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing) -> Figure
+
+Time series of z-scores to diagnose whether filter overdispersion is uniform across time
+or concentrated in particular phases (creep vs slip, etc.).
+"""
+function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
+    fig = Figure(; size=(1000, 600), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="Observation time", ylabel="z-score (standardized error)",
+        title="Z-scores vs time: posterior (solid) vs prediction (dashed)")
+
+    # Plot predictions (dashed)
+    scatterlines!(ax, t_obs, z_pred_det; color=:royalblue, linewidth=2.0, linestyle=:dash,
+        marker=:circle, markersize=6, label="prediction — det. truth")
+    scatterlines!(ax, t_obs, z_pred_sde; color=:crimson, linewidth=2.0, linestyle=:dash,
+        marker=:circle, markersize=6, label="prediction — SDE truth")
+
+    # Plot posteriors (solid)
+    scatterlines!(ax, t_obs, z_post_det; color=:royalblue, linewidth=2.5,
+        marker=:circle, markersize=6, label="posterior — det. truth")
+    scatterlines!(ax, t_obs, z_post_sde; color=:crimson, linewidth=2.5,
+        marker=:circle, markersize=6, label="posterior — SDE truth")
+
+    # Reference bands at ±1, ±2, ±3 σ
+    hlines!(ax, [0.0]; color=(:black, 0.3), linewidth=1)
+    for σ in [1, 2, 3]
+        hlines!(ax, [σ, -σ]; color=(:gray, 0.2), linewidth=0.8, linestyle=:dot)
+    end
+
+    axislegend(ax; position=:lt)
+    isnothing(outpath) || save(outpath, fig)
+    return fig
+end
+
+"""
     plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing) -> Figure
 
 Compare the posterior calibration via histograms of true-state quantiles:
@@ -471,7 +505,7 @@ Produces a grid of n_snaps rows × 4 columns:
   col 4 → 3D scatter coloured by x₃ (depth)
 """
 function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_push;
-                               outpath=nothing)
+    outpath=nothing)
     n_snaps = length(snapshot_clouds)
     plane_defs = [
         (1, 2, "x₁", "x₂"),
@@ -499,7 +533,7 @@ function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_pus
 
         # ── 2D phase-plane columns ────────────────────────────────────────────
         for (col, ((ia, ib, xl, yl), (lo_a, hi_a, lo_b, hi_b))) in
-                enumerate(zip(plane_defs, lims))
+            enumerate(zip(plane_defs, lims))
 
             ax = Axis(fig[row, col];
                 xlabel=xl, ylabel=yl,
@@ -578,28 +612,28 @@ of observation interval Δt_obs (normalised by the Lyapunov time τ_L):
 NaN entries (grid filter failed at that interval) are omitted from the plot.
 """
 function plot_interval_sensitivity(
-        dt_obs_vals, tau_L::Real,
-        grid_rmse, enkf_rmse,
-        grid_spread, enkf_spread,
-        grid_zstd, enkf_zstd;
-        outpath=nothing)
+    dt_obs_vals, tau_L::Real,
+    grid_rmse, enkf_rmse,
+    grid_spread, enkf_spread,
+    grid_zstd, enkf_zstd;
+    outpath=nothing)
 
     x = [dt / tau_L for dt in dt_obs_vals]   # normalised observation intervals
 
     fig = Figure(; size=(1400, 480), fontsize=FONT_SIZE)
 
     panel_defs = [
-        (1, "RMSE x₁",            grid_rmse,   enkf_rmse,   false),
+        (1, "RMSE x₁", grid_rmse, enkf_rmse, false),
         (2, "Posterior spread x₁", grid_spread, enkf_spread, false),
-        (3, "z-score std",         grid_zstd,   enkf_zstd,   true),
+        (3, "z-score std", grid_zstd, enkf_zstd, true),
     ]
 
     for (col, ylabel, g_y, e_y, add_ref) in panel_defs
         ax = Axis(fig[1, col];
-            xlabel = "Δtobs / τL",
-            ylabel = ylabel,
-            xscale = log10,
-            xticks = (x, ["$(round(v, sigdigits=2))" for v in x]))
+            xlabel="Δtobs / τL",
+            ylabel=ylabel,
+            xscale=log10,
+            xticks=(x, ["$(round(v, sigdigits=2))" for v in x]))
 
         g_valid = .!isnan.(g_y)
         e_valid = .!isnan.(e_y)
@@ -652,12 +686,12 @@ Bifurcation diagram: local maxima of x₁ vs κ′ (dimensionless stiffness).
 One dot per detected local maximum; reveals period-doubling route to chaos.
 """
 function plot_bifurcation(kappa_prime_vals, maxima_by_kappa;
-                          κ_default=0.8544, outpath=nothing)
+    κ_default=0.8544, outpath=nothing)
     fig = Figure(; size=(1200, 550), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1];
-        xlabel = "κ′  (dimensionless stiffness ratio)",
-        ylabel = "x₁ local maxima (log slip velocity)",
-        title  = "Bifurcation diagram: period-doubling route to chaos")
+    ax = Axis(fig[1, 1];
+        xlabel="κ′  (dimensionless stiffness ratio)",
+        ylabel="x₁ local maxima (log slip velocity)",
+        title="Bifurcation diagram: period-doubling route to chaos")
 
     for (i, κp) in enumerate(kappa_prime_vals)
         mx = maxima_by_kappa[i]
@@ -683,15 +717,15 @@ and the true x₁ trajectory (bottom). Spikes in KL coincide with stick-slip
 events where the observation is most informative.
 """
 function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
-                             title="", outpath=nothing)
+    title="", outpath=nothing)
     fig = Figure(; size=(1000, 350), fontsize=FONT_SIZE)
     title_sfx = isempty(title) ? "" : " — $title"
 
     ax_kl = Axis(fig[1, 1];
-        xlabel = "Observation time",
-        ylabel = "D_KL(post ‖ prior)",
-        title  = "Per-observation information gain$title_sfx")
-    lines!(ax_kl,  t_obs, kl_vals; color=(:royalblue, 0.5), linewidth=1.5)
+        xlabel="Observation time",
+        ylabel="D_KL(post ‖ prior)",
+        title="Per-observation information gain$title_sfx")
+    lines!(ax_kl, t_obs, kl_vals; color=(:royalblue, 0.5), linewidth=1.5)
     scatter!(ax_kl, t_obs, kl_vals; color=:royalblue, markersize=8)
 
     isnothing(outpath) || save(outpath, fig)
@@ -706,17 +740,17 @@ Overlays the theoretical Lyapunov growth line and the climate (attractor) entrop
 The intersection defines the predictability horizon.
 """
 function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
-                              outpath=nothing)
+    outpath=nothing)
     fig = Figure(; size=(900, 520), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1];
-        xlabel = "Forecast lead time  t",
-        ylabel = "Differential entropy  H(t)",
-        title  = "Predictability horizon: entropy growth vs Lyapunov rate")
+    ax = Axis(fig[1, 1];
+        xlabel="Forecast lead time  t",
+        ylabel="Differential entropy  H(t)",
+        title="Predictability horizon: entropy growth vs Lyapunov rate")
 
     lines!(ax, t_vals, entropy_vals;
         color=:royalblue, linewidth=2.5, label="H(t)  (grid push-forward)")
 
-    H0       = entropy_vals[1]
+    H0 = entropy_vals[1]
     t_theory = range(t_vals[1], t_vals[end]; length=300)
     lines!(ax, t_theory, H0 .+ lambda1 .* (t_theory .- t_vals[1]);
         color=(:crimson, 0.75), linewidth=1.8, linestyle=:dash,
@@ -740,29 +774,28 @@ end
         t_obs_all, t_forecast, event_times, future_event_times,
         p_event_assimilation, p_event_forecast,
         mean_x1_assim, std_x1_assim, mean_x1_forecast, std_x1_forecast,
-        x1_true_assim, x1_true_forecast, x1f_nodes, marg_x1_forecast,
+        x1_true_assim, x1_true_forecast,
         σ_climate, T_skill_horizon;
         title="", outpath=nothing) -> Figure
 
-Four-panel figure for event-based forecast skill:
-  1. P(x₁ > 2) vs time (assimilation + forecast);  true event markers.
-  2. Posterior mean ± 1-std x₁ vs time;  true x₁ overlaid.
-  3. Heatmap of marginal p(x₁) vs forecast lead time;  true x₁ in red.
-  4. |mean x₁ - true x₁| vs lead time; σ_climate baseline; skill horizon.
+Three-panel figure for event-based forecast skill:
+  1. P(earthquake in next 10 t.u.) vs time (assimilation + forecast); true event markers.
+  2. Posterior mean ± 1-std x₁ vs time; true x₁ overlaid.
+  3. |mean x₁ - true x₁| vs lead time; σ_climate baseline; skill horizon.
 """
 function plot_event_forecast_heatmap(
-        t_obs_all, t_forecast, event_times, future_event_times,
-        p_event_assimilation, p_event_forecast,
-        mean_x1_assim, std_x1_assim,
-        mean_x1_forecast, std_x1_forecast,
-        x1_true_assim, x1_true_forecast,
-        x1f_nodes, marg_x1_forecast,
-        σ_climate, T_skill_horizon;
-        title="", outpath=nothing, max_lead_time=nothing)
+    t_obs_all, t_forecast, event_times, future_event_times,
+    p_event_assimilation, p_event_forecast,
+    mean_x1_assim, std_x1_assim,
+    mean_x1_forecast, std_x1_forecast,
+    x1_true_assim, x1_true_forecast,
+    σ_climate, T_skill_horizon;
+    t_assim=nothing, t_true_hires=nothing, x1_true_hires=nothing,
+    title="", outpath=nothing, max_lead_time=nothing)
 
     t_assim_end = isempty(t_obs_all) ? 0.0 : t_obs_all[end]
     lead_times = isempty(t_forecast) ? Float64[] : t_forecast .- t_assim_end
-    title_sfx  = isempty(title) ? "" : " — $title"
+    title_sfx = isempty(title) ? "" : " — $title"
 
     # Trim forecast to useful range (skill horizon + buffer) to avoid redundant empty panels
     if !isnothing(max_lead_time)
@@ -774,21 +807,20 @@ function plot_event_forecast_heatmap(
             mean_x1_forecast = mean_x1_forecast[1:idx_trim]
             std_x1_forecast = std_x1_forecast[1:idx_trim]
             x1_true_forecast = x1_true_forecast[1:idx_trim]
-            marg_x1_forecast = marg_x1_forecast[1:idx_trim]
             lead_times = lead_times[1:idx_trim]
         end
     end
 
-    fig = Figure(; size=(1200, 1000), fontsize=FONT_SIZE)
+    fig = Figure(; size=(1200, 800), fontsize=FONT_SIZE)
 
     # ── Panel 1: P(earthquake) vs lead time ────────────────────────────────
     ax1 = Axis(fig[1, 1];
-        xlabel = "Lead time (t - t_end_obs)",
-        ylabel = "P(x₁ > 2.0)",
-        title  = "Earthquake probability from posterior$title_sfx")
+        xlabel="Lead time (t - t_end_obs)",
+        ylabel="P(quake, next 10 t.u.)",
+        title="P(earthquake in next 10 time units)$title_sfx")
     t_all_pev = vcat(t_obs_all, t_forecast)
-    pev_all   = vcat(p_event_assimilation, p_event_forecast)
-    lead_all  = t_all_pev .- t_assim_end
+    pev_all = vcat(p_event_assimilation, p_event_forecast)
+    lead_all = t_all_pev .- t_assim_end
     if !isempty(lead_all)
         lines!(ax1, lead_all, pev_all; color=:royalblue, linewidth=1.5)
     end
@@ -808,18 +840,24 @@ function plot_event_forecast_heatmap(
 
     # ── Panel 2: Posterior mean ± std vs lead time ─────────────────────────
     ax2 = Axis(fig[2, 1];
-        xlabel = "Lead time (t - t_end_obs)",
-        ylabel = "x₁",
-        title  = "Posterior mean x₁ with ±1σ band")
-    t_all_x1  = vcat(t_obs_all, t_forecast)
+        xlabel="Lead time (t - t_end_obs)",
+        ylabel="x₁",
+        title="Posterior mean x₁ with ±1σ band")
+    t_assim_plot = isnothing(t_assim) ? t_obs_all : t_assim
+    t_all_x1 = vcat(t_assim_plot, t_forecast)
     lead_all_x1 = t_all_x1 .- t_assim_end
-    mu_all    = vcat(mean_x1_assim, mean_x1_forecast)
-    sig_all   = vcat(std_x1_assim,  std_x1_forecast)
-    xt_all    = vcat(x1_true_assim, x1_true_forecast)
+    mu_all = vcat(mean_x1_assim, mean_x1_forecast)
+    sig_all = vcat(std_x1_assim, std_x1_forecast)
     if !isempty(lead_all_x1)
         band!(ax2, lead_all_x1, mu_all .- sig_all, mu_all .+ sig_all;
             color=(:royalblue, 0.2))
         lines!(ax2, lead_all_x1, mu_all; color=:royalblue, linewidth=2.0, label="posterior mean")
+    end
+    if !isnothing(x1_true_hires) && !isempty(x1_true_hires)
+        lead_true = t_true_hires .- t_assim_end
+        lines!(ax2, lead_true, x1_true_hires; color=:crimson, linewidth=1.0, label="true x₁")
+    elseif !isempty(lead_all_x1)
+        xt_all = vcat(x1_true_assim, x1_true_forecast)
         lines!(ax2, lead_all_x1, xt_all; color=:crimson, linewidth=1.5, linestyle=:dash,
             label="true x₁")
     end
@@ -827,29 +865,11 @@ function plot_event_forecast_heatmap(
         color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
     axislegend(ax2; position=:lt)
 
-    # ── Panel 3: Heatmap of p(x₁) over forecast lead time ─────────────────
-    ax3 = Axis(fig[3, 1];
-        xlabel = "Lead time (t - t_end_obs)",
-        ylabel = "x₁",
-        title  = "Marginal p(x₁) over forecast horizon")
-    if !isempty(marg_x1_forecast) && !isempty(lead_times)
-        marg_mat = Matrix(hcat(marg_x1_forecast...)')   # n_steps × n_x1
-        heatmap!(ax3, lead_times, x1f_nodes, marg_mat; colormap=:Blues)
-        lines!(ax3, lead_times, x1_true_forecast;
-            color=:crimson, linewidth=1.5, label="true x₁")
-        for te in future_event_times
-            lt = te - t_assim_end
-            lt > 0 && vlines!(ax3, [lt];
-                color=(:crimson, 0.6), linewidth=1.0, linestyle=:dash)
-        end
-        axislegend(ax3; position=:lt)
-    end
-
-    # ── Panel 4: Absolute error vs lead time ───────────────────────────────
-    ax4 = Axis(fig[4, 1];
-        xlabel = "Lead time (t - t_end_obs)",
-        ylabel = "|mean x₁ − true x₁|",
-        title  = "Forecast error (absolute) vs lead time")
+    # ── Panel 3: Absolute error vs lead time ───────────────────────────────
+    ax4 = Axis(fig[3, 1];
+        xlabel="Lead time (t - t_end_obs)",
+        ylabel="|mean x₁ − true x₁|",
+        title="Forecast error (absolute) vs lead time")
     if !isempty(lead_times)
         abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
         lines!(ax4, lead_times, abs_err; color=:royalblue, linewidth=2.0)
@@ -872,11 +892,10 @@ end
                                    event_times, future_event_times,
                                    σ_climate; outpath=nothing, max_lead_time=nothing) -> Figure
 
-Side-by-side comparison (ODE truth | SDE truth) with four panels per column:
-  Row 1: P(earthquake) vs time
+Side-by-side comparison (ODE truth | SDE truth) with three panels per column:
+  Row 1: P(earthquake in next 10 t.u.) vs time
   Row 2: Posterior mean ± std x₁ vs time
-  Row 3: Marginal p(x₁) heatmap vs forecast lead time
-  Row 4: Absolute forecast error vs lead time
+  Row 3: Absolute forecast error vs lead time
 
 Each `*_data` is a NamedTuple with fields:
   t_obs_all, t_forecast, p_event_assimilation, p_event_forecast,
@@ -885,18 +904,18 @@ Each `*_data` is a NamedTuple with fields:
   T_skill_horizon
 """
 function plot_event_forecast_comparison(
-        ode_data, sde_data, event_times, future_event_times, σ_climate;
-        outpath=nothing, max_lead_time=nothing)
+    ode_data, sde_data, event_times, future_event_times, σ_climate;
+    outpath=nothing, max_lead_time=nothing)
 
-    fig = Figure(; size=(1600, 1100), fontsize=FONT_SIZE)
+    fig = Figure(; size=(1600, 900), fontsize=FONT_SIZE)
 
     case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
-    datasets    = [ode_data, sde_data]
-    col_colors  = [:royalblue, :crimson]
+    datasets = [ode_data, sde_data]
+    col_colors = [:royalblue, :crimson]
 
     for (col, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
         t_assim_end = isempty(ds.t_obs_all) ? 0.0 : ds.t_obs_all[end]
-        lead_times  = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
+        lead_times = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
 
         # Trim forecast data to useful range (skip low-skill tail)
         t_forecast_plot = ds.t_forecast
@@ -904,7 +923,6 @@ function plot_event_forecast_comparison(
         mean_x1_forecast_plot = ds.mean_x1_forecast
         std_x1_forecast_plot = ds.std_x1_forecast
         x1_true_forecast_plot = ds.x1_true_forecast
-        marg_x1_forecast_plot = ds.marg_x1_forecast
         lead_times_plot = lead_times
 
         if !isnothing(max_lead_time) && !isempty(lead_times)
@@ -916,17 +934,16 @@ function plot_event_forecast_comparison(
                 mean_x1_forecast_plot = mean_x1_forecast_plot[1:idx_trim]
                 std_x1_forecast_plot = std_x1_forecast_plot[1:idx_trim]
                 x1_true_forecast_plot = x1_true_forecast_plot[1:idx_trim]
-                marg_x1_forecast_plot = marg_x1_forecast_plot[1:idx_trim]
                 lead_times_plot = lead_times_plot[1:idx_trim]
             end
         end
 
         # Panel 1: P(event)
         ax1 = Axis(fig[1, col];
-            xlabel = "Lead time", ylabel = col == 1 ? "P(x₁ > 2.0)" : "",
-            title  = "$label\nP(earthquake)")
+            xlabel="Lead time", ylabel=col == 1 ? "P(quake, next 10 t.u.)" : "",
+            title="$label\nP(earthquake in next 10 t.u.)")
         t_all_pev = vcat(ds.t_obs_all, t_forecast_plot)
-        pev_all   = vcat(ds.p_event_assimilation, p_event_forecast_plot)
+        pev_all = vcat(ds.p_event_assimilation, p_event_forecast_plot)
         lead_all_pev = t_all_pev .- t_assim_end
         !isempty(lead_all_pev) && lines!(ax1, lead_all_pev, pev_all; color=ccol, linewidth=1.5)
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
@@ -937,40 +954,40 @@ function plot_event_forecast_comparison(
 
         # Panel 2: mean ± std
         ax2 = Axis(fig[2, col];
-            xlabel = "Lead time", ylabel = col == 1 ? "x₁" : "",
-            title  = "Posterior mean ± std x₁")
-        t_all = vcat(ds.t_obs_all, t_forecast_plot)
+            xlabel="Lead time", ylabel=col == 1 ? "x₁" : "",
+            title="Posterior mean ± std x₁")
+        t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
+        t_all = vcat(t_assim_plot, t_forecast_plot)
         lead_all = t_all .- t_assim_end
-        mu_all  = vcat(ds.mean_x1_assim,  mean_x1_forecast_plot)
-        sig_all = vcat(ds.std_x1_assim,   std_x1_forecast_plot)
-        xt_all  = vcat(ds.x1_true_assim,  x1_true_forecast_plot)
+        mu_all = vcat(ds.mean_x1_assim, mean_x1_forecast_plot)
+        sig_all = vcat(ds.std_x1_assim, std_x1_forecast_plot)
         if !isempty(lead_all)
             band!(ax2, lead_all, mu_all .- sig_all, mu_all .+ sig_all; color=(ccol, 0.2))
             lines!(ax2, lead_all, mu_all; color=ccol, linewidth=2.0, label="post. mean")
+        end
+        if hasproperty(ds, :t_true_hires) && !isempty(ds.t_true_hires)
+            lead_true = ds.t_true_hires .- t_assim_end
+            # clip to the same x-range as the forecast plot
+            if !isnothing(max_lead_time)
+                mask_tr = lead_true .<= max_lead_time
+                lines!(ax2, lead_true[mask_tr], ds.x1_true_hires[mask_tr];
+                    color=:black, linewidth=0.8, label="true x₁")
+            else
+                lines!(ax2, lead_true, ds.x1_true_hires;
+                    color=:black, linewidth=0.8, label="true x₁")
+            end
+        elseif !isempty(lead_all)
+            xt_all = vcat(ds.x1_true_assim, x1_true_forecast_plot)
             lines!(ax2, lead_all, xt_all; color=:black, linewidth=1.2,
                 linestyle=:dash, label="true x₁")
         end
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
         col == 1 && axislegend(ax2; position=:lt)
 
-        # Panel 3: heatmap p(x₁) vs lead time
-        ax3 = Axis(fig[3, col];
-            xlabel = "Lead time", ylabel = col == 1 ? "x₁" : "",
-            title  = "p(x₁) heatmap — forecast")
-        if !isempty(marg_x1_forecast_plot) && !isempty(lead_times_plot)
-            marg_mat = Matrix(hcat(marg_x1_forecast_plot...)')
-            heatmap!(ax3, lead_times_plot, ds.x1f_nodes, marg_mat; colormap=:Blues)
-            lines!(ax3, lead_times_plot, x1_true_forecast_plot; color=:crimson, linewidth=1.5)
-            for te in future_event_times
-                lt = te - t_assim_end
-                lt > 0 && vlines!(ax3, [lt]; color=(:crimson, 0.5), linewidth=0.8, linestyle=:dot)
-            end
-        end
-
-        # Panel 4: |error| vs lead time
-        ax4 = Axis(fig[4, col];
-            xlabel = "Lead time", ylabel = col == 1 ? "|error| x₁" : "",
-            title  = "Absolute forecast error")
+        # Panel 3: |error| vs lead time
+        ax4 = Axis(fig[3, col];
+            xlabel="Lead time", ylabel=col == 1 ? "|error| x₁" : "",
+            title="Absolute forecast error")
         if !isempty(lead_times_plot)
             abs_err = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot)
             lines!(ax4, lead_times_plot, abs_err; color=ccol, linewidth=2.0)
@@ -986,8 +1003,8 @@ function plot_event_forecast_comparison(
     end
 
     Label(fig[0, :];
-        text = "Event-based Bayesian forecast: ODE vs SDE truth",
-        fontsize = FONT_SIZE + 2, halign = :center)
+        text="Event-based Bayesian forecast: ODE vs SDE truth",
+        fontsize=FONT_SIZE + 2, halign=:center)
 
     isnothing(outpath) || save(outpath, fig)
     return fig
@@ -1001,13 +1018,13 @@ Bar chart comparing the forecast skill horizons for ODE (matched) and SDE
 """
 function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
     fig = Figure(; size=(600, 500), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1];
-        xlabel = "Case",
-        ylabel = "Skill horizon (time units past last observation)",
-        title  = "Forecast skill horizon: error crosses σ_climate")
+    ax = Axis(fig[1, 1];
+        xlabel="Case",
+        ylabel="Skill horizon (time units past last observation)",
+        title="Forecast skill horizon: error crosses σ_climate")
 
     labels = ["ODE truth\n(matched)", "SDE truth\n(mismatched)"]
-    vals   = [ode_T, sde_T]
+    vals = [ode_T, sde_T]
     colors = [:royalblue, :crimson]
 
     barplot!(ax, 1:2, vals; color=colors, bar_labels=:y, label_formatter=x -> round(x, digits=1))

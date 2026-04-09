@@ -71,8 +71,8 @@ end
 # Forward: dx/dt = f(x),  d(logJ)/dt = tr(J(x))
 # Backward (negate f and logJ ODE):
 #   dx/dt = -f(x),  d(logJ)/dt = -tr(J(x))
-# Then the pushforward density at grid point x_t is:
-#   p(x_t) = p_prev(x_0) * exp(-logJ)   [where logJ was accumulated backward]
+# After backward integration logJ = -∫ tr(Jf) dt, so the pushforward density is:
+#   p(x_t) = p_prev(x_0) * exp(logJ)   [= p_prev(x_0) / |det(DΦ)|]
 
 function _aug_backward!(du, u, p_sys, t)
     # Unpack manually to avoid view allocation issues
@@ -321,12 +321,12 @@ function attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes)
 end
 
 """
-    true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true, dx)
+    true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     -> Float64  (0 to 1)
 
 Return the fraction of total probability mass in grid cells with PDF value
 below that at the nearest grid point to `x_true`. A value > 0.5 means the
-true state is in the top-50% probability region.
+true state is in the high-density (top-50%) region of the posterior.
 """
 function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     dx1 = step(x1_nodes); dx2 = step(x2_nodes); dx3 = step(x3_nodes)
@@ -338,5 +338,5 @@ function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     # Fraction of mass below p_true
     dV = dx1 * dx2 * dx3
     frac_below = sum(p[p .< p_true]) * dV
-    return 1.0 - frac_below   # fraction at or above this density value
+    return frac_below
 end
