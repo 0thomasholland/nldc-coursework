@@ -1,4 +1,4 @@
-using Statistics, LinearAlgebra
+
 
 # ---------------------------------------------------------------------------
 # Correlation dimension (Grassberger-Procaccia 1983)

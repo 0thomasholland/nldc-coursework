@@ -19,15 +19,3 @@ Parameters:
 --- Computing correlation dimension ---
   Theiler window: 92 samples (9.200000000000001 time units)
   With Theiler window...
-  d₂ (with Theiler) = 1.631
-  Without Theiler window...
-  d₂ (no Theiler)   = 1.6403
-  Saved correlation dimension figures
-
---- Saving results ---
-  Saved deterministic.jld2
-
-=== Section 1 complete ===
-  λ₁ = 0.00501
-  D_KY = 2.0583
-  d₂  = 1.631  (with Theiler window)

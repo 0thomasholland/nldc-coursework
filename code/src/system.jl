@@ -1,5 +1,3 @@
-using StaticArrays
-
 # ---------------------------------------------------------------------------
 # Parameters
 # ---------------------------------------------------------------------------
@@ -109,11 +107,11 @@ function jacobian_f(u, p::SpringSliderParams)
     # Quasistatic Jacobian entries
     J11_qs = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
     J21_qs = -κ * ex
-    J31    = -ρ * ex * (β₂ * (1 + x₁) + x₃)
-    J33    = -ρ * ex
+    J31 = -ρ * ex * (β₂ * (1 + x₁) + x₃)
+    J33 = -ρ * ex
     # Radiation damping correction
-    D   = 1 + ν * ex
-    A   = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    D = 1 + ν * ex
+    A = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
     dx1 = A / D
     J11 = (J11_qs - ν * ex * dx1) / D
     J12 = ex / D
@@ -122,8 +120,8 @@ function jacobian_f(u, p::SpringSliderParams)
     J22 = -ν * ex * J12     # = -νe²ˣ¹/D
     J23 = -ν * ex * J13     # = -νe²ˣ¹(ρ-1)/D
     return @SMatrix [J11 J12 J13;
-                     J21 J22 J23;
-                     J31 0.0 J33]
+        J21 J22 J23;
+        J31 0.0 J33]
 end
 
 """
@@ -142,8 +140,8 @@ function trace_jac(u, p::SpringSliderParams)
     (; β₁, β₂, ρ, κ, v₀, ν) = p
     ex = exp(x₁)
     J11_qs = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
-    D   = 1 + ν * ex
-    A   = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    D = 1 + ν * ex
+    A = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
     dx1 = A / D
     J11 = (J11_qs - ν * ex * dx1) / D
     J22 = -ν * ex * ex / D

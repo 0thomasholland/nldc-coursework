@@ -1,5 +1,3 @@
-using LinearAlgebra, DifferentialEquations
-
 # ---------------------------------------------------------------------------
 # Lyapunov spectrum via QR re-orthonormalisation
 # ---------------------------------------------------------------------------
@@ -25,12 +23,12 @@ Algorithm (Benettin et al. 1980):
   4. Lyapunov exponents = Σᵢ / total_time (post-transient)
 """
 function lyapunov_spectrum(p;
-                           tspan=(0.0, 4000.0),
-                           u0=[0.05, 0.0, 0.0],
-                           dt_reortho=1.0,
-                           transient=400.0,
-                           abstol=1e-10,
-                           reltol=1e-10)
+    tspan=(0.0, 4000.0),
+    u0=[0.05, 0.0, 0.0],
+    dt_reortho=1.0,
+    transient=400.0,
+    abstol=1e-10,
+    reltol=1e-10)
     # Augmented RHS: state x (3) + tangent frame Q stored column-major (9)
     function aug_ode!(du, u, p, t)
         x = @view u[1:3]
@@ -75,8 +73,8 @@ function lyapunov_spectrum(p;
             total_time += (t_next - max(t_current, transient))
             step_count += 1
             push!(λ_history, log_R_sum[1] / total_time,
-                              log_R_sum[2] / total_time,
-                              log_R_sum[3] / total_time)
+                log_R_sum[2] / total_time,
+                log_R_sum[3] / total_time)
         end
 
         u_aug[4:12] = vec(Qmat)

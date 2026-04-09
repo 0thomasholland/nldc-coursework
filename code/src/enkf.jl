@@ -1,4 +1,4 @@
-using DifferentialEquations, LinearAlgebra, Statistics, Random
+
 
 # ---------------------------------------------------------------------------
 # Ensemble Kalman Filter (perturbed-observations variant)
@@ -11,7 +11,7 @@ Draw N ensemble members from the isotropic Gaussian N(μ, σ_prior² I₃).
 Mirrors the `gaussian_prior` setup used by the grid-based filter.
 """
 function init_ensemble(μ::AbstractVector, σ_prior::Real, N::Int;
-                       rng::AbstractRNG = Random.default_rng())
+    rng::AbstractRNG=Random.default_rng())
     ens = zeros(3, N)
     for i in 1:N
         ens[:, i] = μ .+ σ_prior .* randn(rng, 3)
@@ -29,16 +29,16 @@ Note: the grid-based filter uses *backward* ODE integration (from grid points to
 pre-images); the EnKF propagates *forward* from current ensemble member positions.
 """
 function enkf_predict!(ensemble::Matrix{Float64},
-                       p_sys::SpringSliderParams,
-                       dt_obs::Real;
-                       abstol::Real = 1e-8,
-                       reltol::Real = 1e-8)
+    p_sys::SpringSliderParams,
+    dt_obs::Real;
+    abstol::Real=1e-8,
+    reltol::Real=1e-8)
     N = size(ensemble, 2)
     Threads.@threads for i in 1:N
-        x0   = copy(ensemble[:, i])
+        x0 = copy(ensemble[:, i])
         prob = ODEProblem(ode!, x0, (0.0, dt_obs), p_sys)
-        sol  = solve(prob, Vern9(); abstol, reltol,
-                     save_everystep=false, verbose=false)
+        sol = solve(prob, Vern9(); abstol, reltol,
+            save_everystep=false, verbose=false)
         ensemble[:, i] .= sol.u[end]
     end
     return nothing
@@ -58,19 +58,19 @@ Since H picks out only row 1, all H-products simplify to scalar/vector operation
 on the first row of the anomaly matrix, avoiding a full matrix multiply.
 """
 function enkf_analysis!(ensemble::Matrix{Float64},
-                        y_obs::Real,
-                        σ_obs::Real;
-                        rng::AbstractRNG = Random.default_rng())
-    N     = size(ensemble, 2)
+    y_obs::Real,
+    σ_obs::Real;
+    rng::AbstractRNG=Random.default_rng())
+    N = size(ensemble, 2)
     x_bar = vec(mean(ensemble, dims=2))   # 3-vector ensemble mean
     hxbar = x_bar[1]                       # H x̄  (scalar: observe x₁)
 
     # Anomaly matrix (3 × N) and its H-projection (N-vector)
-    A  = ensemble .- x_bar
+    A = ensemble .- x_bar
     ha = A[1, :]                           # H A  (first row only)
 
     # P^f H^T  (3-vector) and H P^f H^T + R (scalar)
-    PHt   = (A * ha) ./ (N - 1)
+    PHt = (A * ha) ./ (N - 1)
     HPHtR = dot(ha, ha) / (N - 1) + σ_obs^2
 
     K = PHt ./ HPHtR                       # 3-vector Kalman gain
@@ -91,7 +91,7 @@ Sample mean and corrected variance across ensemble members.
 Interface mirrors `posterior_mean_var` in `bayesian.jl`.
 """
 function ensemble_mean_var(ensemble::Matrix{Float64})
-    μ  = vec(mean(ensemble, dims=2))
+    μ = vec(mean(ensemble, dims=2))
     σ² = vec(var(ensemble, dims=2; corrected=true))
     return μ, σ²
 end

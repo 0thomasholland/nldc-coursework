@@ -15,10 +15,7 @@ using DifferentialEquations
 using LinearAlgebra
 using JLD2
 
-include("src/system.jl")
-include("src/lyapunov.jl")
-include("src/dimension.jl")
-include("src/plots.jl")
+include("src/SpringSlider.jl"); using .SpringSlider
 
 # ---------------------------------------------------------------------------
 # Output directories
