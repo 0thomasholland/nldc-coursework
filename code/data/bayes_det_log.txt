@@ -15,3 +15,181 @@ Initial prior set: μ_prior = [0.0, 0.0, 0.0],  σ = 1.5
 
 --- Prediction-Analysis loop ---
   Observation 1 / 40  (t = 423.4)
+    Prior  mean x₁ = -1.0157,  std = 0.9114
+    Post   mean x₁ = -0.4904,  std = 0.0374
+    True   x₁     = -0.5419,  skill = 0.306,  KL = 2.9561
+  Observation 2 / 40  (t = 427.4)
+    Prior  mean x₁ = -0.7034,  std = 0.6366
+    Post   mean x₁ = 0.2598,  std = 0.0378
+    True   x₁     = 0.2597,  skill = 0.8,  KL = 4.0369
+  Observation 3 / 40  (t = 431.4)
+    Prior  mean x₁ = 0.661,  std = 0.6848
+    Post   mean x₁ = 2.0515,  std = 0.035
+    True   x₁     = 2.0357,  skill = 0.92,  KL = 4.3068
+  Observation 4 / 40  (t = 435.4)
+    Prior  mean x₁ = -0.3145,  std = 0.1938
+    Post   mean x₁ = -0.2392,  std = 0.0307
+    True   x₁     = -0.2439,  skill = 0.386,  KL = 1.019
+  Observation 5 / 40  (t = 439.4)
+    Prior  mean x₁ = -1.1435,  std = 0.1642
+    Post   mean x₁ = -1.2477,  std = 0.0422
+    True   x₁     = -1.2385,  skill = 0.533,  KL = 0.9813
+  Observation 6 / 40  (t = 443.4)
+    Prior  mean x₁ = -1.5308,  std = 0.158
+    Post   mean x₁ = -1.5506,  std = 0.0568
+    True   x₁     = -1.597,  skill = 0.261,  KL = 0.6418
+  Observation 7 / 40  (t = 447.4)
+    Prior  mean x₁ = -1.6396,  std = 0.131
+    Post   mean x₁ = -1.6584,  std = 0.0421
+    True   x₁     = -1.7314,  skill = 0.116,  KL = 0.6844
+  Observation 8 / 40  (t = 451.4)
+    Prior  mean x₁ = -1.6494,  std = 0.1204
+    Post   mean x₁ = -1.7256,  std = 0.0615
+    True   x₁     = -1.7372,  skill = 0.474,  KL = 0.5778
+  Observation 9 / 40  (t = 455.4)
+    Prior  mean x₁ = -1.657,  std = 0.1541
+    Post   mean x₁ = -1.6663,  std = 0.0494
+    True   x₁     = -1.6434,  skill = 0.553,  KL = 0.6449
+  Observation 10 / 40  (t = 459.4)
+    Prior  mean x₁ = -1.4911,  std = 0.1927
+    Post   mean x₁ = -1.5076,  std = 0.0381
+    True   x₁     = -1.4497,  skill = 0.092,  KL = 1.0253
+  Observation 11 / 40  (t = 463.4)
+    Prior  mean x₁ = -1.1836,  std = 0.2432
+    Post   mean x₁ = -1.1392,  std = 0.0347
+    True   x₁     = -1.1291,  skill = 0.604,  KL = 1.3959
+  Observation 12 / 40  (t = 467.4)
+    Prior  mean x₁ = -0.5092,  std = 0.4051
+    Post   mean x₁ = -0.6371,  std = 0.0417
+    True   x₁     = -0.6048,  skill = 0.643,  KL = 1.5661
+  Observation 13 / 40  (t = 471.4)
+    Prior  mean x₁ = 0.4368,  std = 0.6947
+    Post   mean x₁ = 0.3509,  std = 0.061
+    True   x₁     = 0.3231,  skill = 0.363,  KL = 1.8212
+  Observation 14 / 40  (t = 475.4)
+    Prior  mean x₁ = 1.1763,  std = 0.6635
+    Post   mean x₁ = 1.2483,  std = 0.059
+    True   x₁     = 1.3065,  skill = 0.831,  KL = 1.9623
+  Observation 15 / 40  (t = 479.4)
+    Prior  mean x₁ = -0.0612,  std = 0.3217
+    Post   mean x₁ = -0.1171,  std = 0.0327
+    True   x₁     = -0.13,  skill = 0.735,  KL = 1.4956
+  Observation 16 / 40  (t = 483.4)
+    Prior  mean x₁ = -0.8237,  std = 0.1785
+    Post   mean x₁ = -0.8664,  std = 0.0415
+    True   x₁     = -0.8428,  skill = 0.88,  KL = 0.9255
+  Observation 17 / 40  (t = 487.4)
+    Prior  mean x₁ = -1.1081,  std = 0.1684
+    Post   mean x₁ = -1.2175,  std = 0.0611
+    True   x₁     = -1.1296,  skill = 0.586,  KL = 0.8702
+  Observation 18 / 40  (t = 491.4)
+    Prior  mean x₁ = -1.2808,  std = 0.1475
+    Post   mean x₁ = -1.2554,  std = 0.0315
+    True   x₁     = -1.2068,  skill = 0.906,  KL = 0.688
+  Observation 19 / 40  (t = 495.4)
+    Prior  mean x₁ = -1.1793,  std = 0.169
+    Post   mean x₁ = -1.2309,  std = 0.0548
+    True   x₁     = -1.138,  skill = 0.434,  KL = 0.3821
+  Observation 20 / 40  (t = 499.4)
+    Prior  mean x₁ = -1.0355,  std = 0.2358
+    Post   mean x₁ = -1.0036,  std = 0.0343
+    True   x₁     = -0.9296,  skill = 0.097,  KL = 1.4142
+  Observation 21 / 40  (t = 503.4)
+    Prior  mean x₁ = -0.5511,  std = 0.3288
+    Post   mean x₁ = -0.4849,  std = 0.0419
+    True   x₁     = -0.5405,  skill = 0.882,  KL = 1.5942
+  Observation 22 / 40  (t = 507.4)
+    Prior  mean x₁ = 0.5491,  std = 0.6721
+    Post   mean x₁ = 0.1866,  std = 0.0619
+    True   x₁     = 0.163,  skill = 0.964,  KL = 1.7009
+  Observation 23 / 40  (t = 511.4)
+    Prior  mean x₁ = 1.1229,  std = 0.7002
+    Post   mean x₁ = 1.6547,  std = 0.0435
+    True   x₁     = 1.6013,  skill = 0.229,  KL = 2.8365
+  Observation 24 / 40  (t = 515.4)
+    Prior  mean x₁ = 0.0987,  std = 0.1958
+    Post   mean x₁ = 0.2821,  std = 0.0434
+    True   x₁     = 0.2201,  skill = 0.353,  KL = 1.4332
+  Observation 25 / 40  (t = 519.4)
+    Prior  mean x₁ = -0.8606,  std = 0.1841
+    Post   mean x₁ = -0.958,  std = 0.0623
+    True   x₁     = -1.0269,  skill = 0.706,  KL = 0.7892
+  Observation 26 / 40  (t = 523.4)
+    Prior  mean x₁ = -1.3296,  std = 0.1752
+    Post   mean x₁ = -1.408,  std = 0.0466
+    True   x₁     = -1.449,  skill = 0.584,  KL = 0.9377
+  Observation 27 / 40  (t = 527.4)
+    Prior  mean x₁ = -1.527,  std = 0.1363
+    Post   mean x₁ = -1.6447,  std = 0.0303
+    True   x₁     = -1.6094,  skill = 0.643,  KL = 1.2845
+  Observation 28 / 40  (t = 531.4)
+    Prior  mean x₁ = -1.6615,  std = 0.1064
+    Post   mean x₁ = -1.6467,  std = 0.0206
+    True   x₁     = -1.6259,  skill = 0.691,  KL = 0.3836
+  Observation 29 / 40  (t = 535.4)
+    Prior  mean x₁ = -1.5638,  std = 0.1405
+    Post   mean x₁ = -1.4484,  std = 0.0639
+    True   x₁     = -1.5333,  skill = 0.639,  KL = 1.134
+  Observation 30 / 40  (t = 539.4)
+    Prior  mean x₁ = -1.1522,  std = 0.245
+    Post   mean x₁ = -1.3718,  std = 0.0454
+    True   x₁     = -1.3316,  skill = 0.736,  KL = 1.2535
+  Observation 31 / 40  (t = 543.4)
+    Prior  mean x₁ = -1.0028,  std = 0.2725
+    Post   mean x₁ = -0.9932,  std = 0.043
+    True   x₁     = -0.9886,  skill = 0.742,  KL = 1.3388
+  Observation 32 / 40  (t = 547.4)
+    Prior  mean x₁ = -0.2761,  std = 0.4792
+    Post   mean x₁ = -0.3932,  std = 0.0508
+    True   x₁     = -0.4105,  skill = 0.808,  KL = 1.5758
+  Observation 33 / 40  (t = 551.4)
+    Prior  mean x₁ = 0.8176,  std = 0.7432
+    Post   mean x₁ = 0.6529,  std = 0.0348
+    True   x₁     = 0.6642,  skill = 0.844,  KL = 2.2257
+  Observation 34 / 40  (t = 555.4)
+    Prior  mean x₁ = 0.9559,  std = 0.5798
+    Post   mean x₁ = 1.3909,  std = 0.0508
+    True   x₁     = 1.2968,  skill = 0.188,  KL = 2.4163
+  Observation 35 / 40  (t = 559.4)
+    Prior  mean x₁ = -0.3368,  std = 0.2951
+    Post   mean x₁ = -0.3712,  std = 0.0323
+    True   x₁     = -0.4041,  skill = 0.875,  KL = 1.4225
+  Observation 36 / 40  (t = 563.4)
+    Prior  mean x₁ = -1.0151,  std = 0.1727
+    Post   mean x₁ = -1.0112,  std = 0.0321
+    True   x₁     = -1.0247,  skill = 0.964,  KL = 0.9734
+  Observation 37 / 40  (t = 567.4)
+    Prior  mean x₁ = -1.2319,  std = 0.1601
+    Post   mean x₁ = -1.2618,  std = 0.0304
+    True   x₁     = -1.267,  skill = 0.97,  KL = 0.9902
+  Observation 38 / 40  (t = 571.4)
+    Prior  mean x₁ = -1.3158,  std = 0.1366
+    Post   mean x₁ = -1.2695,  std = 0.0314
+    True   x₁     = -1.3203,  skill = 0.97,  KL = 0.5426
+  Observation 39 / 40  (t = 575.4)
+    Prior  mean x₁ = -1.1847,  std = 0.1711
+    Post   mean x₁ = -1.2592,  std = 0.0228
+    True   x₁     = -1.2377,  skill = 0.913,  KL = 0.6545
+  Observation 40 / 40  (t = 579.4)
+    Prior  mean x₁ = -1.088,  std = 0.2041
+    Post   mean x₁ = -1.0043,  std = 0.0339
+    True   x₁     = -1.0217,  skill = 0.942,  KL = 1.4781
+
+--- Reanalysis ---
+  Pushing posterior back by T = 160 time units...
+  Reanalysis mean x₁ = -0.6989
+  Reanalysis std  x₁ = 0.6045
+  True initial  x₁  = -0.9797
+
+--- Plotting ---
+  Posterior z-scores: [-1.376, -0.002, -0.452, -0.151, 0.218, -0.817, -1.736, -0.189, 0.463, 1.519, 0.292, 0.776, -0.456, 0.985, -0.394, 0.57, 1.44, 1.545, 1.694, 2.155, -1.327, -0.381, -1.227, -1.429, -1.106, -0.879, 1.165, 1.01, -1.329, 0.887, 0.105, -0.341, 0.326, -1.852, -1.017, -0.421, -0.17, -1.615, 0.939, -0.516]
+  Prior    z-scores: [0.52, 1.513, 2.008, 0.364, -0.578, -0.419, -0.701, -0.73, 0.088, 0.215, 0.224, -0.236, -0.164, 0.196, -0.214, -0.107, -0.127, 0.502, 0.244, 0.449, 0.032, -0.574, 0.683, 0.62, -0.903, -0.682, -0.604, 0.335, 0.217, -0.732, 0.052, -0.28, -0.206, 0.588, -0.228, -0.056, -0.219, -0.032, -0.31, 0.325]
+  Saved assimilation and reanalysis figures
+
+--- Figure A: DA snapshots ---
+  Saved figE2a_kl_det.png
+  Saved fig4c_da_snapshots.png
+  Saved bayes_det.jld2
+
+=== Section 3 complete ===
+  Mean tracking skill: 0.629
