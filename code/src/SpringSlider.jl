@@ -20,6 +20,7 @@ export
     SpringSliderParams, make_params, compute_kappa,
     ode!, ode_neg!, jacobian_f, trace_jac,
     sde_diffusion!,
+    find_local_maxima, nearest_idx,
     # lyapunov.jl
     lyapunov_spectrum, kaplan_yorke_dim,
     # dimension.jl
@@ -28,6 +29,7 @@ export
     make_grid, gaussian_prior, predict_step!, analysis_step!, reanalysis,
     _aug_forward!, smooth_step_rts!, smoother_history,
     marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
+    run_assimilation,
     # enkf.jl
     init_ensemble, enkf_predict!, enkf_analysis!,
     ensemble_mean_var, enkf_rank_fraction,

@@ -459,3 +459,152 @@ function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     frac_below = sum(p[p.<p_true]) * dV
     return frac_below
 end
+
+# ---------------------------------------------------------------------------
+# Full assimilation runner
+# ---------------------------------------------------------------------------
+
+"""
+    run_assimilation(t_obs, y_obs, x_true_obs, t_start,
+                     x1_nodes, x2_nodes, x3_nodes, p_sys;
+                     DT_OBS=4, σ_obs=0.05, n_substeps=10, σ_prior=1.5,
+                     log_fn=println)
+
+Run a complete grid-based Bayesian assimilation cycle:
+prior → predict/analyse loop → reanalysis → RTS smoother.
+
+Returns a NamedTuple with all diagnostic outputs.
+"""
+function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
+                          x1_nodes, x2_nodes, x3_nodes, p_sys;
+                          DT_OBS=4, σ_obs=0.05, n_substeps=10, σ_prior=1.5,
+                          log_fn=println)
+    N_OBS = length(t_obs)
+    DT_SUB = DT_OBS / n_substeps
+
+    # Prior
+    μ_prior = [0.0, 0.0, 0.0]
+    p_prior = gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ_prior, σ_prior)
+    p_prior0 = copy(p_prior)
+
+    # Storage
+    prior_marg_hist = Vector{Vector{Float64}}()
+    post_marg_hist  = Vector{Vector{Float64}}()
+    prior_mean_hist = Vector{Vector{Float64}}()
+    prior_var_hist  = Vector{Vector{Float64}}()
+    post_mean_hist  = Vector{Vector{Float64}}()
+    post_var_hist   = Vector{Vector{Float64}}()
+    skill   = Float64[]
+    kl_hist = Float64[]
+
+    t_prior_dense    = Float64[]
+    prior_marg_dense = Vector{Vector{Float64}}()
+    t_post_dense     = Float64[]
+    post_marg_dense  = Vector{Vector{Float64}}()
+
+    p_current = copy(p_prior)
+    p_pred    = similar(p_current)
+    p_post    = similar(p_current)
+    p_sub     = similar(p_current)
+
+    # RTS smoother histories
+    p_f_history = Vector{Array{Float64, 3}}()
+    p_p_history = Vector{Array{Float64, 3}}()
+    push!(p_f_history, copy(p_prior))
+
+    # Seed dense timelines with initial prior
+    let marg0 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes)
+        push!(t_prior_dense, t_start)
+        push!(prior_marg_dense, marg0)
+        push!(t_post_dense, t_start)
+        push!(post_marg_dense, copy(marg0))
+    end
+
+    # Predict-Analyse loop
+    for n in 1:N_OBS
+        t_n_start = n == 1 ? t_start : t_obs[n-1]
+        copy!(p_sub, p_current)
+
+        @time for s in 1:n_substeps
+            predict_step!(p_pred, p_sub, x1_nodes, x2_nodes, x3_nodes,
+                p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+            t_sub = t_n_start + s * DT_SUB
+            marg = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
+            push!(t_prior_dense, t_sub)
+            push!(prior_marg_dense, marg)
+            push!(t_post_dense, t_sub)
+            push!(post_marg_dense, copy(marg))
+            push!(p_p_history, copy(p_pred))
+            push!(p_f_history, copy(p_pred))
+            copy!(p_sub, p_pred)
+        end
+
+        # Prior marginal and moments
+        push!(prior_marg_hist, marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes))
+        μ_pr, σ²_pr = posterior_mean_var(p_pred, x1_nodes, x2_nodes, x3_nodes)
+        push!(prior_mean_hist, μ_pr)
+        push!(prior_var_hist, σ²_pr)
+
+        # Analysis
+        analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes, y_obs[n], σ_obs)
+
+        # Overwrite last dense entry with posterior
+        post_marg_dense[end] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+        p_f_history[end] = copy(p_post)
+
+        # Posterior marginal and moments
+        push!(post_marg_hist, marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes))
+        μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
+        push!(post_mean_hist, μ_po)
+        push!(post_var_hist, σ²_po)
+
+        push!(skill, true_state_quantile(p_post, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, n]))
+        push!(kl_hist, kl_divergence(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes))
+
+        log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[end],digits=3))")
+        p_current = copy(p_post)
+    end
+
+    # Reanalysis
+    T_back = N_OBS * DT_OBS
+    log_fn("    Reanalysis (T_back=$T_back)...")
+    @time p_reana = reanalysis(p_current, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
+        abstol=1e-8, reltol=1e-8)
+
+    marg_prior0 = marginal_x1(p_prior0, x1_nodes, x2_nodes, x3_nodes)
+    marg_reana  = marginal_x1(p_reana, x1_nodes, x2_nodes, x3_nodes)
+
+    # Z-scores
+    z_scores = [(x_true_obs[1, n] - post_mean_hist[n][1]) / sqrt(post_var_hist[n][1])
+                for n in 1:N_OBS]
+    z_scores_prior = [(x_true_obs[1, n] - prior_mean_hist[n][1]) / sqrt(prior_var_hist[n][1])
+                      for n in 1:N_OBS]
+
+    # RTS smoother
+    log_fn("    Computing RTS smoother...")
+    smoother_marginals = smoother_history(p_f_history, p_p_history,
+        x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+
+    z_scores_smooth = Float64[]
+    dx1 = step(x1_nodes)
+    for n in 1:N_OBS
+        idx = 1 + n * n_substeps
+        marg = smoother_marginals[idx]
+        mu = sum(x1_nodes .* marg) * dx1
+        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
+        push!(z_scores_smooth, (x_true_obs[1, n] - mu) / sqrt(var))
+    end
+
+    return (
+        prior_marg_hist=prior_marg_hist, post_marg_hist=post_marg_hist,
+        prior_mean_hist=prior_mean_hist, prior_var_hist=prior_var_hist,
+        post_mean_hist=post_mean_hist, post_var_hist=post_var_hist,
+        skill=skill, kl_hist=kl_hist,
+        marg_prior0=marg_prior0, marg_reana=marg_reana,
+        z_scores=z_scores, z_scores_prior=z_scores_prior,
+        z_scores_smooth=z_scores_smooth,
+        t_prior_dense=t_prior_dense, prior_marg_dense=prior_marg_dense,
+        t_post_dense=t_post_dense, post_marg_dense=post_marg_dense,
+        smoother_marginals=smoother_marginals,
+    )
+end
