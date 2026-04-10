@@ -7,11 +7,26 @@
 
 ## Aims
 
+The primary aim of this project is to investigate the chaotic dynamics of friction and earthquake interactions using non-linear differential equations. This includes applying Bayesian inference for parameter estimation and exploring probabilistic forecasting methods for system predictability.
+
 ## Outcomes
+
+* A comprehensive analysis detailing deterministic and stochastic behaviors in chaotic systems.
+* Implementation of Bayesian inference on deterministic and stochastic differential equations (SDEs).
+* Evaluation of system predictability, bifurcation, and event forecasting capabilities.
 
 ## Code structure
 
 The code is structured as follows:
+
+* `code/`: Contains all Julia source code and project environments (`Project.toml`, `Manifest.toml`).
+  * `src/`: Core functions and reusable code.
+  * `data/`: Datasets used for inference and analysis.
+  * `*.jl`: Top-level analysis scripts such as:
+    * `deterministic_analysis.jl` & `sde_analysis.jl`: Core dynamical system analysis.
+    * `bayes_deterministic.jl` & `bayes_sde_truth.jl`: Bayesian inference implementations.
+    * `bifurcation.jl`: Instability and bifurcation analysis.
+    * `event_forecasting.jl` & `predictability.jl`: Probabilistic forecasting models.
 
 
 
