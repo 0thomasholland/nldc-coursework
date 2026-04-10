@@ -264,14 +264,14 @@ Two-panel figure showing the Bayesian DA cycle on the x₁ marginal:
   - Bottom panel: analysis step (posterior after each observation) as a heatmap.
 Both panels overlay the true trajectory and observation dots.
 """
-function plot_assimilation(t_obs, prior_marg_history, post_marg_history,
+function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
     x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
     det_line=nothing, sde_line=nothing, outpath=nothing)
     n_obs = length(t_obs)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
 
     # Determine shared y-axis range from probability mass in both datasets
-    all_mass = vec(sum(hcat(prior_marg_history..., post_marg_history...), dims=2))
+    all_mass = vec(sum(hcat(post_marg_history..., smoother_marg_history...), dims=2))
     threshold = 0.005 * maximum(all_mass)
     active = x1_nodes[all_mass.>threshold]
     if isempty(active)
@@ -286,9 +286,9 @@ function plot_assimilation(t_obs, prior_marg_history, post_marg_history,
 
     # ── Panel 1: prediction (prior) marginal ─────────────────────────────────
     ax_prior = Axis(fig[1, 1]; xlabel="t", ylabel="x₁",
-        title="Prediction step: prior p(x₁)$title_suffix")
+        title="Filter posterior p(x₁|y₁…yₜ)$title_suffix")
     t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
-    prior_mat = Matrix(hcat(prior_marg_history...)')
+    prior_mat = Matrix(hcat(post_marg_history...)')
     heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=:Blues)
     ylims!(ax_prior, ylo, yhi)
     if !isnothing(det_line)
@@ -304,9 +304,9 @@ function plot_assimilation(t_obs, prior_marg_history, post_marg_history,
 
     # ── Panel 2: analysis (posterior) marginal ───────────────────────────────
     ax_post = Axis(fig[2, 1]; xlabel="t", ylabel="x₁",
-        title="Analysis step: posterior p(x₁|y₁…yₙ)$title_suffix")
+        title="Smoother (backward from end)$title_suffix")
     t_post_hm = isnothing(t_post) ? t_obs : t_post
-    post_mat = Matrix(hcat(post_marg_history...)')
+    post_mat = Matrix(hcat(smoother_marg_history...)')
     heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=:Oranges)
     ylims!(ax_post, ylo, yhi)
     if !isnothing(det_line)

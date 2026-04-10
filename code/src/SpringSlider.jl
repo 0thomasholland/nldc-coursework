@@ -26,6 +26,7 @@ export
     autocorr_zero, theiler_window, correlation_dimension,
     # bayesian.jl
     make_grid, gaussian_prior, predict_step!, analysis_step!, reanalysis,
+    _aug_forward!, smooth_step!, smoother_history,
     marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
     # enkf.jl
     init_ensemble, enkf_predict!, enkf_analysis!,
