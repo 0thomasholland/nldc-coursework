@@ -229,17 +229,24 @@ function reanalysis(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
 end
 
 """
-    smooth_step!(p_smoothed_prev, p_smoothed_next, x1_nodes, x2_nodes, x3_nodes,
+    smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_nodes, x3_nodes,
                  p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
 
-Smoothing step: push the PDF `p_smoothed_next` backward by `dt_obs` using forward
-ODE integration with Jacobian-determinant tracking.
+Smoothing step using the exact forward-backward (RTS) formula on the grid:
+  p_s_prev(x_t) = p_f_prev(x_t) * p_s_next(f(x_t)) / p_p_next(f(x_t))
+
+Where:
+  - `p_f_prev` is the filter posterior at time `t`
+  - `p_p_next` is the filter prediction at time `t+1`
+  - `p_s_next` is the smoother posterior at time `t+1`
+  - `f(x_t)` is the forward dynamics mapping by `dt_obs`
 """
-function smooth_step!(p_smoothed_prev, p_smoothed_next, x1_nodes, x2_nodes, x3_nodes,
+function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_nodes, x3_nodes,
     p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
-    itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_smoothed_next, Gridded(Linear()))
+    itp_s = interpolate((x1_nodes, x2_nodes, x3_nodes), p_s_next, Gridded(Linear()))
+    itp_p = interpolate((x1_nodes, x2_nodes, x3_nodes), p_p_next, Gridded(Linear()))
     lo1, hi1 = x1_nodes[1], x1_nodes[end]
     lo2, hi2 = x2_nodes[1], x2_nodes[end]
     lo3, hi3 = x3_nodes[1], x3_nodes[end]
@@ -256,45 +263,50 @@ function smooth_step!(p_smoothed_prev, p_smoothed_next, x1_nodes, x2_nodes, x3_n
         sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false, verbose=false)
         u_end = sol.u[end]
         x_next = u_end[1:3]
-        logJ = u_end[4]
 
         if x_next[1] < lo1 || x_next[1] > hi1 || x_next[2] < lo2 || x_next[2] > hi2 || x_next[3] < lo3 || x_next[3] > hi3
-            p_smoothed_prev[i, j, k] = 0.0
+            p_s_prev[i, j, k] = 0.0
         else
-            logJ_safe = clamp(logJ, -30.0, 30.0)
-            p_smoothed_prev[i, j, k] = itp(x_next[1], x_next[2], x_next[3]) * exp(logJ_safe)
+            val_s = itp_s(x_next[1], x_next[2], x_next[3])
+            val_p = itp_p(x_next[1], x_next[2], x_next[3])
+            
+            # Guard against division by zero. If prediction is 0 but smoothed is non-zero,
+            # it implies mass leaked. We cap the ratio.
+            ratio = (val_p > 1e-12) ? (val_s / val_p) : (val_s / 1e-12)
+            
+            p_s_prev[i, j, k] = p_f_prev[i, j, k] * ratio
         end
     end
 
-    p_smoothed_prev .= max.(p_smoothed_prev, 0.0)
+    p_s_prev .= max.(p_s_prev, 0.0)
     dx1, dx2, dx3 = step(x1_nodes), step(x2_nodes), step(x3_nodes)
-    total = sum(p_smoothed_prev) * dx1 * dx2 * dx3
-    total > 0 && (p_smoothed_prev ./= total)
+    total = sum(p_s_prev) * dx1 * dx2 * dx3
+    total > 0 && (p_s_prev ./= total)
     return nothing
 end
 
 """
-    smoother_history(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
+    smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
              n_steps=10, abstol=1e-8, reltol=1e-8)
     -> Vector{Vector{Float64}}
 """
-function smoother_history(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
-    n_steps=10, abstol=1e-8, reltol=1e-8)
-    dt_step = T_back / n_steps
-    p_current = copy(p_final)
-    p_tmp = similar(p_current)
+function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
+    abstol=1e-8, reltol=1e-8)
+    
+    n_steps = length(p_p_history)
+    p_s_current = copy(p_f_history[end])
+    p_s_prev = similar(p_s_current)
     
     marginals = Vector{Vector{Float64}}(undef, n_steps + 1)
-    marginals[1] = marginal_x1(p_current, x1_nodes, x2_nodes, x3_nodes)
+    marginals[end] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
     
-    for i in 1:n_steps
-        smooth_step!(p_tmp, p_current, x1_nodes, x2_nodes, x3_nodes,
-            p_sys, dt_step; abstol, reltol)
-        copy!(p_current, p_tmp)
-        marginals[i+1] = marginal_x1(p_current, x1_nodes, x2_nodes, x3_nodes)
+    for i in n_steps:-1:1
+        smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol)
+        copy!(p_s_current, p_s_prev)
+        marginals[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
     end
     
-    return reverse(marginals)
+    return marginals
 end
 
 # ---------------------------------------------------------------------------

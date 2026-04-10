@@ -235,9 +235,10 @@ Future work should investigate (i) hybrid approaches combining grid-based poster
   \centering
   \includegraphics[width=\textwidth]{figures/fig4_bayes_det_assimilation.pdf}
   \caption{Full assimilation timeline (deterministic truth): heatmap of the
-           $x_1$ marginal PDF over all 40 observation times. Top: prediction
-           (prior before each analysis step). Bottom: filter posterior. The
-           true trajectory is overlaid (black line) with observations as dots.}
+           $x_1$ marginal PDF over all 40 observation times. Top: filter
+           posterior at each step. Bottom: backward smoother (reconstructed
+           from the final state). The true trajectory is overlaid (black line)
+           with observations as dots.}
   \label{fig:heatmap_det_full}
 \end{figure*}
 
@@ -247,7 +248,7 @@ Future work should investigate (i) hybrid approaches combining grid-based poster
   \includegraphics[width=\textwidth]{figures/fig5_bayes_sde_assimilation.pdf}
   \caption{Full assimilation timeline (SDE truth, deterministic model): same
            layout as Fig.~\ref{fig:heatmap_det_full}. The SDE truth trajectory
-           (red line) deviates slightly from the deterministic prediction.}
+           (red line) deviates slightly from the deterministic smoother.}
   \label{fig:heatmap_sde_full}
 \end{figure*}
 %TC:endignore

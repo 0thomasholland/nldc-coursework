@@ -179,6 +179,8 @@ for n in 1:N_OBS
         push!(prior_marg_dense, marg)
         push!(t_post_dense, t_sub)
         push!(post_marg_dense, copy(marg))
+        push!(p_p_history, copy(p_pred))
+        push!(p_f_history, copy(p_pred)) # Will be overwritten if observation step
         copy!(p_sub, p_pred)
     end
     # p_pred holds the prior at t_obs_abs[n]
@@ -193,6 +195,7 @@ for n in 1:N_OBS
 
     # Overwrite the last post_marg_dense entry with true posterior
     post_marg_dense[end] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+    p_f_history[end] = copy(p_post)
 
     push!(post_marg_hist, marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes))
     μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
@@ -289,8 +292,7 @@ x1_sde_dense = [sol_sde(t_)[1] for t_ in t_sde_dense]
 let stride = round(Int, DT_OBS / (t_det[2] - t_det[1]))
     det_window_idx = T_START_IDX:(T_START_IDX+N_OBS*stride)
     tlog("  Computing smoother history...")
-    smoother_marginals = smoother_history(p_current, x1_nodes, x2_nodes, x3_nodes, p_det, T_back;
-        n_steps=N_OBS * N_SUBSTEPS, abstol=1e-8, reltol=1e-8)
+    smoother_marginals = smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_det, DT_SUB; abstol=1e-8, reltol=1e-8)
 
     plot_assimilation(t_obs_abs, post_marg_dense, smoother_marginals, x1_nodes,
         x_sde_at_obs[1, :];

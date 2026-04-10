@@ -61,7 +61,7 @@ We implement the grid-based exact Bayesian framework of \citet{al-attarDa380QCES
 
   \item \textbf{Tracking skill.}  At each analysis step, the fraction of total probability mass below the density value at the nearest grid point to the true state is recorded as a skill score $q \in [0,1]$; $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
 
-  \item \textbf{Reanalysis.}  The final posterior is propagated backward by $T_{\rm back} = N_{\rm obs}\Delta t_{\rm obs} = 160$ time units in $N_{\rm steps}=10$ backward sub-steps, yielding the smoothed initial-state PDF for comparison with the original prior.
+  \item \textbf{Backward smoother.}  The final posterior at the end of the assimilation window is propagated backward across the entire timeline, yielding a sequence of smoothed marginal PDFs that incorporate information from all future observations. The final step of this backward integration yields the reanalysis initial-state PDF for comparison with the original prior.
 \end{itemize}
 
 
@@ -74,7 +74,7 @@ The assimilation of Section~\ref{sec:methods_da_det} is repeated with truth data
 
   \item \textbf{Model error.}  The deterministic prediction step cannot recover the stochastic increments accumulated by the true trajectory between observations. This is quantified by comparing the tracking skill and posterior variance between the two experiments.
 
-  \item \textbf{Reanalysis failure.}  Because the backward deterministic flow does not invert the SDE path, the reanalysis posterior is expected to be broader and mis-centred relative to the true initial state, in contrast to the deterministic-truth case.
+  \item \textbf{Smoother failure.}  Because the backward deterministic flow does not invert the true SDE path, the backward-smoothed distributions and the final reanalysis posterior are expected to drift away from the true trajectory and become broader and mis-centred relative to the true initial state, in contrast to the deterministic-truth case.
 
   \item \textbf{Diagnostics.}  Posterior and prior z-scores, $z_n = (x_{1,\rm true}^{(n)} - \mu_{\rm post}^{(n)}) / \sigma_{\rm post}^{(n)}$, are computed at each analysis step for both experiments and compared via kernel density estimation to assess calibration.
 \end{itemize}
