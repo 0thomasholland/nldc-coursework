@@ -1,0 +1,34 @@
+Threads available: 8
+[ Info: Loaded Section 3 results for comparison ]
+
+--- Generating SDE truth trajectory (σ = 0.01) ---
+T_START_IDX = 195  (t = 419.4)
+  SDE truth x₁ at obs times: [-0.545, 0.264, 2.119, -0.257, -1.222, -1.591, -1.741, -1.726, -1.617, -1.44, -1.113, -0.564, 0.438, 1.342, -0.237, -0.892, -1.183, -1.254, -1.167, -0.948, -0.532, 0.189, 1.433, 0.386, -0.718, -1.149, -1.283, -1.295, -1.155, -0.853, -0.356, 0.711, 1.066, -1.716, -2.264, -2.51, -2.635, -2.632, -2.626, -2.575]
+
+Grid: 50³ = 125000 points
+Initial prior: μ_prior = [0.0, 0.0, 0.0],  σ = 1.5
+  (SDE true initial state: [-0.9797, -0.0941, -0.2492])
+
+--- Prediction-Analysis loop (SDE truth, deterministic model) ---
+  Observation 1 / 40  (t = 423.4)
+    Post mean x₁ = -0.5185,  std = 0.0494
+    SDE true x₁  = -0.5447,  skill = 0.347,  KL = 2.785
+  Observation 2 / 40  (t = 427.4)
+    Post mean x₁ = 0.1548,  std = 0.0446
+    SDE true x₁  = 0.2642,  skill = 0.185,  KL = 3.8585
+  Observation 3 / 40  (t = 431.4)
+    Post mean x₁ = 2.1297,  std = 0.0624
+    SDE true x₁  = 2.1193,  skill = 0.492,  KL = 4.1278
+  Observation 4 / 40  (t = 435.4)
+    Post mean x₁ = -0.2763,  std = 0.0567
+    SDE true x₁  = -0.2574,  skill = 0.454,  KL = 0.6887
+  Observation 5 / 40  (t = 439.4)
+    Post mean x₁ = -1.1761,  std = 0.0601
+    SDE true x₁  = -1.2219,  skill = 0.292,  KL = 0.5974
+  Observation 6 / 40  (t = 443.4)
+    Post mean x₁ = -1.6515,  std = 0.0352
+    SDE true x₁  = -1.5914,  skill = 0.557,  KL = 1.5055
+  Observation 7 / 40  (t = 447.4)
+    Post mean x₁ = -1.6801,  std = 0.0574
+    SDE true x₁  = -1.7406,  skill = 0.312,  KL = 0.2869
+  Observation 8 / 40  (t = 451.4)
