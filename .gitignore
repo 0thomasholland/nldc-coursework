@@ -41,3 +41,5 @@ ideas/**
 *.synctex.gz
 *.synctex.gz(busy)
 *.pdfsync
+
+**/old/**
