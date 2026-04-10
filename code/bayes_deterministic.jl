@@ -138,6 +138,11 @@ p_pred = similar(p_current)
 p_post = similar(p_current)
 p_sub = similar(p_current)   # scratch buffer for sub-steps
 
+    # Arrays for forward-backward RTS smoother
+    p_f_history = Vector{Array{Float64, 3}}()
+    p_p_history = Vector{Array{Float64, 3}}()
+    push!(p_f_history, copy(p_prior))
+
 # Seed the dense timelines with the initial prior at t_ref[1] so the
 # N(0, σ_PRIOR) Gaussian is visible as the first column of the heatmap
 let marg0 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes)
@@ -163,6 +168,8 @@ for n in 1:N_OBS
         push!(prior_marg_dense, marg)
         push!(t_post_dense, t_sub)
         push!(post_marg_dense, copy(marg))
+        push!(p_p_history, copy(p_pred))
+        push!(p_f_history, copy(p_pred)) # Will be overwritten if observation step
         copy!(p_sub, p_pred)
     end
     # p_pred now holds the prior at t_obs[n] (= last sub-step)
@@ -178,6 +185,7 @@ for n in 1:N_OBS
 
     # Overwrite the last post_marg_dense entry (at t_obs[n]) with true posterior
     post_marg_dense[end] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+    p_f_history[end] = copy(p_post)
 
     # Record posterior marginal and moments
     push!(post_marg_hist, marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes))
@@ -232,8 +240,7 @@ tlog("  Prior    z-scores: $(round.(z_scores_prior_det, digits=3))")
 
 det_window_idx = obs_indices[1]:obs_indices[end]
 tlog("  Computing smoother history...")
-    smoother_marginals = smoother_history(p_current, x1_nodes, x2_nodes, x3_nodes, p, T_back;
-        n_steps=N_OBS * N_SUBSTEPS, abstol=1e-8, reltol=1e-8)
+    smoother_marginals = smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p, DT_SUB; abstol=1e-8, reltol=1e-8)
 
     plot_assimilation(t_obs, post_marg_dense, smoother_marginals, x1_nodes, x_true_obs[1, :];
     title="Deterministic truth",

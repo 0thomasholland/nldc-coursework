@@ -1,0 +1,13 @@
+Threads available: 8
+[ Info: Loaded Section 3 results for comparison ]
+
+--- Generating SDE truth trajectory (σ = 0.01) ---
+T_START_IDX = 195  (t = 419.4)
+  SDE truth x₁ at obs times: [-0.552, 0.262, 1.971, -0.132, -1.137, -1.489, -1.614, -1.596, -1.482, -1.277, -0.916, -0.247, 0.978, 0.878, -0.613, -1.138, -1.351, -1.367, -1.235, -0.965, -0.488, 0.328, 1.547, 0.094, -0.81, -1.146, -1.293, -1.244, -1.089, -0.677, -0.036, 1.159, 0.882, -0.747, -1.262, -1.477, -1.503, -1.398, -1.213, -0.845]
+
+Grid: 50³ = 125000 points
+Initial prior: μ_prior = [0.0, 0.0, 0.0],  σ = 1.5
+  (SDE true initial state: [-0.9797, -0.0941, -0.2492])
+
+--- Prediction-Analysis loop (SDE truth, deterministic model) ---
+  Observation 1 / 40  (t = 423.4)
