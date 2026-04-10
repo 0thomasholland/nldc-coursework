@@ -288,7 +288,11 @@ x1_sde_dense = [sol_sde(t_)[1] for t_ in t_sde_dense]
 
 let stride = round(Int, DT_OBS / (t_det[2] - t_det[1]))
     det_window_idx = T_START_IDX:(T_START_IDX+N_OBS*stride)
-    plot_assimilation(t_obs_abs, prior_marg_dense, post_marg_dense, x1_nodes,
+    tlog("  Computing smoother history...")
+    smoother_marginals = smoother_history(p_current, x1_nodes, x2_nodes, x3_nodes, p_det, T_back;
+        n_steps=N_OBS * N_SUBSTEPS, abstol=1e-8, reltol=1e-8)
+
+    plot_assimilation(t_obs_abs, post_marg_dense, smoother_marginals, x1_nodes,
         x_sde_at_obs[1, :];
         title="SDE truth, det. model",
         t_prior=t_prior_dense,

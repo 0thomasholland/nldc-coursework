@@ -231,7 +231,11 @@ tlog("  Posterior z-scores: $(round.(z_scores_det, digits=3))")
 tlog("  Prior    z-scores: $(round.(z_scores_prior_det, digits=3))")
 
 det_window_idx = obs_indices[1]:obs_indices[end]
-plot_assimilation(t_obs, prior_marg_dense, post_marg_dense, x1_nodes, x_true_obs[1, :];
+tlog("  Computing smoother history...")
+    smoother_marginals = smoother_history(p_current, x1_nodes, x2_nodes, x3_nodes, p, T_back;
+        n_steps=N_OBS * N_SUBSTEPS, abstol=1e-8, reltol=1e-8)
+
+    plot_assimilation(t_obs, post_marg_dense, smoother_marginals, x1_nodes, x_true_obs[1, :];
     title="Deterministic truth",
     t_prior=t_prior_dense,
     t_post=t_post_dense,
