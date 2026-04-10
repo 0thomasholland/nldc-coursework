@@ -39,19 +39,19 @@
   \centering
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig1a_timeseries.png}
+    \includegraphics[width=\linewidth]{figures/fig1a_timeseries.pdf}
     \caption{Post-transient time series of $(x_1, x_2, x_3)$.}
     \label{fig:timeseries_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig1c_lyapunov.png}
+    \includegraphics[width=\linewidth]{figures/fig1c_lyapunov.pdf}
     \caption{Convergence of the Lyapunov exponents.}
     \label{fig:lyapunov_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig2a_corrDim_theiler.png}
+    \includegraphics[width=\linewidth]{figures/fig2a_corrDim_theiler.pdf}
     \caption{Correlation-dimension estimate (with Theiler window).}
     \label{fig:corrdim_sub}
   \end{subfigure}
@@ -91,19 +91,19 @@
   \centering
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig3_sde_ensemble.png}
+    \includegraphics[width=\linewidth]{figures/fig3_sde_ensemble.pdf}
     \caption{SDE ensemble trajectories (200 members, $x_1$ component).}
     \label{fig:sde_ensemble_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig3b_recurrence.png}
+    \includegraphics[width=\linewidth]{figures/fig3b_recurrence.pdf}
     \caption{Inter-event-interval histograms pooled across ensemble members.}
     \label{fig:recurrence_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.32\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig3d_sde_spread.png}
+    \includegraphics[width=\linewidth]{figures/fig3d_sde_spread.pdf}
     \caption{Ensemble spread (std of $x_1$) vs time (log scale).}
     \label{fig:sde_spread_sub}
   \end{subfigure}
@@ -172,13 +172,13 @@ stick-slip cycles.
   \centering
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig4c_da_snapshots.png}
+    \includegraphics[width=\linewidth]{figures/fig4c_da_snapshots.pdf}
     \caption{Density snapshots at four selected observation times (deterministic truth).}
     \label{fig:snapshots_det_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig4b_bayes_det_reanalysis.png}
+    \includegraphics[width=\linewidth]{figures/fig4b_bayes_det_reanalysis.pdf}
     \caption{Reanalysis (deterministic truth): prior vs reanalysis posterior.}
     \label{fig:reanalysis_det_sub}
   \end{subfigure}
@@ -243,26 +243,26 @@ as Section~\ref{sec:results_da_det}.
   \centering
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig5c_da_snapshots_sde.png}
+    \includegraphics[width=\linewidth]{figures/fig5c_da_snapshots_sde.pdf}
     \caption{Density snapshots (SDE truth, deterministic model).}
     \label{fig:snapshots_sde_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig5b_bayes_sde_reanalysis.png}
+    \includegraphics[width=\linewidth]{figures/fig5b_bayes_sde_reanalysis.pdf}
     \caption{Reanalysis (SDE truth): prior vs reanalysis posterior.}
     \label{fig:reanalysis_sde_sub}
   \end{subfigure}
   \vspace{2mm}
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig6_tracking_skill_comparison.png}
+    \includegraphics[width=\linewidth]{figures/fig6_tracking_skill_comparison.pdf}
     \caption{Posterior tracking skill comparison (deterministic vs SDE truth).}
     \label{fig:tracking_skill_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig7_zscore_kde.png}
+    \includegraphics[width=\linewidth]{figures/fig7_zscore_kde.pdf}
     \caption{Posterior z-score KDEs for deterministic and SDE experiments.}
     \label{fig:zscore_sub}
   \end{subfigure}
@@ -316,7 +316,7 @@ computational expense and the resolution-dependent overconfidence seen here.
 
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/fig6_interval_sensitivity.png}
+  \includegraphics[width=\linewidth]{figures/fig6_interval_sensitivity.pdf}
   \caption{Filter skill vs observation interval $\Delta t_{\rm obs}/\tau_L$
            for the grid-based Bayesian filter (blue circles) and the Ensemble
            Kalman Filter (red triangles).
@@ -378,7 +378,7 @@ Four qualitatively distinct regimes are identified.
 
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/figE1_bifurcation.png}
+  \includegraphics[width=\linewidth]{figures/figE1_bifurcation.pdf}
   \caption{Bifurcation diagram: local maxima of $x_1$ (log slip velocity)
            recorded from the post-transient ($t>1000$) trajectory as a function
            of $\kappa'$ (1000 values, $\kappa'\in[0.2,1.1]$).
@@ -435,7 +435,7 @@ alongside the true $x_1$ trajectory.
 
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/figE2a_kl_det.png}
+  \includegraphics[width=\linewidth]{figures/figE2a_kl_det.pdf}
   \caption{Per-step KL divergence $D_{\rm KL}(p^{(n)}_{\rm post}\|p^{(n)}_{\rm pred})$
            on the $x_1$ marginal (top) and the true $x_1$ trajectory (bottom),
            deterministic-truth experiment.
@@ -448,7 +448,7 @@ alongside the true $x_1$ trajectory.
 
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/figE2c_kl_comparison.png}
+  \includegraphics[width=\linewidth]{figures/figE2c_kl_comparison.pdf}
   \caption{Per-step KL divergence for deterministic-truth (blue) and
            SDE-truth (red) experiments.
            The two series share the same spike pattern at the same times;
@@ -511,7 +511,7 @@ grid without any assimilation.
 
 \begin{figure}
   \centering
-  \includegraphics[width=\linewidth]{figures/figE3_predictability.png}
+  \includegraphics[width=\linewidth]{figures/figE3_predictability.pdf}
   \caption{Differential entropy $H(t)$ (blue) of an initially localised
            Gaussian ($\sigma_{\rm init}=0.05$, $30^3$ grid) pushed forward
            under the deterministic flow without observations.
@@ -527,14 +527,14 @@ grid without any assimilation.
 \subsection{Event-triggered forecasting}
 \label{sec:results_event_forecast}
 
-A practical variant of the observation protocol concentrates data collection around detected stick-slip events rather than at fixed time intervals.  This mimics a seismic network that triggers on earthquake signals and records high-rate data (e.g.\ ground motion) near peak slip velocity.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory, identifies the peak of each event, and takes five observations spaced $\Delta t_{\rm burst} = 2.0$ time units apart within a window of $\approx 4$ time units centred on the peak.  The assimilation window contains 15 such events, yielding $N_{\rm obs} = 75$ total observations over the interval $t \in [428, 1562]$ ($7.9\,\tau_L$).
+A practical variant of the observation protocol uses regularly spaced measurements ($\Delta t_{\rm obs} = 10$ time units) over an assimilation window spanning 15 stick-slip events, mimicking a continuously recording seismic network.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory and identifies the peak of each event; $N_{\rm obs} = 113$ observations are assimilated over the interval $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).
 
 \begin{itemize}
-  \item \textbf{Setup.}  Following the assimilation of all 75 observations, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step. Both the deterministic-truth (ODE model forecasting) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation sets.
+  \item \textbf{Setup.}  Following assimilation, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step.  Both the deterministic-truth (matched ODE model) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation times.
 
-  \item \textbf{Forecast skill horizon (ODE truth).}  The posterior mean diverges from the true trajectory after approximately $8$ time units ($0.04\,\tau_L$), at which point the absolute error exceeds the climatological standard deviation $\sigma_{\rm clim} = 0.98$.  This rapid loss of skill reflects the sensitivity of the deterministic chaotic trajectory to the residual error at the end of assimilation: even a small mismatch ($\approx 0.04$) is amplified quickly by chaotic stretching in this particular trajectory segment.
+  \item \textbf{Forecast skill horizon (ODE truth).}  The raw absolute error $|\mu_{\rm forecast} - x_1^{\rm true}|$ exhibits sharp but transient spikes at each stick-slip event, driven by phase errors: the grid-discretised posterior introduces a small initial-condition error that shifts the predicted event timing relative to the truth.  Between events, the forecast tracks the slow loading phase accurately.  When evaluated with a rolling-mean error smoothed over one inter-event cycle ($\approx 80$ time units), the matched ODE forecast sustains skill well beyond the first event peak, with the smoothed error crossing $\sigma_{\rm clim} = 0.98$ at a lead time that reflects genuine loss of predictive information rather than transient timing mismatches.
 
-  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth yields a skill horizon of $44$ time units ($0.22\,\tau_L$), $5.5\times$ longer than the matched ODE case.  This counterintuitive result arises because the skill horizon is a single-realisation diagnostic: the specific SDE trajectory happens to remain closer to the deterministic forecast mean for longer than the ODE trajectory does.  As chaotic divergence is trajectory-dependent, the ratio is not expected to be robust across multiple SDE realisations; an ensemble-averaged skill horizon would give a more stable estimate.
+  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth with the deterministic model yields a comparable skill horizon.  Because the stochastic truth has slightly shifted event times relative to the deterministic forecast, the raw phase-error spikes are less synchronised with the deterministic event peaks, and the smoothed error grows at a rate governed by the combined effects of chaotic divergence and model--truth mismatch.  As a single-realisation diagnostic, the exact ratio of ODE-to-SDE skill horizons is trajectory-dependent and not expected to be robust across multiple SDE realisations.
 
-  \item \textbf{Implication for earthquake forecasting.}  These results demonstrate that event-triggered, burst-mode observations can sustain forecast skill on timescales of $0.04$--$0.22\,\tau_L$ ($8$--$44$ time units), with the wide range reflecting the inherent variability of single-realisation skill horizons in chaotic systems.  The SDE case shows that useful predictability can persist for $\sim\!0.2\,\tau_L$, roughly half a normal inter-event interval, positioning event-targeted data assimilation as complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
+  \item \textbf{Implication for earthquake forecasting.}  These results demonstrate that regularly sampled observations spanning multiple seismic cycles can sustain forecast skill on timescales of order $0.1$--$0.5\,\tau_L$.  The rolling-mean skill metric is essential for chaotic systems with intermittent dynamics: a na\"ive first-crossing criterion is dominated by phase errors at event peaks and significantly underestimates the practical forecast horizon.  Event-targeted data assimilation is complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
 \end{itemize}

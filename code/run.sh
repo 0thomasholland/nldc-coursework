@@ -8,6 +8,8 @@ find ./data/ -maxdepth 1 -type f -exec mv {} ./data/old/ \;
 echo "Moving figures to old"
 mkdir -p "../report/figures/old"
 find ../report/figures/ -maxdepth 1 -type f -exec mv {} ../report/figures/old/ \;
+mkdir -p "../figures/old"
+find ../figures/ -maxdepth 1 -type f -exec mv {} ../figures/old/ \;
 
 echo "Running code system"
 

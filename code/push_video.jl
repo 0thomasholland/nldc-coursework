@@ -13,8 +13,11 @@ include("src/SpringSlider.jl"); using .SpringSlider
 using DifferentialEquations, StochasticDiffEq
 using JLD2, CairoMakie
 
-const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
+const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
+const PDF_DIR    = joinpath(@__DIR__, "..", "report", "figures")
 mkpath(FIGURES_DIR)
+mkpath(PDF_DIR)
+set_pdf_dir(PDF_DIR)
 
 # ---------------------------------------------------------------------------
 # Load data

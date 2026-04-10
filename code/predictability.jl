@@ -21,10 +21,12 @@ using DifferentialEquations, JLD2, Statistics
 
 include("src/SpringSlider.jl"); using .SpringSlider
 
-const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
+const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
+const PDF_DIR    = joinpath(@__DIR__, "..", "report", "figures")
 const DATA_DIR    = joinpath(@__DIR__, "data")
 mkpath(FIGURES_DIR)
 mkpath(DATA_DIR)
+set_pdf_dir(PDF_DIR)
 
 # ---------------------------------------------------------------------------
 # Logging
