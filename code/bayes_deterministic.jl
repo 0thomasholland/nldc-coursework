@@ -242,6 +242,18 @@ det_window_idx = obs_indices[1]:obs_indices[end]
 tlog("  Computing smoother history...")
     smoother_marginals = smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p, DT_SUB; abstol=1e-8, reltol=1e-8)
 
+    
+    z_scores_smooth = Float64[]
+    for n in 1:N_OBS
+        idx = 1 + n * N_SUBSTEPS
+        marg = smoother_marginals[idx]
+        dx1 = step(x1_nodes)
+        mu = sum(x1_nodes .* marg) * dx1
+        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
+        push!(z_scores_smooth, (x_true_obs[1, n] - mu) / sqrt(var))
+    end
+    tlog("  Smoother z-scores: $(round.(z_scores_smooth, digits=3))")
+
     plot_assimilation(t_obs, post_marg_dense, smoother_marginals, x1_nodes, x_true_obs[1, :];
     title="Deterministic truth",
     t_prior=t_prior_dense,
@@ -289,7 +301,7 @@ jldsave(joinpath(DATA_DIR, "bayes_det.jld2");
     prior_marg_hist, post_marg_hist,
     prior_mean_hist, prior_var_hist,
     post_mean_hist, post_var_hist,
-    skill_det, z_scores_det, z_scores_prior_det,
+    skill_det, z_scores_det, z_scores_prior_det, z_scores_smooth_det=z_scores_smooth,
     marg_prior0, marg_reana, kl_hist)
 tlog("  Saved bayes_det.jld2")
 

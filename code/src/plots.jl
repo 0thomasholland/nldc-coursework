@@ -430,17 +430,17 @@ function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, ou
 end
 
 """
-    plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing) -> Figure
+    plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing) -> Figure
 
 KDE of z-scores comparing prediction (dynamics only) vs posterior (after assimilation)
 for deterministic and SDE truth cases. Prediction KDEs (dashed) should be wider than
 posterior KDEs (solid) if the filter adds information. Both should be near N(0,1)
 for a well-calibrated system; displacement or broadening indicates model error.
 """
-function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
+function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing)
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="z-score  (true − mean) / std",
-        ylabel="density", title="Z-score distributions: prediction vs posterior")
+        ylabel="density", title="Z-score distributions: filter vs smoother")
 
     # KDE via Gaussian kernel, Silverman's rule bandwidth
     function kde_curve(z, xs)
@@ -452,10 +452,10 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath
     xs = range(-6, 6; length=400)
 
     # Prediction (dashed) — forward dynamics only, no observation at that step
-    lines!(ax, xs, kde_curve(z_pred_det, xs);
-        color=:royalblue, linewidth=2.0, linestyle=:dash, label="prediction — det. truth")
-    lines!(ax, xs, kde_curve(z_pred_sde, xs);
-        color=:crimson, linewidth=2.0, linestyle=:dash, label="prediction — SDE truth")
+    lines!(ax, xs, kde_curve(z_smooth_det, xs);
+        color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
+    lines!(ax, xs, kde_curve(z_smooth_sde, xs);
+        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE truth")
 
     # Posterior (solid) — after assimilating the observation
     lines!(ax, xs, kde_curve(z_post_det, xs);
@@ -486,9 +486,9 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
 
     # Plot predictions (dashed)
     scatterlines!(ax, t_obs, z_pred_det; color=:royalblue, linewidth=2.0, linestyle=:dash,
-        marker=:circle, markersize=6, label="prediction — det. truth")
+        marker=:circle, markersize=6, label="smoother — det. truth")
     scatterlines!(ax, t_obs, z_pred_sde; color=:crimson, linewidth=2.0, linestyle=:dash,
-        marker=:circle, markersize=6, label="prediction — SDE truth")
+        marker=:circle, markersize=6, label="smoother — SDE truth")
 
     # Plot posteriors (solid)
     scatterlines!(ax, t_obs, z_post_det; color=:royalblue, linewidth=2.5,
