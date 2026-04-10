@@ -25,12 +25,15 @@ using DifferentialEquations, StochasticDiffEq
 using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 
-const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
+const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
+const PDF_DIR = joinpath(@__DIR__, "..", "report", "figures")
 const DATA_DIR = joinpath(@__DIR__, "data")
 mkpath(FIGURES_DIR)
 mkpath(DATA_DIR)
+set_pdf_dir(PDF_DIR)
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -129,9 +132,9 @@ end
 # ---------------------------------------------------------------------------
 # Use first and last event times as assimilation window bounds
 t_assim_start = event_times[1] - DT_BURST      # slight buffer before first event
-t_assim_end = event_times[end] + DT_BURST      # slight buffer after last event
+t_assim_end = event_times[end] + 15.0          # extended buffer to capture the final slip jump
 # Create regularly spaced observations
-t_obs_all = collect(t_assim_start : DT_OBS_REGULAR : t_assim_end)
+t_obs_all = collect(t_assim_start:DT_OBS_REGULAR:t_assim_end)
 n_obs_total = length(t_obs_all)
 tlog("\nTotal observations: $n_obs_total (regular spacing Δt = $DT_OBS_REGULAR)")
 tlog("Assimilation window: t ∈ [$(round(t_obs_all[1], digits=1)), $(round(t_obs_all[end], digits=1))]")
@@ -205,10 +208,10 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     end
 
     # High-resolution true trajectory for smooth plotting (native dt = 0.1)
-    _t_hi  = truth_mode == :det ? t_det      : t_sde
-    _x1_hi = truth_mode == :det ? x_det[1,:] : x_sde[1,:]
+    _t_hi = truth_mode == :det ? t_det : t_sde
+    _x1_hi = truth_mode == :det ? x_det[1, :] : x_sde[1, :]
     _mask_hi = (_t_hi .>= t_obs_all[1] - DT_BURST) .& (_t_hi .<= T_forecast_end)
-    t_true_hires  = _t_hi[_mask_hi]
+    t_true_hires = _t_hi[_mask_hi]
     x1_true_hires = _x1_hi[_mask_hi]
 
     # -----------------------------------------------------------------------
@@ -232,12 +235,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
 
     # Storage for assimilation diagnostics
     # Dense arrays (one entry per predict sub-step, posterior overwrites at obs times)
-    t_assim_dense       = Float64[]
+    t_assim_dense = Float64[]
     mean_x1_assim_dense = Float64[]
-    std_x1_assim_dense  = Float64[]
+    std_x1_assim_dense = Float64[]
     x1_true_assim_dense = Float64[]
-    # Sparse array (one entry per observation, for event probability)
-    p_event_assim = Float64[]
+    p_event_assim = Float64[]  # dense: P(x₁ > threshold) at each sub-step
 
     p_current = copy(p_prior0)
     p_pred = similar(p_current)
@@ -262,10 +264,12 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
                 p_det, dt_sub; abstol=1e-8, reltol=1e-8)
             t_sub = t_prev + s * dt_sub
             μ_sub, σ²_sub = posterior_mean_var(p_pred, x1_nodes, x2_nodes, x3_nodes)
-            push!(t_assim_dense,       t_sub)
+            push!(t_assim_dense, t_sub)
             push!(mean_x1_assim_dense, μ_sub[1])
-            push!(std_x1_assim_dense,  sqrt(max(σ²_sub[1], 0.0)))
+            push!(std_x1_assim_dense, sqrt(max(σ²_sub[1], 0.0)))
             push!(x1_true_assim_dense, x1_true_at_time(t_sub))
+            push!(p_event_assim, event_probability(p_pred, x1_nodes, x2_nodes, x3_nodes;
+                threshold=X1_SLIP_THRESHOLD))
             copy!(p_sub, p_pred)
         end
 
@@ -282,9 +286,9 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         # Record diagnostics — overwrite last dense entry (prior at t_n) with posterior
         μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
         mean_x1_assim_dense[end] = μ_po[1]
-        std_x1_assim_dense[end]  = sqrt(max(σ²_po[1], 0.0))
-        push!(p_event_assim, event_probability(p_post, x1_nodes, x2_nodes, x3_nodes;
-            threshold=X1_SLIP_THRESHOLD))
+        std_x1_assim_dense[end] = sqrt(max(σ²_po[1], 0.0))
+        p_event_assim[end] = event_probability(p_post, x1_nodes, x2_nodes, x3_nodes;
+            threshold=X1_SLIP_THRESHOLD)
 
         # Progress logging at event peaks (obs 3 of each burst = centre)
         if mod(n - 3, N_OBS_PER_EVENT) == 0 && n >= 3
@@ -301,7 +305,9 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     tlog("Assimilation complete.")
 
     # Convert to P(earthquake in next T_EVENT_WINDOW time units) via prospective max
-    let N_win = max(1, ceil(Int, T_EVENT_WINDOW / DT_OBS_REGULAR))
+    let dt_dense = length(t_assim_dense) > 1 ?
+                   (t_assim_dense[end] - t_assim_dense[1]) / (length(t_assim_dense) - 1) : DT_SUB_MAX
+        N_win = max(1, ceil(Int, T_EVENT_WINDOW / dt_dense))
         p_event_assim .= [maximum(p_event_assim[n:min(end, n + N_win - 1)])
                           for n in eachindex(p_event_assim)]
     end
@@ -372,10 +378,16 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     end
 
     # -----------------------------------------------------------------------
-    # Skill horizon
+    # Skill horizon (rolling-mean error to avoid phase-error spikes)
     # -----------------------------------------------------------------------
     abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
-    skill_idx = findfirst(abs_err .>= σ_climate)
+    # Smooth over one event cycle (~80 t.u.) to average out phase errors
+    event_cycle = length(event_times) > 1 ?
+                  median(diff(event_times)) : 80.0
+    n_smooth = max(1, round(Int, event_cycle / DT_FORECAST_SUB))
+    smoothed_err = [mean(abs_err[max(1, i - n_smooth ÷ 2):min(end, i + n_smooth ÷ 2)])
+                    for i in eachindex(abs_err)]
+    skill_idx = findfirst(smoothed_err .>= σ_climate)
     T_skill_horizon = if isnothing(skill_idx)
         tlog("  Skill never lost over forecast window.")
         T_end_fc - T_start_fc   # treat as full window
@@ -463,7 +475,7 @@ tlog("  Saved event_forecast.jld2")
 tlog("\n--- Plotting ---")
 
 plot_event_forecast_heatmap(
-    ode.t_obs_all, ode.t_forecast,
+    ode.t_assim_dense, ode.t_forecast,
     event_times, future_event_times,
     ode.p_event_assimilation, ode.p_event_forecast,
     ode.mean_x1_assim, ode.std_x1_assim,
@@ -474,11 +486,11 @@ plot_event_forecast_heatmap(
     t_true_hires=ode.t_true_hires, x1_true_hires=ode.x1_true_hires,
     title="ODE truth (matched)",
     outpath=joinpath(FIGURES_DIR, "figE_forecast_ode.png"),
-    max_lead_time=3.0)
+    max_lead_time=200.0)
 tlog("  Saved figE_forecast_ode.png")
 
 plot_event_forecast_heatmap(
-    sde.t_obs_all, sde.t_forecast,
+    sde.t_assim_dense, sde.t_forecast,
     event_times, future_event_times,
     sde.p_event_assimilation, sde.p_event_forecast,
     sde.mean_x1_assim, sde.std_x1_assim,
@@ -489,13 +501,13 @@ plot_event_forecast_heatmap(
     t_true_hires=sde.t_true_hires, x1_true_hires=sde.x1_true_hires,
     title="SDE truth (mismatched)",
     outpath=joinpath(FIGURES_DIR, "figE_forecast_sde.png"),
-    max_lead_time=3.0)
+    max_lead_time=200.0)
 tlog("  Saved figE_forecast_sde.png")
 
 plot_event_forecast_comparison(
     ode, sde, event_times, future_event_times, σ_climate;
     outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
-    max_lead_time=3.0)
+    max_lead_time=max(ode.T_skill_horizon, sde.T_skill_horizon))
 tlog("  Saved figE_forecast_comparison.png")
 
 plot_forecast_skill_horizon(

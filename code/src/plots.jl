@@ -1,10 +1,52 @@
 
 # ---------------------------------------------------------------------------
-# Shared plot helpers
+# Report layout constants (points, 1 pt = 1/72 inch)
 # ---------------------------------------------------------------------------
 
-const FIG_RESOLUTION = (1400, 1050)
-const FONT_SIZE = 14
+const PDF_FULL  = 600   # figure* / \textwidth  (42 pica)
+const PDF_COL   = 1.0 * PDF_FULL   # figure  / \linewidth  (single column ≈ 20 pica)
+const PDF_HALF  = 1.0 * PDF_FULL   # 0.49\textwidth subfigure in figure*
+const PDF_THIRD = 1.0 * PDF_FULL   # 0.32\textwidth subfigure in figure*
+
+const FONT_SIZE = 10
+const REPORT_FONT = "Charter"
+
+# PDF output directory — set by each analysis script via set_pdf_dir()
+const _PDF_DIR = Ref("")
+function set_pdf_dir(d::String)
+    _PDF_DIR[] = d
+    mkpath(d)
+end
+
+"""
+    save_figure(fig, outpath)
+
+Save a PNG to `outpath` (at 3× resolution) and, if a PDF directory has been
+configured via `set_pdf_dir`, also save a PDF with 1 pt-per-unit scaling
+(so the Figure's `size` is interpreted directly in points).
+"""
+function save_figure(fig, outpath::String)
+    save(outpath, fig; px_per_unit=3)
+    pdf_dir = _PDF_DIR[]
+    if !isempty(pdf_dir)
+        name = first(splitext(basename(outpath)))
+        save(joinpath(pdf_dir, "$name.pdf"), fig; pt_per_unit=1)
+    end
+end
+
+# Set CairoMakie theme for report-quality output
+set_theme!(Theme(
+    fontsize = FONT_SIZE,
+    fonts = (
+        regular = REPORT_FONT,
+        bold = "$REPORT_FONT Bold",
+        italic = "$REPORT_FONT Italic",
+        bold_italic = "$REPORT_FONT Bold Italic",
+    ),
+))
+
+# Legacy helper
+const FIG_RESOLUTION = (round(Int, PDF_FULL), round(Int, PDF_FULL * 3 / 4))
 
 function _fig_ax(layout=(1, 1); resolution=FIG_RESOLUTION)
     fig = Figure(; size=resolution, fontsize=FONT_SIZE)
@@ -22,7 +64,7 @@ end
 Three-panel figure: x₁(t), x₂(t), x₃(t) time series. Cropped to post-transient window.
 """
 function plot_timeseries(t, sol; outpath=nothing)
-    fig = Figure(; size=(1200, 800), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 800/1200)), fontsize=FONT_SIZE)
     labels = ["x₁ (log velocity)", "x₂ (state variable 1)", "x₃ (state variable 2)"]
 
     # Crop to post-transient window where stick-slip is legible (t ≈ 400-650)
@@ -35,7 +77,7 @@ function plot_timeseries(t, sol; outpath=nothing)
         ax = Axis(fig[i, 1]; xlabel="t", ylabel=labels[i])
         lines!(ax, t_crop, sol_crop[i, :]; linewidth=0.8, color=(:royalblue, 0.8))
     end
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -45,13 +87,13 @@ end
 3D line plot of the attractor trajectory.
 """
 function plot_attractor(sol; outpath=nothing)
-    fig = Figure(; size=(900, 800), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 800/900)), fontsize=FONT_SIZE)
     ax = Axis3(fig[1, 1];
         xlabel="x₁", ylabel="x₂", zlabel="x₃",
         title="Spring-Slider Attractor")
     lines!(ax, sol[1, :], sol[2, :], sol[3, :];
         color=(:steelblue, 0.5), linewidth=0.5)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -64,7 +106,7 @@ Convergence of the three Lyapunov exponents over time.
 function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=nothing)
     n = size(λ_history, 1)
     t = transient .+ dt_reortho .* (1:n)
-    fig = Figure(; size=(900, 500), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 500/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="t", ylabel="λᵢ",
         title="Lyapunov Exponent Convergence")
     colors = [:crimson, :royalblue, :forestgreen]
@@ -74,7 +116,7 @@ function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=noth
     end
     hlines!(ax, [0.0]; color=:black, linestyle=:dash, linewidth=1)
     axislegend(ax; position=:rt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -82,7 +124,7 @@ end
     plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing) -> Figure
 """
 function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing)
-    fig = Figure(; size=(800, 600), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 600/800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="log₁₀(ε)", ylabel="log₁₀ C(ε)",
         title="Correlation Dimension (Theiler=$theiler, d₂=$(round(d₂, digits=3)))")
     scatter!(ax, logε, logC; color=:royalblue, markersize=6)
@@ -90,7 +132,7 @@ function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpat
     lines!(ax, logε[slope_region], logC[slope_region]; color=:crimson, linewidth=2,
         label="slope = $(round(d₂, digits=3))")
     axislegend(ax)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -106,7 +148,7 @@ Overlay deterministic trajectory with SDE ensembles at different noise levels
 """
 function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; outpath=nothing)
     n_σ = length(σ_vals)
-    fig = Figure(; size=(1200, 350 * n_σ), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 350 * n_σ / 1200)), fontsize=FONT_SIZE)
     for (iσ, σ) in enumerate(σ_vals)
         ax = Axis(fig[iσ, 1]; xlabel="t", ylabel="x₁",
             title="SDE ensemble, σ = $σ  (N=$(size(ensemble[iσ],2)))")
@@ -118,7 +160,7 @@ function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; outpath=nothing)
         lines!(ax, t, sol_det; linewidth=1.5, color=:crimson, label="deterministic")
         axislegend(ax; position=:lt)
     end
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -128,7 +170,7 @@ end
 3D plot showing divergence of a few SDE trajectories from the same initial condition.
 """
 function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; outpath=nothing)
-    fig = Figure(; size=(900, 800), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800/900)), fontsize=FONT_SIZE)
     ax = Axis3(fig[1, 1];
         xlabel="x₁", ylabel="x₂", zlabel="x₃",
         title="SDE Divergence from Identical Initial Conditions")
@@ -155,7 +197,7 @@ function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; outpath=nothin
     end
 
     axislegend(ax)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -167,7 +209,7 @@ Log-scale y-axis shows the exponential divergence phase and saturation at the
 attractor scale. Useful for relating noise amplitude to Lyapunov divergence.
 """
 function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
-    fig = Figure(; size=(900, 450), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 450/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="t", ylabel="std(x₁) over ensemble",
         title="Ensemble spread vs time (log scale)",
         yscale=log10)
@@ -186,7 +228,7 @@ function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
             label="σ=$σ")
     end
     axislegend(ax; position=:lt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -195,7 +237,7 @@ end
 """
 function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpath=nothing)
     n_σ = length(σ_vals)
-    fig = Figure(; size=(1200, 400), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 400/1200)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="Inter-event interval", ylabel="Count",
         title="Stick-slip recurrence statistics")
     edges = range(0, maximum(intervals_det) * 1.5; length=40)
@@ -205,7 +247,7 @@ function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpat
         hist!(ax, ivls; bins=edges, color=(colors[i], 0.4), label="σ=$(σ_vals[i])")
     end
     axislegend(ax)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -226,7 +268,7 @@ function plot_assimilation(t_obs, prior_marg_history, post_marg_history,
     x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
     det_line=nothing, sde_line=nothing, outpath=nothing)
     n_obs = length(t_obs)
-    fig = Figure(; size=(max(800, 120 * n_obs), 700), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
 
     # Determine shared y-axis range from probability mass in both datasets
     all_mass = vec(sum(hcat(prior_marg_history..., post_marg_history...), dims=2))
@@ -278,7 +320,7 @@ function plot_assimilation(t_obs, prior_marg_history, post_marg_history,
     end
     axislegend(ax_post)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -303,7 +345,8 @@ function plot_da_snapshots(x1_nodes, marg_prior0, snap_prior, snap_post,
     n_snap = length(snap_idx)
     ncols = 2
     nrows = cld(n_snap, ncols)
-    fig = Figure(; size=(320 * ncols, 320 * nrows), fontsize=FONT_SIZE)
+    cell = round(Int, PDF_HALF / ncols)
+    fig = Figure(; size=(PDF_HALF, cell * nrows), fontsize=FONT_SIZE)
 
     xlo, xhi = x1_nodes[1], x1_nodes[end]
 
@@ -363,7 +406,7 @@ function plot_da_snapshots(x1_nodes, marg_prior0, snap_prior, snap_post,
     Label(fig[0, :]; text="Bayesian DA: prediction + observation → posterior",
         fontsize=FONT_SIZE + 1, halign=:center)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -373,7 +416,7 @@ end
 Compare the initial prior and the reanalysis posterior (both as 1D x₁ marginals).
 """
 function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, outpath=nothing)
-    fig = Figure(; size=(700, 500), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/700)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="x₁", ylabel="p(x₁)",
         title="Reanalysis: prior vs posterior at t=0")
     lines!(ax, x1_nodes, marg_prior0; color=:royalblue, linewidth=2, label="prior")
@@ -382,7 +425,7 @@ function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, ou
         vlines!(ax, [x_true_0]; color=:black, linestyle=:dash, linewidth=1.5, label="true x₁(0)")
     end
     axislegend(ax)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -395,7 +438,7 @@ posterior KDEs (solid) if the filter adds information. Both should be near N(0,1
 for a well-calibrated system; displacement or broadening indicates model error.
 """
 function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
-    fig = Figure(; size=(800, 500), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="z-score  (true − mean) / std",
         ylabel="density", title="Z-score distributions: prediction vs posterior")
 
@@ -426,7 +469,7 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath
 
     vlines!(ax, [0.0]; color=(:black, 0.2), linewidth=1)
     axislegend(ax; position=:lt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -437,7 +480,7 @@ Time series of z-scores to diagnose whether filter overdispersion is uniform acr
 or concentrated in particular phases (creep vs slip, etc.).
 """
 function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
-    fig = Figure(; size=(1000, 600), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 600/1000)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="Observation time", ylabel="z-score (standardized error)",
         title="Z-scores vs time: posterior (solid) vs prediction (dashed)")
 
@@ -460,7 +503,7 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
     end
 
     axislegend(ax; position=:lt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -471,7 +514,7 @@ Compare the posterior calibration via histograms of true-state quantiles:
 a well-calibrated filter produces uniform quantiles.
 """
 function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
-    fig = Figure(; size=(900, 450), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 450/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="True-state posterior quantile",
         ylabel="Count",
         title="Posterior calibration: deterministic vs SDE truth")
@@ -481,7 +524,7 @@ function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
     hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE truth", alpha=0.7)
 
     axislegend(ax; position=:rt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -512,7 +555,7 @@ function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_pus
         (2, 3, "x₂", "x₃"),
     ]
 
-    fig = Figure(; size=(1400, 320 * n_snaps), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 320 * n_snaps / 1400)), fontsize=FONT_SIZE)
 
     # Compute per-plane axis limits from attractor so all rows share the same scale
     lims = map(plane_defs) do (ia, ib, _, _)
@@ -585,7 +628,7 @@ function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_pus
         text="Distribution pushed forward from attractor point (σ = stochastic)",
         fontsize=FONT_SIZE + 1, halign=:center)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -619,7 +662,7 @@ function plot_interval_sensitivity(
 
     x = [dt / tau_L for dt in dt_obs_vals]   # normalised observation intervals
 
-    fig = Figure(; size=(1400, 480), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 480/1400, 120))), fontsize=FONT_SIZE)
 
     panel_defs = [
         (1, "RMSE x₁", grid_rmse, enkf_rmse, false),
@@ -670,7 +713,7 @@ function plot_interval_sensitivity(
         text="Grid-based Bayes vs EnKF: filter skill vs observation interval",
         fontsize=FONT_SIZE + 1, halign=:center)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -686,7 +729,7 @@ One dot per detected local maximum; reveals period-doubling route to chaos.
 """
 function plot_bifurcation(kappa_prime_vals, maxima_by_kappa;
     κ_default=0.8544, outpath=nothing)
-    fig = Figure(; size=(1200, 550), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 550/1200)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="κ′  (dimensionless stiffness ratio)",
         ylabel="x₁ local maxima (log slip velocity)",
@@ -704,7 +747,7 @@ function plot_bifurcation(kappa_prime_vals, maxima_by_kappa;
         label="κ′ = $κ_default  (default)")
     axislegend(ax; position=:lt)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -717,7 +760,7 @@ events where the observation is most informative.
 """
 function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
     title="", outpath=nothing)
-    fig = Figure(; size=(1000, 350), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 350/1000, 100))), fontsize=FONT_SIZE)
     title_sfx = isempty(title) ? "" : " — $title"
 
     ax_kl = Axis(fig[1, 1];
@@ -727,7 +770,7 @@ function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
     lines!(ax_kl, t_obs, kl_vals; color=(:royalblue, 0.5), linewidth=1.5)
     scatter!(ax_kl, t_obs, kl_vals; color=:royalblue, markersize=8)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -740,7 +783,7 @@ The intersection defines the predictability horizon.
 """
 function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
     outpath=nothing)
-    fig = Figure(; size=(900, 520), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 520/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Forecast lead time  t",
         ylabel="Differential entropy  H(t)",
@@ -760,7 +803,7 @@ function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
         label="Attractor entropy H_∞")
 
     axislegend(ax; position=:lt)
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -810,7 +853,7 @@ function plot_event_forecast_heatmap(
         end
     end
 
-    fig = Figure(; size=(1200, 800), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800/1200)), fontsize=FONT_SIZE)
 
     # ── Panel 1: P(earthquake) vs lead time ────────────────────────────────
     ax1 = Axis(fig[1, 1];
@@ -868,10 +911,17 @@ function plot_event_forecast_heatmap(
     ax4 = Axis(fig[3, 1];
         xlabel="Lead time (t - t_end_obs)",
         ylabel="|mean x₁ − true x₁|",
-        title="Forecast error (absolute) vs lead time")
+        title="Absolute forecast error")
     if !isempty(lead_times)
         abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
-        lines!(ax4, lead_times, abs_err; color=:royalblue, linewidth=2.0)
+        lines!(ax4, lead_times, abs_err; color=:royalblue, linewidth=0.8, alpha=0.4)
+        # Rolling-mean error (smoothed over ~80 t.u. event cycle)
+        dt_fc = length(lead_times) > 1 ? lead_times[2] - lead_times[1] : 1.0
+        n_sm = max(1, round(Int, 80.0 / dt_fc))
+        sm_err = [mean(abs_err[max(1, i - n_sm÷2):min(end, i + n_sm÷2)])
+                  for i in eachindex(abs_err)]
+        lines!(ax4, lead_times, sm_err; color=:royalblue, linewidth=2.0,
+            label="smoothed |error|")
         hlines!(ax4, [σ_climate];
             color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
         if !isnan(T_skill_horizon)
@@ -882,7 +932,7 @@ function plot_event_forecast_heatmap(
         axislegend(ax4; position=:lt)
     end
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -906,14 +956,15 @@ function plot_event_forecast_comparison(
     ode_data, sde_data, event_times, future_event_times, σ_climate;
     outpath=nothing, max_lead_time=nothing)
 
-    fig = Figure(; size=(1600, 900), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 900/1600)), fontsize=FONT_SIZE)
 
     case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
     datasets = [ode_data, sde_data]
     col_colors = [:royalblue, :crimson]
 
     for (col, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
-        t_assim_end = isempty(ds.t_obs_all) ? 0.0 : ds.t_obs_all[end]
+        t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
+        t_assim_end = isempty(t_pev) ? 0.0 : t_pev[end]
         lead_times = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
 
         # Trim forecast data to useful range (skip low-skill tail)
@@ -941,7 +992,7 @@ function plot_event_forecast_comparison(
         ax1 = Axis(fig[1, col];
             xlabel="Lead time", ylabel=col == 1 ? "P(quake, next 10 t.u.)" : "",
             title="$label\nP(earthquake in next 10 t.u.)")
-        t_all_pev = vcat(ds.t_obs_all, t_forecast_plot)
+        t_all_pev = vcat(t_pev, t_forecast_plot)
         pev_all = vcat(ds.p_event_assimilation, p_event_forecast_plot)
         lead_all_pev = t_all_pev .- t_assim_end
         !isempty(lead_all_pev) && lines!(ax1, lead_all_pev, pev_all; color=ccol, linewidth=1.5)
@@ -989,7 +1040,13 @@ function plot_event_forecast_comparison(
             title="Absolute forecast error")
         if !isempty(lead_times_plot)
             abs_err = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot)
-            lines!(ax4, lead_times_plot, abs_err; color=ccol, linewidth=2.0)
+            lines!(ax4, lead_times_plot, abs_err; color=ccol, linewidth=0.8, alpha=0.4)
+            # Rolling-mean error (smoothed over ~80 t.u. event cycle)
+            dt_fc = length(lead_times_plot) > 1 ? lead_times_plot[2] - lead_times_plot[1] : 1.0
+            n_sm = max(1, round(Int, 80.0 / dt_fc))
+            sm_err = [mean(abs_err[max(1, i - n_sm÷2):min(end, i + n_sm÷2)])
+                      for i in eachindex(abs_err)]
+            lines!(ax4, lead_times_plot, sm_err; color=ccol, linewidth=2.0)
             hlines!(ax4, [σ_climate];
                 color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
             if !isnan(ds.T_skill_horizon)
@@ -1005,7 +1062,7 @@ function plot_event_forecast_comparison(
         text="Event-based Bayesian forecast: ODE vs SDE truth",
         fontsize=FONT_SIZE + 2, halign=:center)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
@@ -1016,7 +1073,7 @@ Bar chart comparing the forecast skill horizons for ODE (matched) and SDE
 (mismatched) truth cases, with the Lyapunov time τ_L as a reference line.
 """
 function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
-    fig = Figure(; size=(600, 500), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 500/600)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Case",
         ylabel="Skill horizon (time units past last observation)",
@@ -1035,6 +1092,6 @@ function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
     ylims!(ax, 0, max(maximum(vals), τ_L) * 1.25)
     axislegend(ax; position=:rt)
 
-    isnothing(outpath) || save(outpath, fig)
+    isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end

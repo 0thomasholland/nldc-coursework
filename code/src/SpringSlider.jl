@@ -30,9 +30,17 @@ export
     # enkf.jl
     init_ensemble, enkf_predict!, enkf_analysis!,
     ensemble_mean_var, enkf_rank_fraction,
-    # plots.jl
-    plot_timeseries, plot_attractor, plot_lyapunov,
-    plot_sde_ensemble, plot_assimilation, plot_interval_sensitivity,
-    plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_forecast_skill_horizon
+    # plots.jl — infrastructure
+    set_pdf_dir, save_figure,
+    PDF_FULL, PDF_COL, PDF_HALF, PDF_THIRD,
+    # plots.jl — figures
+    plot_timeseries, plot_attractor, plot_lyapunov, plot_correlation_dim,
+    plot_sde_ensemble, plot_sde_divergence_3d, plot_sde_spread, plot_recurrence_hist,
+    plot_assimilation, plot_da_snapshots, plot_reanalysis,
+    plot_zscore_kde, plot_zscore_timeseries, plot_tracking_skill,
+    plot_phase_plane_push, plot_interval_sensitivity, plot_bifurcation,
+    kl_divergence, plot_kl_divergence, plot_predictability,
+    plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_forecast_skill_horizon,
+    attractor_entropy, differential_entropy
 
 end

@@ -19,8 +19,11 @@ using JLD2
 
 include("src/SpringSlider.jl"); using .SpringSlider
 
-const FIGURES_DIR = joinpath(@__DIR__, "..", "report", "figures")
+const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
+const PDF_DIR    = joinpath(@__DIR__, "..", "report", "figures")
 const DATA_DIR    = joinpath(@__DIR__, "data")
+mkpath(FIGURES_DIR)
+set_pdf_dir(PDF_DIR)
 
 # ---------------------------------------------------------------------------
 # KL divergence on 1-D marginal
@@ -105,8 +108,7 @@ end
 # ---------------------------------------------------------------------------
 if !isnothing(kl_det) && !isnothing(kl_sde)
     using CairoMakie
-    const FONT_SIZE = 14
-    fig = Figure(; size=(1000, 450), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 450/1000)), fontsize=FONT_SIZE)
     ax  = Axis(fig[1, 1];
         xlabel = "Observation time  t",
         ylabel = "D_KL(post ‖ prior)  [x₁ marginal]",
@@ -116,7 +118,7 @@ if !isnothing(kl_det) && !isnothing(kl_sde)
     lines!(ax,  t_obs_sde, kl_sde; color=(:crimson, 0.5), linewidth=1.5)
     scatter!(ax, t_obs_sde, kl_sde; color=:crimson, markersize=7, label="SDE truth")
     axislegend(ax; position=:lt)
-    save(joinpath(FIGURES_DIR, "figE2c_kl_comparison.png"), fig)
+    save_figure(fig, joinpath(FIGURES_DIR, "figE2c_kl_comparison.png"))
     println("  Saved figE2c_kl_comparison.png")
 end
 
