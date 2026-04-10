@@ -11,36 +11,33 @@ find ../report/figures/ -maxdepth 1 -type f -exec mv {} ../report/figures/old/ \
 mkdir -p "../figures/old"
 find ../figures/ -maxdepth 1 -type f -exec mv {} ../figures/old/ \;
 
-echo "Running code system"
+echo "=== Running computations ==="
 
-echo "Running Deterministic Analysis"
-julia --project --threads=auto deterministic_analysis.jl
+echo "[1/7] Deterministic analysis"
+julia --project --threads=auto compute_1_deterministic.jl
 
-echo "Running SDE Analysis"
-julia --project --threads=auto sde_analysis.jl             # Section 2 — needs deterministic.jld2
+echo "[2/7] SDE ensemble"
+julia --project --threads=auto compute_2_sde.jl
 
-echo "Running Bayesian Deterministic Analysis"
-julia --project --threads=auto bayes_deterministic.jl      # Section 3 — needs deterministic.jld2, generates bayes_det.jld2
+echo "[3/7] Bayesian DA"
+julia --project --threads=auto compute_3_bayes.jl
 
-echo "Running Bayesian SDE Truth Analysis"
-julia --project --threads=auto bayes_sde_truth.jl          # Section 4 — needs deterministic.jld2 + bayes_det.jld2
+echo "[4/7] Event forecasting"
+julia --project --threads=auto compute_4_event_forecast.jl
 
-echo "Running Event Forecasting Analysis"
-julia --project --threads=auto event_forecasting.jl        # Extension — needs deterministic.jld2
+echo "[5/7] Bifurcation diagram"
+julia --project --threads=auto compute_5_bifurcation.jl
 
-echo "Running Bifurcation Analysis"
-julia --project --threads=auto bifurcation.jl
+echo "[6/7] Predictability horizon"
+julia --project --threads=auto compute_6_predictability.jl
 
-echo "Running Video Generation"
-julia --project --threads=auto push_video.jl
+echo "[7/7] Interval sensitivity"
+julia --project --threads=auto compute_7_interval_sensitivity.jl
 
-echo "Running Predictability Analysis"
-julia --project --threads=auto predictability.jl
+echo "=== Running video generation ==="
+julia --project --threads=auto compute_push_video.jl
 
-echo "Running Kullback-Leibler Analysis"
-julia --project --threads=auto kl_analysis.jl
-
-echo "Running Interval Sensitivity Analysis"
-julia --project --threads=auto interval_sensitivity.jl
+echo "=== Running plot generation ==="
+julia --project --threads=auto plot_results.jl
 
 echo "Done"

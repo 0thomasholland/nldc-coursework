@@ -165,3 +165,36 @@ function sde_diffusion!(du, u, p::SpringSliderParams, t)
     du[3] = 0.0
     return nothing
 end
+
+# ---------------------------------------------------------------------------
+# Utilities
+# ---------------------------------------------------------------------------
+
+"""
+    find_local_maxima(x1) -> Vector{Float64}
+
+Return values at local maxima of `x1` (for bifurcation diagrams).
+"""
+function find_local_maxima(x1::AbstractVector)
+    maxima = Float64[]
+    for i in 2:length(x1)-1
+        if x1[i] > x1[i-1] && x1[i] >= x1[i+1]
+            push!(maxima, x1[i])
+        end
+    end
+    return maxima
+end
+
+"""
+    nearest_idx(t_arr, t_target) -> Int
+
+Binary search for the index in `t_arr` closest to `t_target`.
+"""
+function nearest_idx(t_arr, t_target)
+    lo, hi = 1, length(t_arr)
+    while hi - lo > 1
+        mid = (lo + hi) ÷ 2
+        t_arr[mid] <= t_target ? (lo = mid) : (hi = mid)
+    end
+    return abs(t_arr[lo] - t_target) <= abs(t_arr[hi] - t_target) ? lo : hi
+end
