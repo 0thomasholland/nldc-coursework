@@ -53,6 +53,7 @@ if has_sec3
         global post_var_det = f["post_var_hist"]
         global z_scores_det = f["z_scores_det"]
         global z_scores_prior_det = f["z_scores_prior_det"]
+        global z_scores_smooth_det = f["z_scores_smooth_det"]
     end
     tlog("[ Info: Loaded Section 3 results for comparison ]")
 end
@@ -155,6 +156,11 @@ p_current = copy(p_prior)
 p_pred = similar(p_current)
 p_post = similar(p_current)
 p_sub = similar(p_current)
+
+    # Arrays for forward-backward RTS smoother
+    p_f_history = Vector{Array{Float64, 3}}()
+    p_p_history = Vector{Array{Float64, 3}}()
+    push!(p_f_history, copy(p_prior))
 
 let marg0 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes)
     push!(t_prior_dense, t_start)
@@ -294,6 +300,17 @@ let stride = round(Int, DT_OBS / (t_det[2] - t_det[1]))
     tlog("  Computing smoother history...")
     smoother_marginals = smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_det, DT_SUB; abstol=1e-8, reltol=1e-8)
 
+    
+    z_scores_smooth_sde = Float64[]
+    for n in 1:N_OBS
+        idx = 1 + n * N_SUBSTEPS
+        marg = smoother_marginals[idx]
+        dx1 = step(x1_nodes)
+        mu = sum(x1_nodes .* marg) * dx1
+        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
+        push!(z_scores_smooth_sde, (x_sde_at_obs[1, n] - mu) / sqrt(var))
+    end
+
     plot_assimilation(t_obs_abs, post_marg_dense, smoother_marginals, x1_nodes,
         x_sde_at_obs[1, :];
         title="SDE truth, det. model",
@@ -315,7 +332,7 @@ if has_sec3
     tlog("  Saved tracking skill comparison figure")
 
     plot_zscore_kde(z_scores_det, z_scores_sde,
-        z_scores_prior_det, z_scores_prior_sde;
+        z_scores_smooth_det, z_scores_smooth_sde;
         outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
     tlog("  Saved z-score KDE figure")
 
