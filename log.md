@@ -42,9 +42,9 @@ What i am doing differently:
 
 ## 2026-03-27
 - Initial repository setup, migrating legacy code and structural foundations for the project.
-- Shifted project significantly to Julia, designing a dual-attractor stochastic system with two stable limit cycles and noise-driven rare transitions (using `DifferentialEquations.jl` and `StochasticDiffEq.jl`).
+- Shifted project significantly to Julia, designing a dual-attractor stochastic system with two stable limit cycles and noise-driven rare transitions (using `DifferentialEquations.jl` and `StochasticDiffEq.jl`) to learn how to use Julia (Spain field trip work - in comp sci fun repo)
 - Set up a five-file structure and selected the Fokker-Planck push-forward for uncertainty propagation.
-- Drafted the formal Part III project specification, establishing the four-section structure (deterministic ODE through SDE extension to grid-based Bayesian DA and model error experiment).
+- Drafted the formal specification, establishing the four-section structure (deterministic ODE through SDE extension to grid-based Bayesian DA and model error experiment).
 - Identified the backward posterior propagation (reanalysis) as a novel contribution absent from existing literature, and formalized literature comparisons and project keywords.
 
 ## 2026-03-16
