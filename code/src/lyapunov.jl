@@ -54,16 +54,18 @@ function lyapunov_spectrum(p;
     λ_history = Float64[]
     step_count = 0
 
+    # Template problem — reuse with remake to avoid per-step allocation
+    prob_lyap = ODEProblem(aug_ode!, u_aug, (t_current, min(t_current + dt_reortho, t_end)), p)
+
     while t_current < t_end - 1e-10
         t_next = min(t_current + dt_reortho, t_end)
-        prob = ODEProblem(aug_ode!, u_aug, (t_current, t_next), p)
-        sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false)
+        prob_lyap = remake(prob_lyap; u0=u_aug, tspan=(t_current, t_next))
+        sol = solve(prob_lyap, Vern9(); abstol, reltol, save_everystep=false)
         u_aug = sol.u[end]
 
-        # Re-orthonormalise the tangent frame
-        Q = reshape(u_aug[4:12], 3, 3)
+        # Re-orthonormalise the tangent frame (use @view to avoid slice allocation)
+        Q = reshape(@view(u_aug[4:12]), 3, 3)
         Qnew, R = qr(Q)
-        Qmat = Matrix(Qnew)   # convert UniformScaling wrapper
 
         # Accumulate log|R_ii| (post-transient only)
         if t_next > transient
@@ -77,7 +79,10 @@ function lyapunov_spectrum(p;
                 log_R_sum[3] / total_time)
         end
 
-        u_aug[4:12] = vec(Qmat)
+        # Write orthonormalised Q back in-place (avoid Matrix allocation)
+        for col in 1:3, row in 1:3
+            u_aug[3 + (col - 1) * 3 + row] = Qnew[row, col]
+        end
         t_current = t_next
     end
 

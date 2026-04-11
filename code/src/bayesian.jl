@@ -136,6 +136,10 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     lo2, hi2 = x2_nodes[1], x2_nodes[end]
     lo3, hi3 = x3_nodes[1], x3_nodes[end]
 
+    # Template problem with SVector u0 — enables zero-allocation solver path
+    u0_template = SVector(0.0, 0.0, 0.0, 0.0)
+    prob_template = ODEProblem(aug_backward_static, u0_template, (0.0, dt_obs), p_sys)
+
     # Flatten grid indices for threading
     n_total = n1 * n2 * n3
     Threads.@threads for idx in 1:n_total
@@ -144,24 +148,19 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
         j = rem1 ÷ n1 + 1
         i = rem1 % n1 + 1
 
-        x_t = [x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0]
-        prob = ODEProblem(_aug_backward!, x_t, (0.0, dt_obs), p_sys)
+        u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
+        prob = remake(prob_template; u0=u0)
         sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false,
             verbose=false)
         u_end = sol.u[end]
-        x0 = u_end[1:3]
+        x0_1, x0_2, x0_3 = u_end[1], u_end[2], u_end[3]
         logJ = u_end[4]
 
-        # Zero out density for grid points whose pre-image lies outside the grid.
-        # Clamping would contaminate the density estimate with boundary artefacts;
-        # zeroing is conservative but physically correct when the grid covers the
-        # support of the prior.
-        if x0[1] < lo1 || x0[1] > hi1 || x0[2] < lo2 || x0[2] > hi2 || x0[3] < lo3 || x0[3] > hi3
+        if x0_1 < lo1 || x0_1 > hi1 || x0_2 < lo2 || x0_2 > hi2 || x0_3 < lo3 || x0_3 > hi3
             p_new[i, j, k] = 0.0
         else
-            # Clamp logJ to prevent exp overflow from extremely unstable paths
             logJ_safe = clamp(logJ, -30.0, 30.0)
-            p_new[i, j, k] = itp(x0[1], x0[2], x0[3]) * exp(logJ_safe)
+            p_new[i, j, k] = itp(x0_1, x0_2, x0_3) * exp(logJ_safe)
         end
     end
 
@@ -191,9 +190,10 @@ function analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
     y_obs, σ_obs)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     inv2σ² = 0.5 / σ_obs^2
+    # Precompute likelihood (depends only on x₁, not x₂ or x₃)
+    L_vec = [exp(-inv2σ² * (y_obs - x1_nodes[i])^2) for i in 1:n1]
     @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
-        L = exp(-inv2σ² * (y_obs - x1_nodes[i])^2)
-        p_post[i, j, k] = L * p_pred[i, j, k]
+        p_post[i, j, k] = L_vec[i] * p_pred[i, j, k]
     end
     dx1 = step(x1_nodes)
     dx2 = step(x2_nodes)
@@ -251,6 +251,10 @@ function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_n
     lo2, hi2 = x2_nodes[1], x2_nodes[end]
     lo3, hi3 = x3_nodes[1], x3_nodes[end]
 
+    # Template problem with SVector u0 — enables zero-allocation solver path
+    u0_template = SVector(0.0, 0.0, 0.0, 0.0)
+    prob_template = ODEProblem(aug_forward_static, u0_template, (0.0, dt_obs), p_sys)
+
     n_total = n1 * n2 * n3
     Threads.@threads for idx in 1:n_total
         k = (idx - 1) ÷ (n1 * n2) + 1
@@ -258,22 +262,18 @@ function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_n
         j = rem1 ÷ n1 + 1
         i = rem1 % n1 + 1
 
-        x_t = [x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0]
-        prob = ODEProblem(_aug_forward!, x_t, (0.0, dt_obs), p_sys)
+        u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
+        prob = remake(prob_template; u0=u0)
         sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false, verbose=false)
         u_end = sol.u[end]
-        x_next = u_end[1:3]
+        xn1, xn2, xn3 = u_end[1], u_end[2], u_end[3]
 
-        if x_next[1] < lo1 || x_next[1] > hi1 || x_next[2] < lo2 || x_next[2] > hi2 || x_next[3] < lo3 || x_next[3] > hi3
+        if xn1 < lo1 || xn1 > hi1 || xn2 < lo2 || xn2 > hi2 || xn3 < lo3 || xn3 > hi3
             p_s_prev[i, j, k] = 0.0
         else
-            val_s = itp_s(x_next[1], x_next[2], x_next[3])
-            val_p = itp_p(x_next[1], x_next[2], x_next[3])
-            
-            # Guard against division by zero. If prediction is 0 but smoothed is non-zero,
-            # it implies mass leaked. We cap the ratio.
+            val_s = itp_s(xn1, xn2, xn3)
+            val_p = itp_p(xn1, xn2, xn3)
             ratio = (val_p > 1e-12) ? (val_s / val_p) : (val_s / 1e-12)
-            
             p_s_prev[i, j, k] = p_f_prev[i, j, k] * ratio
         end
     end
@@ -358,21 +358,16 @@ function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
     dx3 = step(x3_nodes)
     dV = dx1 * dx2 * dx3
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-    μ = zeros(3)
-    for k in 1:n3, j in 1:n2, i in 1:n1
+    # Single-pass: accumulate E[X] and E[X²] simultaneously
+    μ1 = 0.0; μ2 = 0.0; μ3 = 0.0
+    s1 = 0.0; s2 = 0.0; s3 = 0.0
+    @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
         pv = p[i, j, k] * dV
-        μ[1] += x1_nodes[i] * pv
-        μ[2] += x2_nodes[j] * pv
-        μ[3] += x3_nodes[k] * pv
+        x1 = x1_nodes[i]; x2 = x2_nodes[j]; x3 = x3_nodes[k]
+        μ1 += x1 * pv; μ2 += x2 * pv; μ3 += x3 * pv
+        s1 += x1^2 * pv; s2 += x2^2 * pv; s3 += x3^2 * pv
     end
-    σ² = zeros(3)
-    for k in 1:n3, j in 1:n2, i in 1:n1
-        pv = p[i, j, k] * dV
-        σ²[1] += (x1_nodes[i] - μ[1])^2 * pv
-        σ²[2] += (x2_nodes[j] - μ[2])^2 * pv
-        σ²[3] += (x3_nodes[k] - μ[3])^2 * pv
-    end
-    return μ, σ²
+    return [μ1, μ2, μ3], [s1 - μ1^2, s2 - μ2^2, s3 - μ3^2]
 end
 
 """
@@ -487,40 +482,43 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     p_prior = gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ_prior, σ_prior)
     p_prior0 = copy(p_prior)
 
-    # Storage
-    prior_marg_hist = Vector{Vector{Float64}}()
-    post_marg_hist  = Vector{Vector{Float64}}()
-    prior_mean_hist = Vector{Vector{Float64}}()
-    prior_var_hist  = Vector{Vector{Float64}}()
-    post_mean_hist  = Vector{Vector{Float64}}()
-    post_var_hist   = Vector{Vector{Float64}}()
-    skill   = Float64[]
-    kl_hist = Float64[]
+    # Pre-allocate storage with known sizes
+    prior_marg_hist = Vector{Vector{Float64}}(undef, N_OBS)
+    post_marg_hist  = Vector{Vector{Float64}}(undef, N_OBS)
+    prior_mean_hist = Vector{Vector{Float64}}(undef, N_OBS)
+    prior_var_hist  = Vector{Vector{Float64}}(undef, N_OBS)
+    post_mean_hist  = Vector{Vector{Float64}}(undef, N_OBS)
+    post_var_hist   = Vector{Vector{Float64}}(undef, N_OBS)
+    skill   = Vector{Float64}(undef, N_OBS)
+    kl_hist = Vector{Float64}(undef, N_OBS)
 
-    t_prior_dense    = Float64[]
-    prior_marg_dense = Vector{Vector{Float64}}()
-    t_post_dense     = Float64[]
-    post_marg_dense  = Vector{Vector{Float64}}()
+    n_dense = 1 + N_OBS * n_substeps
+    t_prior_dense    = Vector{Float64}(undef, n_dense)
+    prior_marg_dense = Vector{Vector{Float64}}(undef, n_dense)
+    t_post_dense     = Vector{Float64}(undef, n_dense)
+    post_marg_dense  = Vector{Vector{Float64}}(undef, n_dense)
 
     p_current = copy(p_prior)
     p_pred    = similar(p_current)
     p_post    = similar(p_current)
     p_sub     = similar(p_current)
 
-    # RTS smoother histories
-    p_f_history = Vector{Array{Float64, 3}}()
-    p_p_history = Vector{Array{Float64, 3}}()
-    push!(p_f_history, copy(p_prior))
+    # RTS smoother histories (pre-allocated)
+    n_total_substeps = N_OBS * n_substeps
+    p_f_history = Vector{Array{Float64, 3}}(undef, n_total_substeps + 1)
+    p_p_history = Vector{Array{Float64, 3}}(undef, n_total_substeps)
+    p_f_history[1] = copy(p_prior)
 
     # Seed dense timelines with initial prior
     let marg0 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes)
-        push!(t_prior_dense, t_start)
-        push!(prior_marg_dense, marg0)
-        push!(t_post_dense, t_start)
-        push!(post_marg_dense, copy(marg0))
+        t_prior_dense[1] = t_start
+        prior_marg_dense[1] = marg0
+        t_post_dense[1] = t_start
+        post_marg_dense[1] = copy(marg0)
     end
 
     # Predict-Analyse loop
+    dense_idx = 1
     for n in 1:N_OBS
         t_n_start = n == 1 ? t_start : t_obs[n-1]
         copy!(p_sub, p_current)
@@ -528,41 +526,45 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         @time for s in 1:n_substeps
             predict_step!(p_pred, p_sub, x1_nodes, x2_nodes, x3_nodes,
                 p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+            dense_idx += 1
             t_sub = t_n_start + s * DT_SUB
             marg = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
-            push!(t_prior_dense, t_sub)
-            push!(prior_marg_dense, marg)
-            push!(t_post_dense, t_sub)
-            push!(post_marg_dense, copy(marg))
-            push!(p_p_history, copy(p_pred))
-            push!(p_f_history, copy(p_pred))
+            t_prior_dense[dense_idx] = t_sub
+            prior_marg_dense[dense_idx] = marg
+            t_post_dense[dense_idx] = t_sub
+            post_marg_dense[dense_idx] = copy(marg)
+            sub_idx = (n - 1) * n_substeps + s
+            p_p_history[sub_idx] = copy(p_pred)
+            p_f_history[sub_idx + 1] = copy(p_pred)
             copy!(p_sub, p_pred)
         end
 
         # Prior marginal and moments
-        push!(prior_marg_hist, marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes))
+        prior_marg_hist[n] = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
         μ_pr, σ²_pr = posterior_mean_var(p_pred, x1_nodes, x2_nodes, x3_nodes)
-        push!(prior_mean_hist, μ_pr)
-        push!(prior_var_hist, σ²_pr)
+        prior_mean_hist[n] = μ_pr
+        prior_var_hist[n] = σ²_pr
 
         # Analysis
         analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes, y_obs[n], σ_obs)
 
         # Overwrite last dense entry with posterior
-        post_marg_dense[end] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
-        p_f_history[end] = copy(p_post)
+        post_marg_dense[dense_idx] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+        sub_idx_last = n * n_substeps
+        p_f_history[sub_idx_last + 1] = copy(p_post)
 
         # Posterior marginal and moments
-        push!(post_marg_hist, marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes))
+        post_marg_hist[n] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
         μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
-        push!(post_mean_hist, μ_po)
-        push!(post_var_hist, σ²_po)
+        post_mean_hist[n] = μ_po
+        post_var_hist[n] = σ²_po
 
-        push!(skill, true_state_quantile(p_post, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, n]))
-        push!(kl_hist, kl_divergence(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes))
+        skill[n] = true_state_quantile(p_post, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, n])
+        kl_hist[n] = kl_divergence(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes)
 
-        log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[end],digits=3))")
-        p_current = copy(p_post)
+        log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[n],digits=3))")
+        # Swap buffers instead of copy
+        p_current, p_post = p_post, p_current
     end
 
     # Reanalysis

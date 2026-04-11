@@ -34,12 +34,18 @@ function enkf_predict!(ensemble::Matrix{Float64},
     abstol::Real=1e-8,
     reltol::Real=1e-8)
     N = size(ensemble, 2)
+    # Template problem with SVector u0 — zero-allocation solver path
+    u0_template = SVector(0.0, 0.0, 0.0)
+    prob_template = ODEProblem(ode_static, u0_template, (0.0, dt_obs), p_sys)
     Threads.@threads for i in 1:N
-        x0 = copy(ensemble[:, i])
-        prob = ODEProblem(ode!, x0, (0.0, dt_obs), p_sys)
+        u0 = SVector{3,Float64}(ensemble[1, i], ensemble[2, i], ensemble[3, i])
+        prob = remake(prob_template; u0=u0)
         sol = solve(prob, Vern9(); abstol, reltol,
             save_everystep=false, verbose=false)
-        ensemble[:, i] .= sol.u[end]
+        u_end = sol.u[end]
+        ensemble[1, i] = u_end[1]
+        ensemble[2, i] = u_end[2]
+        ensemble[3, i] = u_end[3]
     end
     return nothing
 end

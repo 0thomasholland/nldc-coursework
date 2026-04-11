@@ -150,6 +150,66 @@ function trace_jac(u, p::SpringSliderParams)
 end
 
 # ---------------------------------------------------------------------------
+# Out-of-place static ODE functions for SVector (zero-allocation solves)
+# ---------------------------------------------------------------------------
+
+"""
+    ode_static(u::SVector{3,Float64}, p, t) -> SVector{3,Float64}
+
+Out-of-place ODE for use with StaticArrays. Identical physics to `ode!`.
+"""
+function ode_static(u::SVector{3,Float64}, p::SpringSliderParams, t)
+    x₁, x₂, x₃ = u[1], u[2], u[3]
+    (; β₁, β₂, ρ, κ, v₀, ν) = p
+    ex = exp(x₁)
+    spring = κ * (ex - v₀)
+    A = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
+    D = 1 + ν * ex
+    du1 = A / D
+    du2 = -spring - ν * ex * du1
+    du3 = -ρ * ex * (β₂ * x₁ + x₃)
+    return SVector(du1, du2, du3)
+end
+
+"""
+    aug_backward_static(u::SVector{4,Float64}, p, t) -> SVector{4,Float64}
+
+Out-of-place backward augmented ODE (state + logJ) for static solver path.
+"""
+function aug_backward_static(u::SVector{4,Float64}, p_sys::SpringSliderParams, t)
+    x1, x2, x3 = u[1], u[2], u[3]
+    (; β₁, β₂, ρ, κ, v₀) = p_sys
+    ex = exp(x1)
+    spring = κ * (ex - v₀)
+    du1 = spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
+    du2 = spring
+    du3 = ρ * ex * (β₂ * x1 + x3)
+    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
+    J33 = -ρ * ex
+    du4 = -(J11 + J33)
+    return SVector(du1, du2, du3, du4)
+end
+
+"""
+    aug_forward_static(u::SVector{4,Float64}, p, t) -> SVector{4,Float64}
+
+Out-of-place forward augmented ODE (state + logJ) for static solver path.
+"""
+function aug_forward_static(u::SVector{4,Float64}, p_sys::SpringSliderParams, t)
+    x1, x2, x3 = u[1], u[2], u[3]
+    (; β₁, β₂, ρ, κ, v₀) = p_sys
+    ex = exp(x1)
+    spring = κ * (ex - v₀)
+    du1 = -spring + ex * (x1 * (β₁ - 1) + x2 - x3) + ρ * ex * (β₂ * x1 + x3)
+    du2 = -spring
+    du3 = -ρ * ex * (β₂ * x1 + x3)
+    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
+    J33 = -ρ * ex
+    du4 = J11 + J33
+    return SVector(du1, du2, du3, du4)
+end
+
+# ---------------------------------------------------------------------------
 # SDE diffusion
 # ---------------------------------------------------------------------------
 
