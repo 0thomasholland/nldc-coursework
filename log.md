@@ -1,6 +1,6 @@
 Exsisting work:
 - Van Dinther et al. 2019 and Kowalczyk et al. 2023: apply EnKF to rate and state frinction systems, but sue perfect model experiments and Gaussina posterior approxiamtions
-- Kaveh, Avouac & Stuart (2025): machine-learned reduced-order model with EnKF for chaotic earthquake sequences, again assuming Gaussian statistics 
+- Kaveh, Avouac & Stuart (2025): machine-learned reduced-order model with EnKF for chaotic earthquake sequences, again assuming Gaussian statistics
 - broader DA literature has identified non-Gaussian posteriors as a problem for EnKF in seismic cycle transitions, motivating mixture and particle flow filters, but these are still ensemble-based approximations
 - Grid-based exact Bayesian methods (e.g. GBEES) exist in the signal processing literature but have not been applied to rate-and-state friction systems
 
@@ -12,3 +12,33 @@ What i am doing differently:
 
 
 # Work log
+
+## 2026-04-11
+- Fixed and enhanced plotting for event forecasts and data assimilation (e.g., converted to z-score error metrics).
+- Added progress bars to all compute stages for better tracking.
+- Adjusted event prediction window parameters (reduced to 5 events for cleaner tracking).
+- Major refactor: split massive plotting script into specialized modules (`plots_assimilation.jl`, `plots_deterministic.jl`, `plots_forecast.jl`, `plots_sde.jl`).
+- Updated README.
+
+## 2026-04-10
+- Simplified the codebase significantly, organizing it into 7 distinct compute stages (`compute_1_deterministic.jl` through `compute_7_interval_sensitivity.jl`).
+- Implemented and fixed the backward smoother for exact forward-backward (RTS) Bayesian reanalysis on the grid.
+- Added comprehensive handling for assimilation against an SDE truth model.
+- Removed legacy code, scripts, and old data files to streamline the repository.
+- Updated README to reflect the specific project scope.
+
+## 2026-04-09
+- Refactored module imports for cleaner dependency management across the project.
+- Updated plotting and refined the core event forecasting logic.
+
+## 2026-04-02
+- Refactored preliminary analysis scripts, including adding radiation damping (`ν_RAD = 0.001`) to the SDE truth model to match deterministic runs.
+- Expanded the bifurcation parameter sweep resolution (`N_KAPPA = 1000`) and adjusted bounding parameters.
+- Cleared out old cached `.jld2` data files and stale text logs to reset the environment.
+
+## 2026-03-31
+- Project repository cleanup (removing `.DS_Store` and configuring `.gitignore`).
+- Ongoing core algorithm implementation and scaffolding.
+
+## 2026-03-27
+- Initial repository setup, migrating legacy code and structural foundations for the project.
