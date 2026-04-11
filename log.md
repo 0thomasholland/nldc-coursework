@@ -42,3 +42,19 @@ What i am doing differently:
 
 ## 2026-03-27
 - Initial repository setup, migrating legacy code and structural foundations for the project.
+- Shifted project significantly to Julia, designing a dual-attractor stochastic system with two stable limit cycles and noise-driven rare transitions (using `DifferentialEquations.jl` and `StochasticDiffEq.jl`).
+- Set up a five-file structure and selected the Fokker-Planck push-forward for uncertainty propagation.
+- Drafted the formal Part III project specification, establishing the four-section structure (deterministic ODE through SDE extension to grid-based Bayesian DA and model error experiment).
+- Identified the backward posterior propagation (reanalysis) as a novel contribution absent from existing literature, and formalized literature comparisons and project keywords.
+
+## 2026-03-16
+- Prepared for a meeting with lecturer (Gualandi) having completed both practicals.
+- Planned the presentation of the stochastic extension idea, establishing the distinction between SDE and SPDE approaches as an independent initiative.
+
+## 2026-03-15
+- Python project began: read practical PDFs and planned the initial class-based file structure (including `SpringSlider` and a stochastic subclass).
+- Worked through the physics of the ODE equations and manually derived the Jacobian, leading to a conservation-like accounting insight.
+- Fixed a subtle bug in the Jacobian implementation where `beta1` was used instead of `beta2` in the `x3` equation.
+- Resolved trajectory divergence/overflow issues by fixing a right-hand side sign error, switching integration to DOP853 with tight tolerances, and correcting an off-by-one error in the Kaplan-Yorke formula.
+- Achieved first confirmed working run with a Lyapunov spectrum of approximately `[0.008, -0.003, -0.087]`.
+- Investigated the Theiler window concept, marking the start of Practical 2 work.
