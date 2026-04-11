@@ -8,7 +8,7 @@
 Three-panel figure: x₁(t), x₂(t), x₃(t) time series. Cropped to post-transient window.
 """
 function plot_timeseries(t, sol; outpath=nothing)
-    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 800/1200)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 800 / 1200)), fontsize=FONT_SIZE)
     labels = ["x₁ (log velocity)", "x₂ (state variable 1)", "x₃ (state variable 2)"]
 
     # Crop to post-transient window where stick-slip is legible
@@ -31,7 +31,7 @@ end
 3D line plot of the attractor trajectory.
 """
 function plot_attractor(sol; outpath=nothing)
-    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 800/900)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 800 / 900)), fontsize=FONT_SIZE)
     ax = Axis3(fig[1, 1];
         xlabel="x₁", ylabel="x₂", zlabel="x₃",
         title="Spring-Slider Attractor")
@@ -50,7 +50,7 @@ Convergence of the three Lyapunov exponents over time.
 function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=nothing)
     n = size(λ_history, 1)
     t = transient .+ dt_reortho .* (1:n)
-    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 500/900)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 500 / 900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="t", ylabel="λᵢ",
         title="Lyapunov Exponent Convergence")
     for i in 1:3
@@ -67,13 +67,15 @@ end
     plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing) -> Figure
 """
 function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing)
-    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 600/800)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 600 / 800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="log₁₀(ε)", ylabel="log₁₀ C(ε)",
         title="Correlation Dimension (Theiler=$theiler, d₂=$(round(d₂, digits=3)))")
     scatter!(ax, logε, logC; color=:royalblue, markersize=6)
-    lines!(ax, logε[slope_region], logC[slope_region]; color=:crimson, linewidth=2,
-        label="slope = $(round(d₂, digits=3))")
-    axislegend(ax)
+    if !isnothing(slope_region)
+        lines!(ax, logε[slope_region], logC[slope_region]; color=:crimson, linewidth=2,
+            label="slope = $(round(d₂, digits=3))")
+        axislegend(ax)
+    end
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
