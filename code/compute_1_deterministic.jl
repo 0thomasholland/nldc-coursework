@@ -7,7 +7,8 @@ Produces: data/deterministic.jld2
 using DifferentialEquations
 using JLD2, Statistics, LinearAlgebra
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -45,12 +46,13 @@ dists_sample = [norm(x_det[:, i] - x_det[:, j]) for i in rng_idx, j in rng_idx i
 d_max = maximum(dists_sample)
 ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 0.5), length=30))
 
-d₂_tw, logC_tw, logε_tw, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler)
-d₂_no, logC_no, logε_no, _ = correlation_dimension(traj, ε_vals; theiler=0)
+d₂_tw, logC_tw, logε_tw, slope_region_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
+d₂_no, logC_no, logε_no, slope_region_no = correlation_dimension(traj, ε_vals; theiler=0)
 println("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
 # 1d. Save
 jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     t=t_det, x=x_det, λ=λ_sorted, λ_history, D_KY,
-    d₂_tw, d₂_no, T_theiler, logC_tw, logε_tw, logC_no, logε_no)
+    d₂_tw, d₂_no, T_theiler, logC_tw, logε_tw, logC_no, logε_no,
+    slope_region_tw, slope_region_no)
 println("  Saved deterministic.jld2")

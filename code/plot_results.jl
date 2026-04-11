@@ -8,11 +8,12 @@ Run after compute_all.jl (or individual compute scripts):
 using JLD2, Statistics, LinearAlgebra
 using CairoMakie
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 
-const DATA_DIR    = joinpath(@__DIR__, "data")
+const DATA_DIR = joinpath(@__DIR__, "data")
 const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
-const PDF_DIR     = joinpath(@__DIR__, "..", "report", "figures")
+const PDF_DIR = joinpath(@__DIR__, "..", "report", "figures")
 
 mkpath(FIGURES_DIR)
 mkpath(PDF_DIR)
@@ -25,12 +26,14 @@ println("=== Generating Figures ===")
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "deterministic.jld2")
     if !isfile(data_file)
-        println("Skipping Section 1: deterministic.jld2 not found"); return
+        println("Skipping Section 1: deterministic.jld2 not found")
+        return
     end
     println("Plotting Section 1 — Deterministic analysis...")
     d = jldopen(data_file, "r")
 
-    t = d["t"]; x = d["x"]
+    t = d["t"]
+    x = d["x"]
     plot_timeseries(t, x; outpath=joinpath(FIGURES_DIR, "fig1a_timeseries.png"))
     plot_attractor(x; outpath=joinpath(FIGURES_DIR, "fig1b_attractor.png"))
     println("  Saved fig1a, fig1b")
@@ -38,10 +41,10 @@ let data_file = joinpath(DATA_DIR, "deterministic.jld2")
     plot_lyapunov(d["λ_history"]; outpath=joinpath(FIGURES_DIR, "fig1c_lyapunov.png"))
     println("  Saved fig1c")
 
-    plot_correlation_dim(d["logε_tw"], d["logC_tw"], nothing, d["d₂_tw"];
+    plot_correlation_dim(d["logε_tw"], d["logC_tw"], get(d, "slope_region_tw", nothing), d["d₂_tw"];
         theiler=d["T_theiler"],
         outpath=joinpath(FIGURES_DIR, "fig2a_corrDim_theiler.png"))
-    plot_correlation_dim(d["logε_no"], d["logC_no"], nothing, d["d₂_no"];
+    plot_correlation_dim(d["logε_no"], d["logC_no"], get(d, "slope_region_no", nothing), d["d₂_no"];
         theiler=0,
         outpath=joinpath(FIGURES_DIR, "fig2b_corrDim_noTheiler.png"))
     println("  Saved fig2a, fig2b")
@@ -55,7 +58,8 @@ end
 let data_file = joinpath(DATA_DIR, "sde_ensembles.jld2")
     det_file = joinpath(DATA_DIR, "deterministic.jld2")
     if !isfile(data_file)
-        println("Skipping Section 2: sde_ensembles.jld2 not found"); return
+        println("Skipping Section 2: sde_ensembles.jld2 not found")
+        return
     end
     println("Plotting Section 2 — SDE analysis...")
     d = jldopen(data_file, "r")
@@ -68,9 +72,13 @@ let data_file = joinpath(DATA_DIR, "sde_ensembles.jld2")
     u0_sde = d["u0_sde"]
 
     # Deterministic reference for SDE window
-    x_det = jldopen(det_file, "r") do f; f["x"]; end
+    x_det = jldopen(det_file, "r") do f
+        f["x"]
+    end
     T_SDE_START = 400.0
-    t_det = jldopen(det_file, "r") do f; f["t"]; end
+    t_det = jldopen(det_file, "r") do f
+        f["t"]
+    end
     idx_start = findfirst(t_det .>= T_SDE_START)
     N_T_SDE = length(t_sde)
     x_det_sde_window = x_det[1, idx_start:idx_start+N_T_SDE-1]
@@ -108,7 +116,8 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "bayes_det.jld2")
     if !isfile(data_file)
-        println("Skipping Section 3: bayes_det.jld2 not found"); return
+        println("Skipping Section 3: bayes_det.jld2 not found")
+        return
     end
     println("Plotting Section 3 — Bayesian DA (deterministic truth)...")
     d = jldopen(data_file, "r")
@@ -170,7 +179,8 @@ end
 let data_file = joinpath(DATA_DIR, "bayes_sde.jld2")
     det_bayes_file = joinpath(DATA_DIR, "bayes_det.jld2")
     if !isfile(data_file)
-        println("Skipping Section 4: bayes_sde.jld2 not found"); return
+        println("Skipping Section 4: bayes_sde.jld2 not found")
+        return
     end
     println("Plotting Section 4 — Bayesian DA (SDE truth)...")
     d = jldopen(data_file, "r")
@@ -260,7 +270,8 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "event_forecast.jld2")
     if !isfile(data_file)
-        println("Skipping Event Forecasting: event_forecast.jld2 not found"); return
+        println("Skipping Event Forecasting: event_forecast.jld2 not found")
+        return
     end
     println("Plotting Extension — Event forecasting...")
     d = jldopen(data_file, "r")
@@ -272,34 +283,34 @@ let data_file = joinpath(DATA_DIR, "event_forecast.jld2")
 
     # Reconstruct named tuples for the plot functions
     ode = (
-        t_assim_dense = d["t_obs_all"],
-        t_forecast = d["ode_t_forecast"],
-        p_event_assimilation = d["ode_p_event_assim"],
-        p_event_forecast = d["ode_p_event_forecast"],
-        mean_x1_assim = d["ode_mean_x1_assim"],
-        std_x1_assim = d["ode_std_x1_assim"],
-        mean_x1_forecast = d["ode_mean_x1_forecast"],
-        std_x1_forecast = d["ode_std_x1_forecast"],
-        x1_true_assim = d["ode_x1_true_assim"],
-        x1_true_forecast = d["ode_x1_true_forecast"],
-        T_skill_horizon = d["ode_T_skill_horizon"],
-        t_true_hires = Float64[], x1_true_hires = Float64[],
-        t_obs_all = d["t_obs_all"],
+        t_assim_dense=d["ode_t_assim_dense"],
+        t_forecast=d["ode_t_forecast"],
+        p_event_assimilation=d["ode_p_event_assim"],
+        p_event_forecast=d["ode_p_event_forecast"],
+        mean_x1_assim=d["ode_mean_x1_assim"],
+        std_x1_assim=d["ode_std_x1_assim"],
+        mean_x1_forecast=d["ode_mean_x1_forecast"],
+        std_x1_forecast=d["ode_std_x1_forecast"],
+        x1_true_assim=d["ode_x1_true_assim"],
+        x1_true_forecast=d["ode_x1_true_forecast"],
+        T_skill_horizon=d["ode_T_skill_horizon"],
+        t_true_hires=Float64[], x1_true_hires=Float64[],
+        t_obs_all=d["t_obs_all"],
     )
     sde = (
-        t_assim_dense = d["t_obs_all"],
-        t_forecast = d["sde_t_forecast"],
-        p_event_assimilation = d["sde_p_event_assim"],
-        p_event_forecast = d["sde_p_event_forecast"],
-        mean_x1_assim = d["sde_mean_x1_assim"],
-        std_x1_assim = d["sde_std_x1_assim"],
-        mean_x1_forecast = d["sde_mean_x1_forecast"],
-        std_x1_forecast = d["sde_std_x1_forecast"],
-        x1_true_assim = d["sde_x1_true_assim"],
-        x1_true_forecast = d["sde_x1_true_forecast"],
-        T_skill_horizon = d["sde_T_skill_horizon"],
-        t_true_hires = Float64[], x1_true_hires = Float64[],
-        t_obs_all = d["t_obs_all"],
+        t_assim_dense=d["sde_t_assim_dense"],
+        t_forecast=d["sde_t_forecast"],
+        p_event_assimilation=d["sde_p_event_assim"],
+        p_event_forecast=d["sde_p_event_forecast"],
+        mean_x1_assim=d["sde_mean_x1_assim"],
+        std_x1_assim=d["sde_std_x1_assim"],
+        mean_x1_forecast=d["sde_mean_x1_forecast"],
+        std_x1_forecast=d["sde_std_x1_forecast"],
+        x1_true_assim=d["sde_x1_true_assim"],
+        x1_true_forecast=d["sde_x1_true_forecast"],
+        T_skill_horizon=d["sde_T_skill_horizon"],
+        t_true_hires=Float64[], x1_true_hires=Float64[],
+        t_obs_all=d["t_obs_all"],
     )
 
     max_lt = 200.0
@@ -351,7 +362,8 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "bifurcation.jld2")
     if !isfile(data_file)
-        println("Skipping Bifurcation: bifurcation.jld2 not found"); return
+        println("Skipping Bifurcation: bifurcation.jld2 not found")
+        return
     end
     println("Plotting Extension — Bifurcation...")
     d = jldopen(data_file, "r")
@@ -367,7 +379,8 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "predictability.jld2")
     if !isfile(data_file)
-        println("Skipping Predictability: predictability.jld2 not found"); return
+        println("Skipping Predictability: predictability.jld2 not found")
+        return
     end
     println("Plotting Extension — Predictability...")
     d = jldopen(data_file, "r")
@@ -382,7 +395,8 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 let data_file = joinpath(DATA_DIR, "interval_sensitivity.jld2")
     if !isfile(data_file)
-        println("Skipping Interval Sensitivity: interval_sensitivity.jld2 not found"); return
+        println("Skipping Interval Sensitivity: interval_sensitivity.jld2 not found")
+        return
     end
     println("Plotting Extension — Interval sensitivity...")
     d = jldopen(data_file, "r")
@@ -402,7 +416,8 @@ end
 let det_file = joinpath(DATA_DIR, "bayes_det.jld2")
     sde_file = joinpath(DATA_DIR, "bayes_sde.jld2")
     if !isfile(det_file) || !isfile(sde_file)
-        println("Skipping KL comparison: need both bayes_det.jld2 and bayes_sde.jld2"); return
+        println("Skipping KL comparison: need both bayes_det.jld2 and bayes_sde.jld2")
+        return
     end
     println("Plotting Extension — KL comparison...")
 
@@ -414,14 +429,14 @@ let det_file = joinpath(DATA_DIR, "bayes_det.jld2")
     kl_det = d_det["kl_hist"]
     kl_sde = d_sde["kl_hist"]
 
-    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 450/1000)), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1];
-        xlabel = "Observation time  t",
-        ylabel = "D_KL(post ‖ prior)  [x₁ marginal]",
-        title  = "Per-step information gain: det. truth vs SDE truth")
-    lines!(ax,  t_obs_det, kl_det; color=(:royalblue, 0.5), linewidth=1.5)
+    fig = Figure(; size=(SpringSlider.PDF_COL, round(Int, SpringSlider.PDF_COL * 450 / 1000)), fontsize=SpringSlider.FONT_SIZE)
+    ax = Axis(fig[1, 1];
+        xlabel="Observation time  t",
+        ylabel="D_KL(post ‖ prior)  [x₁ marginal]",
+        title="Per-step information gain: det. truth vs SDE truth")
+    lines!(ax, t_obs_det, kl_det; color=(:royalblue, 0.5), linewidth=1.5)
     scatter!(ax, t_obs_det, kl_det; color=:royalblue, markersize=7, label="Det. truth")
-    lines!(ax,  t_obs_sde, kl_sde; color=(:crimson, 0.5), linewidth=1.5)
+    lines!(ax, t_obs_sde, kl_sde; color=(:crimson, 0.5), linewidth=1.5)
     scatter!(ax, t_obs_sde, kl_sde; color=:crimson, markersize=7, label="SDE truth")
     axislegend(ax; position=:lt)
     save_figure(fig, joinpath(FIGURES_DIR, "figE2c_kl_comparison.png"))

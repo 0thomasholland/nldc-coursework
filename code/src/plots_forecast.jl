@@ -20,7 +20,7 @@ function plot_interval_sensitivity(
 
     x = [dt / tau_L for dt in dt_obs_vals]   # normalised observation intervals
 
-    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 480/1400, 120))), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 480 / 1400, 120))), fontsize=FONT_SIZE)
 
     panel_defs = [
         (1, "RMSE x₁", grid_rmse, enkf_rmse, false),
@@ -85,7 +85,7 @@ Bifurcation diagram: local maxima of x₁ vs κ′.
 """
 function plot_bifurcation(kappa_prime_vals, maxima_by_kappa;
     κ_default=0.8544, outpath=nothing)
-    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 550/1200)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 550 / 1200)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="κ′  (dimensionless stiffness ratio)",
         ylabel="x₁ local maxima (log slip velocity)",
@@ -114,7 +114,7 @@ D_KL(posterior ‖ prediction) at each analysis step.
 """
 function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
     title="", outpath=nothing)
-    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 350/1000, 100))), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 350 / 1000, 100))), fontsize=FONT_SIZE)
     title_sfx = isempty(title) ? "" : " — $title"
 
     ax_kl = Axis(fig[1, 1];
@@ -136,7 +136,7 @@ and climate entropy. Intersection defines the predictability horizon.
 """
 function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
     outpath=nothing)
-    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 520/900)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 520 / 900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Forecast lead time  t",
         ylabel="Differential entropy  H(t)",
@@ -155,7 +155,7 @@ function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
         color=(:black, 0.55), linewidth=1.5, linestyle=:dot,
         label="Attractor entropy H_∞")
 
-    axislegend(ax; position=:lt)
+    axislegend(ax; position=:rb)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -188,7 +188,8 @@ function plot_event_forecast_heatmap(
 
     # Trim forecast to useful range
     if !isnothing(max_lead_time)
-        mask = lead_times .<= max_lead_time
+        actual_max = isnan(T_skill_horizon) ? max_lead_time : max(max_lead_time, T_skill_horizon + 10.0)
+        mask = lead_times .<= actual_max
         if any(mask)
             idx_trim = findlast(mask)
             t_forecast = t_forecast[1:idx_trim]
@@ -200,7 +201,7 @@ function plot_event_forecast_heatmap(
         end
     end
 
-    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800/1200)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800 / 1200)), fontsize=FONT_SIZE)
 
     # ── Panel 1: P(earthquake) vs lead time ────────────────────────────
     ax1 = Axis(fig[1, 1];
@@ -251,21 +252,21 @@ function plot_event_forecast_heatmap(
         color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
     axislegend(ax2; position=:lt)
 
-    # ── Panel 3: Absolute error vs lead time ───────────────────────────
+    # ── Panel 3: RMSE vs lead time ───────────────────────────
     ax4 = Axis(fig[3, 1];
         xlabel="Lead time (t - t_end_obs)",
-        ylabel="|mean x₁ − true x₁|",
-        title="Absolute forecast error")
+        ylabel="RMSE (x₁)",
+        title="Forecast Error (RMSE)")
     if !isempty(lead_times)
-        abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
-        lines!(ax4, lead_times, abs_err; color=:royalblue, linewidth=0.8, alpha=0.4)
-        # Rolling-mean error (smoothed over ~80 t.u. event cycle)
+        sq_err = (mean_x1_forecast .- x1_true_forecast) .^ 2
+        lines!(ax4, lead_times, sqrt.(sq_err); color=:royalblue, linewidth=0.8, alpha=0.4)
+        # Rolling RMSE (smoothed over ~80 t.u. event cycle)
         dt_fc = length(lead_times) > 1 ? lead_times[2] - lead_times[1] : 1.0
         n_sm = max(1, round(Int, 80.0 / dt_fc))
-        sm_err = [mean(abs_err[max(1, i - n_sm÷2):min(end, i + n_sm÷2)])
-                  for i in eachindex(abs_err)]
+        sm_err = [sqrt(mean(sq_err[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)]))
+                  for i in eachindex(sq_err)]
         lines!(ax4, lead_times, sm_err; color=:royalblue, linewidth=2.0,
-            label="smoothed |error|")
+            label="smoothed RMSE")
         hlines!(ax4, [σ_climate];
             color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
         if !isnan(T_skill_horizon)
@@ -292,7 +293,7 @@ function plot_event_forecast_comparison(
     ode_data, sde_data, event_times, future_event_times, σ_climate;
     outpath=nothing, max_lead_time=nothing)
 
-    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 900/1600)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(round(Int, PDF_FULL * 1.25), round(Int, PDF_FULL * 1.25 * 900 / 1600)), fontsize=FONT_SIZE)
 
     case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
     datasets = [ode_data, sde_data]
@@ -312,7 +313,8 @@ function plot_event_forecast_comparison(
         lead_times_plot = lead_times
 
         if !isnothing(max_lead_time) && !isempty(lead_times)
-            mask = lead_times .<= max_lead_time
+            actual_max = isnan(ds.T_skill_horizon) ? max_lead_time : max(max_lead_time, ds.T_skill_horizon + 10.0)
+            mask = lead_times .<= actual_max
             if any(mask)
                 idx_trim = findlast(mask)
                 t_forecast_plot = t_forecast_plot[1:idx_trim]
@@ -372,18 +374,18 @@ function plot_event_forecast_comparison(
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
         col == 1 && axislegend(ax2; position=:lt)
 
-        # Panel 3: |error| vs lead time
+        # Panel 3: RMSE vs lead time
         ax4 = Axis(fig[3, col];
-            xlabel="Lead time", ylabel=col == 1 ? "|error| x₁" : "",
-            title="Absolute forecast error")
+            xlabel="Lead time", ylabel=col == 1 ? "RMSE x₁" : "",
+            title="Forecast Error (RMSE)")
         if !isempty(lead_times_plot)
-            abs_err = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot)
-            lines!(ax4, lead_times_plot, abs_err; color=ccol, linewidth=0.8, alpha=0.4)
-            # Rolling-mean error (smoothed over ~80 t.u. event cycle)
+            sq_err = (mean_x1_forecast_plot .- x1_true_forecast_plot) .^ 2
+            lines!(ax4, lead_times_plot, sqrt.(sq_err); color=ccol, linewidth=0.8, alpha=0.4)
+            # Rolling RMSE (smoothed over ~80 t.u. event cycle)
             dt_fc = length(lead_times_plot) > 1 ? lead_times_plot[2] - lead_times_plot[1] : 1.0
             n_sm = max(1, round(Int, 80.0 / dt_fc))
-            sm_err = [mean(abs_err[max(1, i - n_sm÷2):min(end, i + n_sm÷2)])
-                      for i in eachindex(abs_err)]
+            sm_err = [sqrt(mean(sq_err[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)]))
+                      for i in eachindex(sq_err)]
             lines!(ax4, lead_times_plot, sm_err; color=ccol, linewidth=2.0)
             hlines!(ax4, [σ_climate];
                 color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
@@ -410,7 +412,7 @@ end
 Bar chart comparing forecast skill horizons for ODE and SDE truth cases.
 """
 function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
-    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 500/600)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 500 / 600)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Case",
         ylabel="Skill horizon (time units past last observation)",

@@ -10,7 +10,8 @@ using DifferentialEquations, StochasticDiffEq
 using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -19,7 +20,9 @@ println("── Section 5: Event Forecasting ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
-t_det = d["t"]; x_det = d["x"]; λ_sorted = d["λ"]
+t_det = d["t"];
+x_det = d["x"];
+λ_sorted = d["λ"];
 close(d)
 
 p_det_fc = make_params()
@@ -269,6 +272,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     σ_climate, lyapunov_time,
     x1_nodes=collect(x1n_fc), x2_nodes=collect(x2n_fc), x3_nodes=collect(x3n_fc),
     x1f_nodes=collect(x1f_fc), x2f_nodes=collect(x2f_fc), x3f_nodes=collect(x3f_fc),
+    ode_t_assim_dense=ode_fc.t_assim_dense,
     ode_t_forecast=ode_fc.t_forecast,
     ode_p_event_assim=ode_fc.p_event_assimilation,
     ode_p_event_forecast=ode_fc.p_event_forecast,
@@ -276,6 +280,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     ode_mean_x1_forecast=ode_fc.mean_x1_forecast, ode_std_x1_forecast=ode_fc.std_x1_forecast,
     ode_x1_true_assim=ode_fc.x1_true_assim, ode_x1_true_forecast=ode_fc.x1_true_forecast,
     ode_marg_x1_forecast=ode_fc.marg_x1_forecast, ode_T_skill_horizon=ode_fc.T_skill_horizon,
+    sde_t_assim_dense=sde_fc.t_assim_dense,
     sde_t_forecast=sde_fc.t_forecast,
     sde_p_event_assim=sde_fc.p_event_assimilation,
     sde_p_event_forecast=sde_fc.p_event_forecast,
