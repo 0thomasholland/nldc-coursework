@@ -6,9 +6,10 @@ Produces: data/predictability.jld2
 """
 
 using DifferentialEquations
-using JLD2, Statistics
+using JLD2, Statistics, ProgressMeter
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -17,7 +18,8 @@ println("── Section 7: Predictability Horizon ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
-x_det = d["x"]; λ_sorted = d["λ"]
+x_det = d["x"];
+λ_sorted = d["λ"];
 close(d)
 
 p = make_params()
@@ -50,6 +52,7 @@ entropy_vals = Float64[H0]
 p_current_pr = copy(p_init_pred)
 p_next_pr = similar(p_current_pr)
 
+prog_pred = Progress(N_STEPS_PRED, 1, "  Push-forward: ")
 for step_pr in 1:N_STEPS_PRED
     predict_step!(p_next_pr, p_current_pr, x1n_pr, x2n_pr, x3n_pr, p, DT_STEP_PRED;
         abstol=1e-7, reltol=1e-7)
@@ -57,11 +60,11 @@ for step_pr in 1:N_STEPS_PRED
     push!(t_vals_pred, step_pr * DT_STEP_PRED)
     push!(entropy_vals, H_t)
     copy!(p_current_pr, p_next_pr)
-    step_pr % 10 == 0 && println("    step $step_pr/$N_STEPS_PRED  H = $(round(H_t, digits=4))")
+    next!(prog_pred; showvalues=[(:H, round(H_t, digits=4))])
 end
 
 # Predictability horizon T★
-H_threshold = H0 + (1 - 1/exp(1)) * (H_climate - H0)
+H_threshold = H0 + (1 - 1 / exp(1)) * (H_climate - H0)
 T_star_idx = findfirst(entropy_vals .>= H_threshold)
 T_star = isnothing(T_star_idx) ? NaN : t_vals_pred[T_star_idx]
 println("  T★ = $(round(T_star, digits=1)),  τ_L = $(round(τ_L, digits=1))")

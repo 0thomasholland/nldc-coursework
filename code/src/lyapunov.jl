@@ -58,6 +58,9 @@ function lyapunov_spectrum(p;
     # Template problem — reuse with remake to avoid per-step allocation
     prob_lyap = ODEProblem(aug_ode!, u_aug, (t_current, min(t_current + dt_reortho, t_end)), p)
 
+    n_steps_lyap = ceil(Int, (t_end - tspan[1]) / dt_reortho)
+    prog_lyap = Progress(n_steps_lyap, 1, "  Lyapunov spectrum: ")
+
     while t_current < t_end - 1e-10
         t_next = min(t_current + dt_reortho, t_end)
         prob_lyap = remake(prob_lyap; u0=u_aug, tspan=(t_current, t_next))
@@ -83,9 +86,10 @@ function lyapunov_spectrum(p;
         # Write orthonormalised Q back in-place using column-major layout:
         # col c starts at index 3 + (c-1)*3, row r offsets by r within that column
         for col in 1:3, row in 1:3
-            u_aug[3 + (col - 1) * 3 + row] = Qnew[row, col]
+            u_aug[3+(col-1)*3+row] = Qnew[row, col]
         end
         t_current = t_next
+        next!(prog_lyap)
     end
 
     λ = log_R_sum ./ total_time

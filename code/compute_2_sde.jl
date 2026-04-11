@@ -6,9 +6,10 @@ Produces: data/sde_ensembles.jld2
 """
 
 using DifferentialEquations, StochasticDiffEq
-using JLD2, Statistics
+using JLD2, Statistics, ProgressMeter
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -17,7 +18,8 @@ println("── Section 2: SDE Ensemble Analysis ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
-t_det = d["t"]; x_det = d["x"]
+t_det = d["t"];
+x_det = d["x"];
 close(d)
 
 σ_VALS = [0.005, 0.01, 0.02]
@@ -32,15 +34,16 @@ ensemble_x1 = Vector{Matrix{Float64}}(undef, length(σ_VALS))
 intervals_sde = Vector{Vector{Float64}}(undef, length(σ_VALS))
 
 for (iσ, σ) in enumerate(σ_VALS)
-    println("  σ = $σ ...")
     p_sde = make_params(; σ, ν=ν_RAD)
     x1_mat = fill(NaN, N_T_SDE, N_ENSEMBLE)
 
+    prog_sde = Progress(N_ENSEMBLE, 1, "  σ = $σ ... ")
     Threads.@threads for itraj in 1:N_ENSEMBLE
         prob = SDEProblem(ode!, sde_diffusion!, u0_sde, (T_SDE_START, T_SDE_END), p_sde)
         sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false)  # dt small enough for SDE stability
         n = min(length(sol_e.t), N_T_SDE)
         x1_mat[1:n, itraj] = sol_e[1, 1:n]
+        next!(prog_sde)
     end
     ensemble_x1[iσ] = x1_mat
 
@@ -76,7 +79,7 @@ println("  Generating 3D divergence trajectories...")
 tspan_div = (T_SDE_START, T_SDE_START + 100.0)
 p_div = make_params(; σ=σ_SDE, ν=ν_RAD)
 idx_start_det = findfirst(t_det .>= T_SDE_START)
-idx_end_det   = findfirst(t_det .>= T_SDE_START + 100.0)
+idx_end_det = findfirst(t_det .>= T_SDE_START + 100.0)
 det_traj_3d = x_det[:, idx_start_det:idx_end_det]
 
 trajs_3d = []
@@ -94,6 +97,7 @@ tspan_push = (T_SDE_START, T_SDE_START + maximum(PUSH_SNAPSHOT_OFFSETS))
 n_save_push = length(PUSH_SNAPSHOT_OFFSETS)
 push_clouds = zeros(3, n_save_push, 500)
 
+prog_push = Progress(500, 1, "  Pushing clouds: ")
 Threads.@threads for itraj in 1:500
     prob_push = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_push, p_push)
     sol_push = solve(prob_push, EulerHeun();
@@ -101,6 +105,7 @@ Threads.@threads for itraj in 1:500
         save_start=false, verbose=false)
     n = min(size(sol_push, 2), n_save_push)
     push_clouds[:, 1:n, itraj] = Array(sol_push)[:, 1:n]
+    next!(prog_push)
 end
 snapshot_clouds = [push_clouds[:, i, :] for i in 1:n_save_push]
 

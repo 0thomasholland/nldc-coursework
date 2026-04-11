@@ -6,9 +6,10 @@ Produces: data/interval_sensitivity.jld2
 """
 
 using DifferentialEquations
-using JLD2, Statistics, Random
+using JLD2, Statistics, Random, ProgressMeter
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -17,7 +18,9 @@ println("── Section 8: Interval Sensitivity ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
-t_det = d["t"]; x_det = d["x"]; λ_sorted = d["λ"]
+t_det = d["t"];
+x_det = d["x"];
+λ_sorted = d["λ"];
 close(d)
 
 p = make_params()
@@ -49,15 +52,16 @@ p_prior_ref_is = gaussian_prior(x1n_is, x2n_is, x3n_is, [0.0, 0.0, 0.0], σ_PRIO
 
 # Result containers
 n_vals_is = length(DT_OBS_VALUES)
-grid_rmse   = fill(NaN, n_vals_is)
+grid_rmse = fill(NaN, n_vals_is)
 grid_spread = fill(NaN, n_vals_is)
-grid_zstd   = fill(NaN, n_vals_is)
-grid_skill  = fill(NaN, n_vals_is)
-enkf_rmse   = fill(NaN, n_vals_is)
+grid_zstd = fill(NaN, n_vals_is)
+grid_skill = fill(NaN, n_vals_is)
+enkf_rmse = fill(NaN, n_vals_is)
 enkf_spread = fill(NaN, n_vals_is)
-enkf_zstd   = fill(NaN, n_vals_is)
-enkf_rank   = fill(NaN, n_vals_is)
+enkf_zstd = fill(NaN, n_vals_is)
+enkf_rank = fill(NaN, n_vals_is)
 
+prog_is = Progress(n_vals_is, 1, "  Interval sensitivity: ")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     println("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
 
@@ -134,6 +138,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     enkf_zstd[idt] = std(z_enkf)
     enkf_rank[idt] = mean(e_rank)
     println("    [EnKF] RMSE=$(round(enkf_rmse[idt],digits=4))  spread=$(round(enkf_spread[idt],digits=4))  z-std=$(round(enkf_zstd[idt],digits=4))")
+    next!(prog_is)
 end
 
 jldsave(joinpath(DATA_DIR, "interval_sensitivity.jld2");

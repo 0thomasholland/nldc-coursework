@@ -6,8 +6,10 @@ Produces: data/bifurcation.jld2
 
 using DifferentialEquations
 using JLD2
+using ProgressMeter
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -21,6 +23,7 @@ println("  κ′ sweep: $KAPPA_LO → $KAPPA_HI, N = $N_KAPPA")
 maxima_by_kappa = Vector{Vector{Float64}}(undef, N_KAPPA)
 
 println("  Running sweep (threaded)...")
+prog_bif = Progress(N_KAPPA, 1, "  Bifurcation: ")
 Threads.@threads for idx in 1:N_KAPPA
     κp = kappa_prime_vals[idx]
     p_bif = make_params(; κ_prime=κp)
@@ -33,6 +36,7 @@ Threads.@threads for idx in 1:N_KAPPA
         x1_post = [u_bif[1] for u_bif in sol_bif.u[post_idx:end]]
         maxima_by_kappa[idx] = find_local_maxima(x1_post)
     end
+    next!(prog_bif)
 end
 println("  Sweep complete. κ′ values with ≥1 maximum: $(count(m -> !isempty(m), maxima_by_kappa))")
 

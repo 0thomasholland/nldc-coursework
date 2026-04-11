@@ -9,12 +9,13 @@ Run from the code/ directory:
 using Pkg;
 Pkg.activate(@__DIR__);
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 using DifferentialEquations, StochasticDiffEq
-using JLD2, CairoMakie
+using JLD2, CairoMakie, ProgressMeter
 
 const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
-const PDF_DIR    = joinpath(@__DIR__, "..", "report", "figures")
+const PDF_DIR = joinpath(@__DIR__, "..", "report", "figures")
 mkpath(FIGURES_DIR)
 mkpath(PDF_DIR)
 set_pdf_dir(PDF_DIR)
@@ -52,12 +53,14 @@ println("Running $N_PUSH trajectories × $n_frames frames ($(Threads.nthreads())
 # clouds[frame, coord, traj] — NaN so unstable trajectories are invisible
 clouds = fill(NaN, n_frames, 3, N_PUSH)
 
+prog_push = Progress(N_PUSH, 1, "  Running ensemble: ")
 Threads.@threads for itraj in 1:N_PUSH
     prob = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_push, p_push)
     sol = solve(prob, EulerHeun();
         dt=0.001, saveat=save_times, save_start=true, verbose=false)
     n = min(size(sol, 2), n_frames)
     clouds[1:n, :, itraj] = Array(sol)[:, 1:n]'
+    next!(prog_push)
 end
 
 println("Ensemble done.")
@@ -99,6 +102,7 @@ dummy_sc = scatter!(ax, [u0_sde[1]], [u0_sde[2]], [u0_sde[3]];
     markersize=0)
 Colorbar(fig[1, 2], dummy_sc; label="x₃  (depth)", height=Relative(0.6))
 
+prog_vid = Progress(n_frames, 1, "  Rendering video: ")
 record(fig, outpath; framerate=15) do io
     for frame in 1:n_frames
         t_off = save_times[frame] - T_SDE_START
@@ -129,9 +133,8 @@ record(fig, outpath; framerate=15) do io
         ax.limits = ((x1_lo, x1_hi), (x2_lo, x2_hi), (x3_lo, x3_hi))
 
         recordframe!(io)
-        frame % 20 == 0 && print("\r  frame $frame / $n_frames")
+        next!(prog_vid)
     end
-    println("\r  Done.              ")
 end
 
 println("Video saved → $outpath")
