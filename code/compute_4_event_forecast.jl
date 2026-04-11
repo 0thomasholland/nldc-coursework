@@ -233,13 +233,13 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
                             for i in eachindex(p_event_forecast)]
     end
 
-    # Skill horizon
-    abs_err = abs.(mean_x1_forecast .- x1_true_forecast)
+    # Skill horizon (z-score threshold)
+    z_score = abs.(mean_x1_forecast .- x1_true_forecast) ./ max.(std_x1_forecast, 1e-6)
     event_cycle = length(event_times) > 1 ? median(diff(event_times)) : 80.0
-    n_smooth = max(1, round(Int, event_cycle / DT_FORECAST_SUB))
-    smoothed_err = [mean(abs_err[max(1, i - n_smooth ÷ 2):min(end, i + n_smooth ÷ 2)])
-                    for i in eachindex(abs_err)]
-    skill_idx = findfirst(smoothed_err .>= σ_climate)
+    n_smooth = max(1, round(Int, (event_cycle / 4.0) / DT_FORECAST_SUB)) # reduced smoothing
+    smoothed_z = [mean(z_score[max(1, i - n_smooth ÷ 2):min(end, i + n_smooth ÷ 2)])
+                  for i in eachindex(z_score)]
+    skill_idx = findfirst(smoothed_z .>= 1.5)
     T_skill_horizon = if isnothing(skill_idx)
         println("    Skill never lost.")
         T_end_fc - T_start_fc

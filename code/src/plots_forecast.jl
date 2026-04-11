@@ -252,23 +252,23 @@ function plot_event_forecast_heatmap(
         color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
     axislegend(ax2; position=:lt)
 
-    # ── Panel 3: RMSE vs lead time ───────────────────────────
+    # ── Panel 3: Z-score vs lead time ───────────────────────────
     ax4 = Axis(fig[3, 1];
         xlabel="Lead time (t - t_end_obs)",
-        ylabel="RMSE (x₁)",
-        title="Forecast Error (RMSE)")
+        ylabel="Z-score (x₁)",
+        title="Forecast Error (Z-score)")
     if !isempty(lead_times)
-        sq_err = (mean_x1_forecast .- x1_true_forecast) .^ 2
-        lines!(ax4, lead_times, sqrt.(sq_err); color=:royalblue, linewidth=0.8, alpha=0.4)
-        # Rolling RMSE (smoothed over ~80 t.u. event cycle)
+        z_score = abs.(mean_x1_forecast .- x1_true_forecast) ./ max.(std_x1_forecast, 1e-6)
+        lines!(ax4, lead_times, z_score; color=:royalblue, linewidth=0.8, alpha=0.4)
+        # Rolling Z-score (reduced smoothing, ~20 t.u.)
         dt_fc = length(lead_times) > 1 ? lead_times[2] - lead_times[1] : 1.0
-        n_sm = max(1, round(Int, 80.0 / dt_fc))
-        sm_err = [sqrt(mean(sq_err[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)]))
-                  for i in eachindex(sq_err)]
-        lines!(ax4, lead_times, sm_err; color=:royalblue, linewidth=2.0,
-            label="smoothed RMSE")
-        hlines!(ax4, [σ_climate];
-            color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
+        n_sm = max(1, round(Int, 20.0 / dt_fc))
+        sm_z = [mean(z_score[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
+                for i in eachindex(z_score)]
+        lines!(ax4, lead_times, sm_z; color=:royalblue, linewidth=2.0,
+            label="smoothed Z-score")
+        hlines!(ax4, [1.5];
+            color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="Z = 1.5")
         if !isnan(T_skill_horizon)
             vlines!(ax4, [T_skill_horizon];
                 color=(:darkorange, 0.8), linewidth=1.5, linestyle=:dash,
@@ -374,21 +374,21 @@ function plot_event_forecast_comparison(
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
         col == 1 && axislegend(ax2; position=:lt)
 
-        # Panel 3: RMSE vs lead time
+        # Panel 3: Z-score vs lead time
         ax4 = Axis(fig[3, col];
-            xlabel="Lead time", ylabel=col == 1 ? "RMSE x₁" : "",
-            title="Forecast Error (RMSE)")
+            xlabel="Lead time", ylabel=col == 1 ? "Z-score x₁" : "",
+            title="Forecast Error (Z-score)")
         if !isempty(lead_times_plot)
-            sq_err = (mean_x1_forecast_plot .- x1_true_forecast_plot) .^ 2
-            lines!(ax4, lead_times_plot, sqrt.(sq_err); color=ccol, linewidth=0.8, alpha=0.4)
-            # Rolling RMSE (smoothed over ~80 t.u. event cycle)
+            z_score = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot) ./ max.(std_x1_forecast_plot, 1e-6)
+            lines!(ax4, lead_times_plot, z_score; color=ccol, linewidth=0.8, alpha=0.4)
+            # Rolling Z-score (reduced smoothing, ~20 t.u.)
             dt_fc = length(lead_times_plot) > 1 ? lead_times_plot[2] - lead_times_plot[1] : 1.0
-            n_sm = max(1, round(Int, 80.0 / dt_fc))
-            sm_err = [sqrt(mean(sq_err[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)]))
-                      for i in eachindex(sq_err)]
-            lines!(ax4, lead_times_plot, sm_err; color=ccol, linewidth=2.0)
-            hlines!(ax4, [σ_climate];
-                color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="σ_climate")
+            n_sm = max(1, round(Int, 20.0 / dt_fc))
+            sm_z = [mean(z_score[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
+                    for i in eachindex(z_score)]
+            lines!(ax4, lead_times_plot, sm_z; color=ccol, linewidth=2.0)
+            hlines!(ax4, [1.5];
+                color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="Z = 1.5")
             if !isnan(ds.T_skill_horizon)
                 vlines!(ax4, [ds.T_skill_horizon];
                     color=:darkorange, linewidth=1.5, linestyle=:dash,
