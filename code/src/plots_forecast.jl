@@ -201,32 +201,10 @@ function plot_event_forecast_heatmap(
         end
     end
 
-    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800 / 1200)), fontsize=FONT_SIZE)
-
-    # ── Panel 1: P(earthquake) vs lead time ────────────────────────────
-    ax1 = Axis(fig[1, 1];
-        xlabel="Lead time (t - t_end_obs)",
-        ylabel="P(quake, next 10 t.u.)",
-        title="P(earthquake in next 10 time units)$title_sfx")
-    t_all_pev = vcat(t_obs_all, t_forecast)
-    pev_all = vcat(p_event_assimilation, p_event_forecast)
-    lead_all = t_all_pev .- t_assim_end
-    if !isempty(lead_all)
-        lines!(ax1, lead_all, pev_all; color=:royalblue, linewidth=1.5)
-    end
-    vlines!(ax1, [0.0];
-        color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="end of obs")
-    for te in event_times
-        vlines!(ax1, [te - t_assim_end]; color=(:forestgreen, 0.6), linewidth=1.0, linestyle=:dot)
-    end
-    for te in future_event_times
-        vlines!(ax1, [te - t_assim_end]; color=(:crimson, 0.7), linewidth=1.2, linestyle=:dash)
-    end
-    ylims!(ax1, 0, 1)
-    axislegend(ax1; position=:lt, merge=true)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 550 / 1200)), fontsize=FONT_SIZE)
 
     # ── Panel 2: Posterior mean ± std vs lead time ─────────────────────
-    ax2 = Axis(fig[2, 1];
+    ax2 = Axis(fig[1, 1];
         xlabel="Lead time (t - t_end_obs)",
         ylabel="x₁",
         title="Posterior mean x₁ with ±1σ band")
@@ -253,7 +231,7 @@ function plot_event_forecast_heatmap(
     axislegend(ax2; position=:lt)
 
     # ── Panel 3: Z-score vs lead time ───────────────────────────
-    ax4 = Axis(fig[3, 1];
+    ax4 = Axis(fig[2, 1];
         xlabel="Lead time (t - t_end_obs)",
         ylabel="Z-score (x₁)",
         title="Forecast Error (Z-score)")
@@ -267,13 +245,6 @@ function plot_event_forecast_heatmap(
                 for i in eachindex(z_score)]
         lines!(ax4, lead_times, sm_z; color=:royalblue, linewidth=2.0,
             label="smoothed Z-score")
-        hlines!(ax4, [1.5];
-            color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="Z = 1.5")
-        if !isnan(T_skill_horizon)
-            vlines!(ax4, [T_skill_horizon];
-                color=(:darkorange, 0.8), linewidth=1.5, linestyle=:dash,
-                label="skill horizon")
-        end
         axislegend(ax4; position=:lt)
     end
 
@@ -293,7 +264,7 @@ function plot_event_forecast_comparison(
     ode_data, sde_data, event_times, future_event_times, σ_climate;
     outpath=nothing, max_lead_time=nothing)
 
-    fig = Figure(; size=(round(Int, PDF_FULL * 1.25), round(Int, PDF_FULL * 1.25 * 900 / 1600)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(round(Int, PDF_FULL * 1.25), round(Int, PDF_FULL * 0.85)), fontsize=FONT_SIZE)
 
     case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
     datasets = [ode_data, sde_data]
@@ -326,27 +297,10 @@ function plot_event_forecast_comparison(
             end
         end
 
-        # Panel 1: P(event)
-        ax1 = Axis(fig[1, col];
-            xlabel="Lead time", ylabel=col == 1 ? "P(quake, next 10 t.u.)" : "",
-            title="$label\nP(earthquake in next 10 t.u.)")
-        t_all_pev = vcat(t_pev, t_forecast_plot)
-        pev_all = vcat(ds.p_event_assimilation, p_event_forecast_plot)
-        lead_all_pev = t_all_pev .- t_assim_end
-        !isempty(lead_all_pev) && lines!(ax1, lead_all_pev, pev_all; color=ccol, linewidth=1.5)
-        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
-        for te in event_times
-            vlines!(ax1, [te - t_assim_end]; color=(:forestgreen, 0.6), linewidth=1.0, linestyle=:dot)
-        end
-        for te in future_event_times
-            vlines!(ax1, [te - t_assim_end]; color=(:black, 0.5), linewidth=1.0, linestyle=:dot)
-        end
-        ylims!(ax1, 0, 1)
-
         # Panel 2: mean ± std
-        ax2 = Axis(fig[2, col];
+        ax2 = Axis(fig[1, col];
             xlabel="Lead time", ylabel=col == 1 ? "x₁" : "",
-            title="Posterior mean ± std x₁")
+            title="$label\nPosterior mean ± std x₁")
         t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
         t_all = vcat(t_assim_plot, t_forecast_plot)
         lead_all = t_all .- t_assim_end
@@ -375,7 +329,7 @@ function plot_event_forecast_comparison(
         col == 1 && axislegend(ax2; position=:lt)
 
         # Panel 3: Z-score vs lead time
-        ax4 = Axis(fig[3, col];
+        ax4 = Axis(fig[2, col];
             xlabel="Lead time", ylabel=col == 1 ? "Z-score x₁" : "",
             title="Forecast Error (Z-score)")
         if !isempty(lead_times_plot)
@@ -387,14 +341,6 @@ function plot_event_forecast_comparison(
             sm_z = [mean(z_score[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
                     for i in eachindex(z_score)]
             lines!(ax4, lead_times_plot, sm_z; color=ccol, linewidth=2.0)
-            hlines!(ax4, [1.5];
-                color=(:black, 0.6), linewidth=1.5, linestyle=:dot, label="Z = 1.5")
-            if !isnan(ds.T_skill_horizon)
-                vlines!(ax4, [ds.T_skill_horizon];
-                    color=:darkorange, linewidth=1.5, linestyle=:dash,
-                    label="skill horizon")
-            end
-            col == 1 && axislegend(ax4; position=:lt)
         end
     end
 
