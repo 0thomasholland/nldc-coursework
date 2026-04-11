@@ -18,7 +18,8 @@ include("plots.jl")
 export
     # system.jl
     SpringSliderParams, make_params, compute_kappa,
-    ode!, ode_neg!, jacobian_f, trace_jac,
+    ode!, ode_neg!, ode_static, jacobian_f, trace_jac,
+    aug_backward_static, aug_forward_static,
     sde_diffusion!,
     find_local_maxima, nearest_idx,
     # lyapunov.jl

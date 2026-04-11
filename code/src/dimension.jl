@@ -17,7 +17,7 @@ function autocorr_zero(x; max_lag=nothing)
     xc = x .- x̄
     var_x = dot(xc, xc)
     for lag in 1:max_lag
-        acf = dot(xc[1:n-lag], xc[lag+1:n]) / var_x
+        acf = dot(@view(xc[1:n-lag]), @view(xc[lag+1:n])) / var_x
         acf < 0 && return lag
     end
     return max_lag
