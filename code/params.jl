@@ -35,7 +35,7 @@ const N_FORECAST = 5                  # future events to predict
 const DT_SUB_MAX = 4.0               # max sub-step during assimilation
 const DT_FORECAST_SUB = 2.0               # sub-step during forecast
 const DT_OBS_REGULAR = 10.0              # regular observation spacing
-const T_EVENT_WINDOW = 10.0              # prospective window for P(earthquake)
+const T_EVENT_WINDOW = 25.0              # prospective window for P(earthquake)
 
 # ── Section 6: Bifurcation ──
 const N_KAPPA = 1000
