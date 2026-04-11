@@ -3,49 +3,49 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # ── Shared physics ──
-const u0                = [0.05, 0.0, 0.0]   # initial condition (also used for bifurcation)
+const u0 = [0.05, 0.0, 0.0]   # initial condition (also used for bifurcation)
 const X1_SLIP_THRESHOLD = 2.0                # threshold defining a stick-slip event
-const WARMUP_IDX        = 200                # skip first 200 post-transient steps
-const ν_RAD             = 0.001              # radiation damping for SDE runs
-const σ_SDE             = 0.01               # SDE noise amplitude (Gualandi et al.)
+const WARMUP_IDX = 200                # skip first 200 post-transient steps
+const ν_RAD = 0.001              # radiation damping for SDE runs
+const σ_SDE = 0.01               # SDE noise amplitude (Gualandi et al.)
 
 # ── Shared filter settings ──
-const σ_OBS             = 0.05               # observation noise std
-const σ_PRIOR           = 1.5                # prior std
-const N_SUBSTEPS        = 10                 # prediction sub-steps per observation interval
-const N_ENSEMBLE        = 200                # ensemble size (SDE analysis + EnKF)
+const σ_OBS = 0.05               # observation noise std
+const σ_PRIOR = 1.5                # prior std
+const N_SUBSTEPS = 10                 # prediction sub-steps per observation interval
+const N_ENSEMBLE = 200                # ensemble size (SDE analysis + EnKF)
 
 # ── Grid resolutions ──
-const N_GRID            = 50                 # fine grid (sections 3+4, 5 assimilation)
-const N_GRID_COARSE     = 30                 # coarse grid (sections 5 forecast, 7, 8)
+const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
+const N_GRID_COARSE = 30                 # coarse grid (sections 5 forecast, 7, 8)
 
 # ── Section 2: SDE ensemble ──
-const T_SDE_START       = 400.0
-const T_SDE_END         = 800.0
+const T_SDE_START = 400.0
+const T_SDE_END = 800.0
 
 # ── Sections 3+4: Bayesian DA ──
-const N_OBS_BAYES       = 40                 # number of observations
-const DT_OBS_BAYES      = 4                  # observation interval (time units)
+const N_OBS_BAYES = 40                 # number of observations
+const DT_OBS_BAYES = 4                  # observation interval (time units)
 
 # ── Section 5: Event forecasting ──
-const N_EVENTS          = 15                 # events to assimilate
-const N_OBS_PER_EVENT   = 5
-const DT_BURST          = 2.0               # spacing within observation burst
-const N_FORECAST        = 10                 # future events to predict
-const DT_SUB_MAX        = 4.0               # max sub-step during assimilation
-const DT_FORECAST_SUB   = 2.0               # sub-step during forecast
-const DT_OBS_REGULAR    = 10.0              # regular observation spacing
-const T_EVENT_WINDOW    = 10.0              # prospective window for P(earthquake)
+const N_EVENTS = 15                 # events to assimilate
+const N_OBS_PER_EVENT = 5
+const DT_BURST = 2.0               # spacing within observation burst
+const N_FORECAST = 5                  # future events to predict
+const DT_SUB_MAX = 4.0               # max sub-step during assimilation
+const DT_FORECAST_SUB = 2.0               # sub-step during forecast
+const DT_OBS_REGULAR = 10.0              # regular observation spacing
+const T_EVENT_WINDOW = 10.0              # prospective window for P(earthquake)
 
 # ── Section 6: Bifurcation ──
-const N_KAPPA           = 1000
-const KAPPA_LO          = 0.20
-const KAPPA_HI          = 1.10
+const N_KAPPA = 1000
+const KAPPA_LO = 0.20
+const KAPPA_HI = 1.10
 
 # ── Section 7: Predictability ──
-const σ_INIT_PRED       = 0.05              # initial distribution width
-const DT_STEP_PRED      = 5.0               # push-forward step size
+const σ_INIT_PRED = 0.05              # initial distribution width
+const DT_STEP_PRED = 5.0               # push-forward step size
 
 # ── Section 8: Interval sensitivity ──
-const N_OBS_IS          = 20                # observations per interval experiment
-const DT_OBS_VALUES     = [1, 2, 4, 8, 16, 32, 64]
+const N_OBS_IS = 20                # observations per interval experiment
+const DT_OBS_VALUES = [1, 2, 4, 8, 16, 32, 64]
