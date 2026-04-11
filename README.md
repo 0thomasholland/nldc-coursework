@@ -3,7 +3,7 @@
 
 **Plain language summary:**
 
-**Key words:** Friction; Non-linear differential equations; Bayesian inference; Instability analysis; Probabilistic forecasting; Earthquake interaction, foreasting, and prediction.
+**Keywords:** Friction; Non-linear differential equations; Bayesian inference; Instability analysis; Probabilistic forecasting; Earthquake interaction, forecasting, and prediction.
 
 ## Aims
 
@@ -11,7 +11,7 @@ The primary aim of this project is to investigate the chaotic dynamics of fricti
 
 ## Outcomes
 
-* A comprehensive analysis detailing deterministic and stochastic behaviors in chaotic systems.
+* A comprehensive analysis detailing deterministic and stochastic behaviours in chaotic systems.
 * Implementation of Bayesian inference on deterministic and stochastic differential equations (SDEs).
 * Evaluation of system predictability, bifurcation, and event forecasting capabilities.
 
@@ -43,4 +43,4 @@ I declare that the work is my own, except where acknowledgement is given. I used
 
 All substantive ideas, analyses, and conclusions are my own.
 
-<!--I would like to thank Adriano Gualandi for his help in understanding the paper and providing some feedback at the start of the work. I would like to thank X, Y, and Z, for reading and providing feedback on the report.-->
+<!--I would like to thank Adriano Gualandi for his help in understanding Becker 2000 paper as well as some context to his 2023 paper. I would like to thank him for providing some useful feedback at the start of the work. I would like to thank X, Y, and Z, for reading and providing feedback on the report.-->
