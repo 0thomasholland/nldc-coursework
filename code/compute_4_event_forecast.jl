@@ -9,6 +9,7 @@ Produces: data/event_forecast.jld2
 using DifferentialEquations, StochasticDiffEq
 using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random
+using ProgressMeter
 
 include("src/SpringSlider.jl");
 using .SpringSlider;
@@ -134,7 +135,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
 
     t_prev_fc = t_obs_all[1] - DT_BURST
 
-    for n in 1:n_obs_total
+    @showprogress 1 "    Assimilating: " for n in 1:n_obs_total
         t_n = t_obs_all[n]
         Δt = t_n - t_prev_fc
         nsub = max(1, ceil(Int, Δt / DT_SUB_MAX))
@@ -209,11 +210,15 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     p_fc_next = similar(p_fc)
     t_fc_current = T_start_fc
 
+    n_steps_fc = ceil(Int, (T_end_fc - T_start_fc) / DT_FORECAST_SUB)
+    prog_fc = Progress(n_steps_fc, 1, "    Forecasting: ")
+
     while t_fc_current < T_end_fc
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_current)
         predict_step!(p_fc_next, p_fc, x1f_fc, x2f_fc, x3f_fc,
             p_det_fc, dt_step; abstol=1e-7, reltol=1e-7)
         t_fc_current += dt_step
+        next!(prog_fc)
         push!(t_forecast, t_fc_current)
         push!(p_event_forecast, event_probability(p_fc_next, x1f_fc, x2f_fc, x3f_fc;
             threshold=X1_SLIP_THRESHOLD))

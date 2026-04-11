@@ -360,13 +360,23 @@ function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
     dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     # Single-pass: accumulate E[X] and E[X²] simultaneously
-    μ1 = 0.0; μ2 = 0.0; μ3 = 0.0
-    s1 = 0.0; s2 = 0.0; s3 = 0.0
+    μ1 = 0.0
+    μ2 = 0.0
+    μ3 = 0.0
+    s1 = 0.0
+    s2 = 0.0
+    s3 = 0.0
     @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
         pv = p[i, j, k] * dV
-        x1 = x1_nodes[i]; x2 = x2_nodes[j]; x3 = x3_nodes[k]
-        μ1 += x1 * pv; μ2 += x2 * pv; μ3 += x3 * pv
-        s1 += x1^2 * pv; s2 += x2^2 * pv; s3 += x3^2 * pv
+        x1 = x1_nodes[i]
+        x2 = x2_nodes[j]
+        x3 = x3_nodes[k]
+        μ1 += x1 * pv
+        μ2 += x2 * pv
+        μ3 += x3 * pv
+        s1 += x1^2 * pv
+        s2 += x2^2 * pv
+        s3 += x3^2 * pv
     end
     means = [μ1, μ2, μ3]
     variances = [s1 - μ1^2, s2 - μ2^2, s3 - μ3^2]
@@ -463,7 +473,7 @@ function _compute_smoother_zscores(smoother_marginals, x1_nodes, x_true_obs, n_s
         idx = 1 + n * n_substeps
         marg = smoother_marginals[idx]
         mu = sum(x1_nodes .* marg) * dx1
-        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
+        var = sum((x1_nodes .- mu) .^ 2 .* marg) * dx1
         push!(z_scores, (x_true_obs[1, n] - mu) / sqrt(var))
     end
     return z_scores
@@ -481,9 +491,9 @@ prior → predict/analyse loop → reanalysis → RTS smoother.
 Returns a NamedTuple with all diagnostic outputs.
 """
 function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
-                          x1_nodes, x2_nodes, x3_nodes, p_sys;
-                          DT_OBS=4, σ_obs=0.05, n_substeps=10, σ_prior=1.5,
-                          log_fn=println)
+    x1_nodes, x2_nodes, x3_nodes, p_sys;
+    DT_OBS=4, σ_obs=0.05, n_substeps=10, σ_prior=1.5,
+    log_fn=println)
     N_OBS = length(t_obs)
     DT_SUB = DT_OBS / n_substeps
 
@@ -494,30 +504,30 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     # ── Pre-allocate result storage ───────────────────────────────────────
     prior_marg_hist = Vector{Vector{Float64}}(undef, N_OBS)
-    post_marg_hist  = Vector{Vector{Float64}}(undef, N_OBS)
+    post_marg_hist = Vector{Vector{Float64}}(undef, N_OBS)
     prior_mean_hist = Vector{Vector{Float64}}(undef, N_OBS)
-    prior_var_hist  = Vector{Vector{Float64}}(undef, N_OBS)
-    post_mean_hist  = Vector{Vector{Float64}}(undef, N_OBS)
-    post_var_hist   = Vector{Vector{Float64}}(undef, N_OBS)
-    skill   = Vector{Float64}(undef, N_OBS)
+    prior_var_hist = Vector{Vector{Float64}}(undef, N_OBS)
+    post_mean_hist = Vector{Vector{Float64}}(undef, N_OBS)
+    post_var_hist = Vector{Vector{Float64}}(undef, N_OBS)
+    skill = Vector{Float64}(undef, N_OBS)
     kl_hist = Vector{Float64}(undef, N_OBS)
 
     n_dense = 1 + N_OBS * n_substeps
-    t_prior_dense    = Vector{Float64}(undef, n_dense)
+    t_prior_dense = Vector{Float64}(undef, n_dense)
     prior_marg_dense = Vector{Vector{Float64}}(undef, n_dense)
-    t_post_dense     = Vector{Float64}(undef, n_dense)
-    post_marg_dense  = Vector{Vector{Float64}}(undef, n_dense)
+    t_post_dense = Vector{Float64}(undef, n_dense)
+    post_marg_dense = Vector{Vector{Float64}}(undef, n_dense)
 
     # ── Working buffers ───────────────────────────────────────────────────
     p_current = copy(p_prior)
-    p_pred    = similar(p_current)
-    p_post    = similar(p_current)
-    p_sub     = similar(p_current)
+    p_pred = similar(p_current)
+    p_post = similar(p_current)
+    p_sub = similar(p_current)
 
     # RTS smoother histories
     n_total_substeps = N_OBS * n_substeps
-    p_f_history = Vector{Array{Float64, 3}}(undef, n_total_substeps + 1)
-    p_p_history = Vector{Array{Float64, 3}}(undef, n_total_substeps)
+    p_f_history = Vector{Array{Float64,3}}(undef, n_total_substeps + 1)
+    p_p_history = Vector{Array{Float64,3}}(undef, n_total_substeps)
     p_f_history[1] = copy(p_prior)
 
     # Seed dense timelines with initial prior
@@ -530,11 +540,12 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     # ── Predict–analyse loop ──────────────────────────────────────────────
     dense_idx = 1
+    prog_assim = Progress(N_OBS, 1, "    Assimilating: ")
     for n in 1:N_OBS
         t_n_start = n == 1 ? t_start : t_obs[n-1]
         copy!(p_sub, p_current)
 
-        @time for s in 1:n_substeps
+        for s in 1:n_substeps
             predict_step!(p_pred, p_sub, x1_nodes, x2_nodes, x3_nodes,
                 p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
             dense_idx += 1
@@ -546,7 +557,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
             post_marg_dense[dense_idx] = copy(marg)
             sub_idx = (n - 1) * n_substeps + s
             p_p_history[sub_idx] = copy(p_pred)
-            p_f_history[sub_idx + 1] = copy(p_pred)
+            p_f_history[sub_idx+1] = copy(p_pred)
             copy!(p_sub, p_pred)
         end
 
@@ -562,7 +573,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         # Overwrite last dense entry with posterior
         post_marg_dense[dense_idx] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
         sub_idx_last = n * n_substeps
-        p_f_history[sub_idx_last + 1] = copy(p_post)
+        p_f_history[sub_idx_last+1] = copy(p_post)
 
         # Posterior diagnostics
         post_marg_hist[n] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
@@ -575,6 +586,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
         log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[n],digits=3))")
         p_current, p_post = p_post, p_current
+        next!(prog_assim)
     end
 
     # ── Reanalysis ────────────────────────────────────────────────────────
@@ -584,7 +596,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         abstol=1e-8, reltol=1e-8)
 
     marg_prior0 = marginal_x1(p_prior0, x1_nodes, x2_nodes, x3_nodes)
-    marg_reana  = marginal_x1(p_reana, x1_nodes, x2_nodes, x3_nodes)
+    marg_reana = marginal_x1(p_reana, x1_nodes, x2_nodes, x3_nodes)
 
     # ── Z-scores (filter) ────────────────────────────────────────────────
     z_scores = [(x_true_obs[1, n] - post_mean_hist[n][1]) / sqrt(post_var_hist[n][1])

@@ -7,6 +7,7 @@ using LinearAlgebra
 using Random
 using StaticArrays
 using Statistics
+using ProgressMeter
 
 include("system.jl")
 include("lyapunov.jl")

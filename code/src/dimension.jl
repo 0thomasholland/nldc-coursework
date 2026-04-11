@@ -61,6 +61,7 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     C = zeros(n_ε)
     n_pairs = 0
 
+    prog_dim = Progress(n, 1, "  Correlation dim: ")
     # Count pairs within each radius (upper triangle only)
     @inbounds for i in 1:n
         for j in (i+1):n
@@ -76,6 +77,7 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
                 d < ε_vals[iε] && (C[iε] += 1.0)
             end
         end
+        next!(prog_dim)
     end
 
     C ./= n_pairs   # normalise to [0,1]
