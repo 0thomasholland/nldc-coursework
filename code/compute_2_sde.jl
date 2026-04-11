@@ -38,7 +38,7 @@ for (iσ, σ) in enumerate(σ_VALS)
 
     Threads.@threads for itraj in 1:N_ENSEMBLE
         prob = SDEProblem(ode!, sde_diffusion!, u0_sde, (T_SDE_START, T_SDE_END), p_sde)
-        sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false)
+        sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false)  # dt small enough for SDE stability
         n = min(length(sol_e.t), N_T_SDE)
         x1_mat[1:n, itraj] = sol_e[1, 1:n]
     end

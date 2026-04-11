@@ -33,7 +33,7 @@ event_peak_indices = let
     in_ev = false
     for i in (WARMUP_IDX+1):length(t_det)-1
         if !in_ev && x_det[1, i-1] < X1_SLIP_THRESHOLD && x_det[1, i] >= X1_SLIP_THRESHOLD
-            window_end = min(i + 50, length(t_det))
+            window_end = min(i + 50, length(t_det))  # search ~5 t.u. ahead for peak velocity
             peak_offset = argmax(x_det[1, i:window_end]) - 1
             push!(peaks, i + peak_offset)
             in_ev = true
@@ -152,7 +152,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
             copy!(p_sub_fc, p_pred_fc)
         end
 
-        if maximum(p_pred_fc) < 1e-30
+        if maximum(p_pred_fc) < 1e-30  # density collapsed: all mass left the grid
             println("    WARNING: density collapsed at obs $n — reinitialising")
             copy!(p_pred_fc, p_prior0_fc)
         end
