@@ -5,6 +5,47 @@
 # (Al-Attar, Data Assimilation course notes)
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Grid helpers — reduce repeated boilerplate across grid functions
+# ---------------------------------------------------------------------------
+
+"""Volume element dV = dx₁ × dx₂ × dx₃ for grid quadrature."""
+grid_volume(x1_nodes, x2_nodes, x3_nodes) = step(x1_nodes) * step(x2_nodes) * step(x3_nodes)
+
+"""Normalise a PDF in-place so ∑ p × dV = 1. No-op if total mass is zero."""
+function normalise_pdf!(p, x1_nodes, x2_nodes, x3_nodes)
+    dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
+    total = sum(p) * dV
+    total > 0 && (p ./= total)
+    return nothing
+end
+
+"""Grid axis bounds as (lo1, hi1, lo2, hi2, lo3, hi3)."""
+grid_bounds(x1_nodes, x2_nodes, x3_nodes) = (
+    x1_nodes[1], x1_nodes[end],
+    x2_nodes[1], x2_nodes[end],
+    x3_nodes[1], x3_nodes[end]
+)
+
+"""Check whether a 3D point lies within the grid bounds."""
+function in_grid_bounds(x1, x2, x3, bounds)
+    lo1, hi1, lo2, hi2, lo3, hi3 = bounds
+    return lo1 <= x1 <= hi1 && lo2 <= x2 <= hi2 && lo3 <= x3 <= hi3
+end
+
+"""Convert flat thread index to (i, j, k) for an (n1 × n2 × n3) grid."""
+function flat_to_ijk(idx, n1, n2)
+    k = (idx - 1) ÷ (n1 * n2) + 1
+    rem1 = (idx - 1) % (n1 * n2)
+    j = rem1 ÷ n1 + 1
+    i = rem1 % n1 + 1
+    return i, j, k
+end
+
+# ---------------------------------------------------------------------------
+# Grid construction and prior distributions
+# ---------------------------------------------------------------------------
+
 """
     make_grid(traj; n_per_axis=50, margin=0.2)
     -> (x1_nodes, x2_nodes, x3_nodes, dx)
@@ -44,11 +85,7 @@ function gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ, σ_prior=0.1)
         d² = (x1_nodes[i] - μ[1])^2 + (x2_nodes[j] - μ[2])^2 + (x3_nodes[k] - μ[3])^2
         p[i, j, k] = exp(-0.5 * d² / σ²)
     end
-    # Normalise by grid quadrature
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    p ./= (sum(p) * dx1 * dx2 * dx3)
+    normalise_pdf!(p, x1_nodes, x2_nodes, x3_nodes)
     return p
 end
 
@@ -61,10 +98,7 @@ Normalised so that ∑ p × ΔV = 1.
 function uniform_prior(x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     p = ones(n1, n2, n3)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    p ./= (sum(p) * dx1 * dx2 * dx3)
+    normalise_pdf!(p, x1_nodes, x2_nodes, x3_nodes)
     return p
 end
 
@@ -79,37 +113,34 @@ end
 #   p(x_t) = p_prev(x_0) * exp(logJ)   [= p_prev(x_0) / |det(DΦ)|]
 
 function _aug_backward!(du, u, p_sys, t)
-    # Unpack manually to avoid view allocation issues
     x1, x2, x3 = u[1], u[2], u[3]
-    x_tmp = (x1, x2, x3)   # tuple for read-only access
-    # Backward ODE: du[1:3] = -f(x)
-    ex = exp(x1)
+    ex = exp(x1)            # slip velocity scale: V = V₀ eˣ¹
     (; β₁, β₂, ρ, κ, v₀) = p_sys
     spring = κ * (ex - v₀)
+    # Backward ODE: du[1:3] = -f(x)
     du[1] = spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
     du[2] = spring
     du[3] = ρ * ex * (β₂ * x1 + x3)
-    # d(logJ)/dt under backward integration = -tr(J_forward(x))
+    # d(logJ)/dt = -tr(J_forward) under backward integration
     J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
     J33 = -ρ * ex
-    du[4] = -(J11 + J33)   # = -tr(J) (backward sign)
+    du[4] = -(J11 + J33)
     return nothing
 end
 
 function _aug_forward!(du, u, p_sys, t)
-    # Unpack manually to avoid view allocation issues
     x1, x2, x3 = u[1], u[2], u[3]
-    # Forward ODE: du[1:3] = f(x)
-    ex = exp(x1)
+    ex = exp(x1)            # slip velocity scale: V = V₀ eˣ¹
     (; β₁, β₂, ρ, κ, v₀) = p_sys
     spring = κ * (ex - v₀)
+    # Forward ODE: du[1:3] = f(x)
     du[1] = -spring + ex * (x1 * (β₁ - 1) + x2 - x3) + ρ * ex * (β₂ * x1 + x3)
     du[2] = -spring
     du[3] = -ρ * ex * (β₂ * x1 + x3)
-    # d(logJ)/dt under forward integration = tr(J_forward(x))
+    # d(logJ)/dt = tr(J_forward) under forward integration
     J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
     J33 = -ρ * ex
-    du[4] = J11 + J33   # = tr(J) (forward sign)
+    du[4] = J11 + J33
     return nothing
 end
 
@@ -130,23 +161,15 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
-    # Build interpolant for p_prev on the grid
     itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_prev, Gridded(Linear()))
-    lo1, hi1 = x1_nodes[1], x1_nodes[end]
-    lo2, hi2 = x2_nodes[1], x2_nodes[end]
-    lo3, hi3 = x3_nodes[1], x3_nodes[end]
+    bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
 
-    # Template problem with SVector u0 — enables zero-allocation solver path
     u0_template = SVector(0.0, 0.0, 0.0, 0.0)
     prob_template = ODEProblem(aug_backward_static, u0_template, (0.0, dt_obs), p_sys)
 
-    # Flatten grid indices for threading
     n_total = n1 * n2 * n3
     Threads.@threads for idx in 1:n_total
-        k = (idx - 1) ÷ (n1 * n2) + 1
-        rem1 = (idx - 1) % (n1 * n2)
-        j = rem1 ÷ n1 + 1
-        i = rem1 % n1 + 1
+        i, j, k = flat_to_ijk(idx, n1, n2)
 
         u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
         prob = remake(prob_template; u0=u0)
@@ -156,22 +179,17 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
         x0_1, x0_2, x0_3 = u_end[1], u_end[2], u_end[3]
         logJ = u_end[4]
 
-        if x0_1 < lo1 || x0_1 > hi1 || x0_2 < lo2 || x0_2 > hi2 || x0_3 < lo3 || x0_3 > hi3
+        if !in_grid_bounds(x0_1, x0_2, x0_3, bounds)
             p_new[i, j, k] = 0.0
         else
+            # Clamp logJ to [-30, 30] to prevent exp() overflow/underflow
             logJ_safe = clamp(logJ, -30.0, 30.0)
             p_new[i, j, k] = itp(x0_1, x0_2, x0_3) * exp(logJ_safe)
         end
     end
 
-    # Clip negatives (can arise from interpolation near zero)
-    p_new .= max.(p_new, 0.0)
-    # Normalise
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    total = sum(p_new) * dx1 * dx2 * dx3
-    total > 0 && (p_new ./= total)
+    p_new .= max.(p_new, 0.0)  # clip interpolation artefacts near zero
+    normalise_pdf!(p_new, x1_nodes, x2_nodes, x3_nodes)
     return nothing
 end
 
@@ -190,16 +208,12 @@ function analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
     y_obs, σ_obs)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     inv2σ² = 0.5 / σ_obs^2
-    # Precompute likelihood (depends only on x₁, not x₂ or x₃)
-    L_vec = [exp(-inv2σ² * (y_obs - x1_nodes[i])^2) for i in 1:n1]
+    # Gaussian likelihood vector (depends only on x₁)
+    likelihood = [exp(-inv2σ² * (y_obs - x1_nodes[i])^2) for i in 1:n1]
     @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
-        p_post[i, j, k] = L_vec[i] * p_pred[i, j, k]
+        p_post[i, j, k] = likelihood[i] * p_pred[i, j, k]
     end
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    total = sum(p_post) * dx1 * dx2 * dx3
-    total > 0 && (p_post ./= total)
+    normalise_pdf!(p_post, x1_nodes, x2_nodes, x3_nodes)
     return nothing
 end
 
@@ -247,20 +261,14 @@ function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_n
 
     itp_s = interpolate((x1_nodes, x2_nodes, x3_nodes), p_s_next, Gridded(Linear()))
     itp_p = interpolate((x1_nodes, x2_nodes, x3_nodes), p_p_next, Gridded(Linear()))
-    lo1, hi1 = x1_nodes[1], x1_nodes[end]
-    lo2, hi2 = x2_nodes[1], x2_nodes[end]
-    lo3, hi3 = x3_nodes[1], x3_nodes[end]
+    bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
 
-    # Template problem with SVector u0 — enables zero-allocation solver path
     u0_template = SVector(0.0, 0.0, 0.0, 0.0)
     prob_template = ODEProblem(aug_forward_static, u0_template, (0.0, dt_obs), p_sys)
 
     n_total = n1 * n2 * n3
     Threads.@threads for idx in 1:n_total
-        k = (idx - 1) ÷ (n1 * n2) + 1
-        rem1 = (idx - 1) % (n1 * n2)
-        j = rem1 ÷ n1 + 1
-        i = rem1 % n1 + 1
+        i, j, k = flat_to_ijk(idx, n1, n2)
 
         u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
         prob = remake(prob_template; u0=u0)
@@ -268,44 +276,43 @@ function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_n
         u_end = sol.u[end]
         xn1, xn2, xn3 = u_end[1], u_end[2], u_end[3]
 
-        if xn1 < lo1 || xn1 > hi1 || xn2 < lo2 || xn2 > hi2 || xn3 < lo3 || xn3 > hi3
+        if !in_grid_bounds(xn1, xn2, xn3, bounds)
             p_s_prev[i, j, k] = 0.0
         else
             val_s = itp_s(xn1, xn2, xn3)
             val_p = itp_p(xn1, xn2, xn3)
+            # Floor denominator at 1e-12 to avoid division by zero in low-density regions
             ratio = (val_p > 1e-12) ? (val_s / val_p) : (val_s / 1e-12)
             p_s_prev[i, j, k] = p_f_prev[i, j, k] * ratio
         end
     end
 
     p_s_prev .= max.(p_s_prev, 0.0)
-    dx1, dx2, dx3 = step(x1_nodes), step(x2_nodes), step(x3_nodes)
-    total = sum(p_s_prev) * dx1 * dx2 * dx3
-    total > 0 && (p_s_prev ./= total)
+    normalise_pdf!(p_s_prev, x1_nodes, x2_nodes, x3_nodes)
     return nothing
 end
 
 """
-    smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
-             n_steps=10, abstol=1e-8, reltol=1e-8)
+    smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
+             abstol=1e-8, reltol=1e-8)
     -> Vector{Vector{Float64}}
 """
 function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
     abstol=1e-8, reltol=1e-8)
-    
+
     n_steps = length(p_p_history)
     p_s_current = copy(p_f_history[end])
     p_s_prev = similar(p_s_current)
-    
+
     marginals = Vector{Vector{Float64}}(undef, n_steps + 1)
     marginals[end] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
-    
+
     for i in n_steps:-1:1
         smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol)
         copy!(p_s_current, p_s_prev)
         marginals[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
     end
-    
+
     return marginals
 end
 
@@ -332,10 +339,7 @@ that the system is currently in a stick-slip / earthquake event).
 Returns a value in [0, 1].
 """
 function event_probability(p, x1_nodes, x2_nodes, x3_nodes; threshold=2.0)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    dV = dx1 * dx2 * dx3
+    dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     prob = 0.0
     @inbounds for k in 1:length(x3_nodes), j in 1:length(x2_nodes)
         for i in 1:length(x1_nodes)
@@ -353,10 +357,7 @@ end
 Compute the mean and marginal variance of the PDF on the grid.
 """
 function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    dV = dx1 * dx2 * dx3
+    dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     # Single-pass: accumulate E[X] and E[X²] simultaneously
     μ1 = 0.0; μ2 = 0.0; μ3 = 0.0
@@ -367,7 +368,9 @@ function posterior_mean_var(p, x1_nodes, x2_nodes, x3_nodes)
         μ1 += x1 * pv; μ2 += x2 * pv; μ3 += x3 * pv
         s1 += x1^2 * pv; s2 += x2^2 * pv; s3 += x3^2 * pv
     end
-    return [μ1, μ2, μ3], [s1 - μ1^2, s2 - μ2^2, s3 - μ3^2]
+    means = [μ1, μ2, μ3]
+    variances = [s1 - μ1^2, s2 - μ2^2, s3 - μ3^2]
+    return means, variances
 end
 
 """
@@ -377,10 +380,7 @@ KL divergence D_KL(p ‖ q) = ∫ p log(p/q) dV, evaluated on the shared grid.
 Both `p` and `q` must be normalised PDFs on the same grid. Returns 0 when p = 0.
 """
 function kl_divergence(p, q, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    dV = dx1 * dx2 * dx3
+    dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     kl = 0.0
     @inbounds for idx in eachindex(p)
         pv = p[idx]
@@ -396,10 +396,7 @@ end
 Differential entropy H(p) = -∫ p log(p) dV, evaluated on the 3-D grid.
 """
 function differential_entropy(p, x1_nodes, x2_nodes, x3_nodes; ε=1e-300)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
-    dV = dx1 * dx2 * dx3
+    dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     h = 0.0
     @inbounds for pv in p
         pv > ε || continue
@@ -417,9 +414,8 @@ Used as the climate baseline H_∞ for predictability analysis.
 """
 function attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
+    dx1, dx2, dx3 = step(x1_nodes), step(x2_nodes), step(x3_nodes)
+    dV = dx1 * dx2 * dx3
     counts = zeros(n1, n2, n3)
     for col in eachcol(traj)
         i = clamp(round(Int, (col[1] - x1_nodes[1]) / dx1) + 1, 1, n1)
@@ -427,7 +423,6 @@ function attractor_entropy(traj, x1_nodes, x2_nodes, x3_nodes)
         k = clamp(round(Int, (col[3] - x3_nodes[1]) / dx3) + 1, 1, n3)
         counts[i, j, k] += 1
     end
-    dV = dx1 * dx2 * dx3
     p_hist = counts ./ (sum(counts) * dV)
     return differential_entropy(p_hist, x1_nodes, x2_nodes, x3_nodes)
 end
@@ -441,16 +436,13 @@ below that at the nearest grid point to `x_true`. A value > 0.5 means the
 true state is in the high-density (top-50%) region of the posterior.
 """
 function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
-    dx1 = step(x1_nodes)
-    dx2 = step(x2_nodes)
-    dx3 = step(x3_nodes)
+    dx1, dx2, dx3 = step(x1_nodes), step(x2_nodes), step(x3_nodes)
+    dV = dx1 * dx2 * dx3
     # Nearest grid index
     i = clamp(round(Int, (x_true[1] - x1_nodes[1]) / dx1) + 1, 1, length(x1_nodes))
     j = clamp(round(Int, (x_true[2] - x2_nodes[1]) / dx2) + 1, 1, length(x2_nodes))
     k = clamp(round(Int, (x_true[3] - x3_nodes[1]) / dx3) + 1, 1, length(x3_nodes))
     p_true = p[i, j, k]
-    # Fraction of mass below p_true
-    dV = dx1 * dx2 * dx3
     frac_below = sum(p[p.<p_true]) * dV
     return frac_below
 end
@@ -458,6 +450,24 @@ end
 # ---------------------------------------------------------------------------
 # Full assimilation runner
 # ---------------------------------------------------------------------------
+
+"""
+    _compute_smoother_zscores(smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
+
+Compute z-scores from the RTS smoother marginals at observation times.
+"""
+function _compute_smoother_zscores(smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
+    dx1 = step(x1_nodes)
+    z_scores = Float64[]
+    for n in 1:N_OBS
+        idx = 1 + n * n_substeps
+        marg = smoother_marginals[idx]
+        mu = sum(x1_nodes .* marg) * dx1
+        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
+        push!(z_scores, (x_true_obs[1, n] - mu) / sqrt(var))
+    end
+    return z_scores
+end
 
 """
     run_assimilation(t_obs, y_obs, x_true_obs, t_start,
@@ -477,12 +487,12 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     N_OBS = length(t_obs)
     DT_SUB = DT_OBS / n_substeps
 
-    # Prior
+    # ── Initialise prior ──────────────────────────────────────────────────
     μ_prior = [0.0, 0.0, 0.0]
     p_prior = gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ_prior, σ_prior)
     p_prior0 = copy(p_prior)
 
-    # Pre-allocate storage with known sizes
+    # ── Pre-allocate result storage ───────────────────────────────────────
     prior_marg_hist = Vector{Vector{Float64}}(undef, N_OBS)
     post_marg_hist  = Vector{Vector{Float64}}(undef, N_OBS)
     prior_mean_hist = Vector{Vector{Float64}}(undef, N_OBS)
@@ -498,12 +508,13 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     t_post_dense     = Vector{Float64}(undef, n_dense)
     post_marg_dense  = Vector{Vector{Float64}}(undef, n_dense)
 
+    # ── Working buffers ───────────────────────────────────────────────────
     p_current = copy(p_prior)
     p_pred    = similar(p_current)
     p_post    = similar(p_current)
     p_sub     = similar(p_current)
 
-    # RTS smoother histories (pre-allocated)
+    # RTS smoother histories
     n_total_substeps = N_OBS * n_substeps
     p_f_history = Vector{Array{Float64, 3}}(undef, n_total_substeps + 1)
     p_p_history = Vector{Array{Float64, 3}}(undef, n_total_substeps)
@@ -517,7 +528,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         post_marg_dense[1] = copy(marg0)
     end
 
-    # Predict-Analyse loop
+    # ── Predict–analyse loop ──────────────────────────────────────────────
     dense_idx = 1
     for n in 1:N_OBS
         t_n_start = n == 1 ? t_start : t_obs[n-1]
@@ -539,13 +550,13 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
             copy!(p_sub, p_pred)
         end
 
-        # Prior marginal and moments
+        # Prior diagnostics
         prior_marg_hist[n] = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
         μ_pr, σ²_pr = posterior_mean_var(p_pred, x1_nodes, x2_nodes, x3_nodes)
         prior_mean_hist[n] = μ_pr
         prior_var_hist[n] = σ²_pr
 
-        # Analysis
+        # Analysis update
         analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes, y_obs[n], σ_obs)
 
         # Overwrite last dense entry with posterior
@@ -553,7 +564,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         sub_idx_last = n * n_substeps
         p_f_history[sub_idx_last + 1] = copy(p_post)
 
-        # Posterior marginal and moments
+        # Posterior diagnostics
         post_marg_hist[n] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
         μ_po, σ²_po = posterior_mean_var(p_post, x1_nodes, x2_nodes, x3_nodes)
         post_mean_hist[n] = μ_po
@@ -563,11 +574,10 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         kl_hist[n] = kl_divergence(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes)
 
         log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[n],digits=3))")
-        # Swap buffers instead of copy
         p_current, p_post = p_post, p_current
     end
 
-    # Reanalysis
+    # ── Reanalysis ────────────────────────────────────────────────────────
     T_back = N_OBS * DT_OBS
     log_fn("    Reanalysis (T_back=$T_back)...")
     @time p_reana = reanalysis(p_current, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
@@ -576,26 +586,19 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     marg_prior0 = marginal_x1(p_prior0, x1_nodes, x2_nodes, x3_nodes)
     marg_reana  = marginal_x1(p_reana, x1_nodes, x2_nodes, x3_nodes)
 
-    # Z-scores
+    # ── Z-scores (filter) ────────────────────────────────────────────────
     z_scores = [(x_true_obs[1, n] - post_mean_hist[n][1]) / sqrt(post_var_hist[n][1])
                 for n in 1:N_OBS]
     z_scores_prior = [(x_true_obs[1, n] - prior_mean_hist[n][1]) / sqrt(prior_var_hist[n][1])
                       for n in 1:N_OBS]
 
-    # RTS smoother
+    # ── RTS smoother ─────────────────────────────────────────────────────
     log_fn("    Computing RTS smoother...")
     smoother_marginals = smoother_history(p_f_history, p_p_history,
         x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
 
-    z_scores_smooth = Float64[]
-    dx1 = step(x1_nodes)
-    for n in 1:N_OBS
-        idx = 1 + n * n_substeps
-        marg = smoother_marginals[idx]
-        mu = sum(x1_nodes .* marg) * dx1
-        var = sum((x1_nodes .- mu).^2 .* marg) * dx1
-        push!(z_scores_smooth, (x_true_obs[1, n] - mu) / sqrt(var))
-    end
+    z_scores_smooth = _compute_smoother_zscores(
+        smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
 
     return (
         prior_marg_hist=prior_marg_hist, post_marg_hist=post_marg_hist,

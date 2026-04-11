@@ -24,11 +24,11 @@ p = make_params()
 dt_det = t_det[2] - t_det[1]
 
 # Common Bayesian DA setup
-stride_bayes = round(Int, DT_OBS_BAYES / dt_det)
+stride_bayes = round(Int, DT_OBS_BAYES / dt_det)  # index stride between observations
 
 slip_search = findfirst(x_det[1, WARMUP_IDX:end] .>= X1_SLIP_THRESHOLD)
 T_START_IDX = if !isnothing(slip_search)
-    max(1, slip_search + WARMUP_IDX - 1 - 3 * stride_bayes)
+    max(1, slip_search + WARMUP_IDX - 1 - 3 * stride_bayes)  # start 3 obs before first slip
 else
     500
 end

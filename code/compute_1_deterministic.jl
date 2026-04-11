@@ -21,7 +21,7 @@ println("  Parameters: β₁=$(p.β₁), β₂=$(p.β₂), ρ=$(p.ρ), κ=$(roun
 # 1a. Integrate ODE
 sol = solve(ODEProblem(ode!, u0, (0.0, 4000.0), p),
     Vern9(); abstol=1e-10, reltol=1e-10, saveat=0.1)
-idx_post = findfirst(sol.t .>= 400.0)
+idx_post = findfirst(sol.t .>= 400.0)  # skip transient warm-up (t < 400)
 t_det = sol.t[idx_post:end]
 x_det = Array(sol)[:, idx_post:end]
 println("  Post-transient trajectory: $(length(t_det)) steps")

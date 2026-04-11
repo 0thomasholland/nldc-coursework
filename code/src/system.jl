@@ -59,10 +59,10 @@ growth during slip events, preventing divergence (Rice 1993).
 function ode!(du, u, p::SpringSliderParams, t)
     x₁, x₂, x₃ = u[1], u[2], u[3]
     (; β₁, β₂, ρ, κ, v₀, ν) = p
-    ex = exp(x₁)
-    spring = κ * (ex - v₀)
-    A = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
-    D = 1 + ν * ex
+    ex = exp(x₁)                   # slip velocity: V = V₀ eˣ¹
+    spring = κ * (ex - v₀)         # spring force: κ(V - V₀)
+    A = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)  # numerator of ẋ₁
+    D = 1 + ν * ex                 # radiation damping denominator (D=1 when ν=0)
     du[1] = A / D
     du[2] = -spring - ν * ex * du[1]
     du[3] = -ρ * ex * (β₂ * x₁ + x₃)

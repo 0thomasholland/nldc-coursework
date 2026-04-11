@@ -1,0 +1,254 @@
+# ---------------------------------------------------------------------------
+# Sections 3 & 4: Bayesian assimilation plots
+# ---------------------------------------------------------------------------
+
+"""
+    plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
+                      x1_nodes, x_true_x1; ...) -> Figure
+
+Two-panel figure showing the Bayesian DA cycle on the x₁ marginal:
+  - Top: filter posterior heatmap over time
+  - Bottom: smoother posterior heatmap over time
+Both overlay the true trajectory and observation dots.
+"""
+function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
+    x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
+    det_line=nothing, sde_line=nothing, outpath=nothing)
+    n_obs = length(t_obs)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
+
+    # Determine shared y-axis range from probability mass
+    all_mass = vec(sum(hcat(post_marg_history..., smoother_marg_history...), dims=2))
+    threshold = 0.005 * maximum(all_mass)  # 0.5% of peak to find active region
+    active = x1_nodes[all_mass.>threshold]
+    if isempty(active)
+        ylo, yhi = x1_nodes[1], x1_nodes[end]
+    else
+        pad = max(0.3 * (active[end] - active[1]), 0.3)
+        ylo = active[1] - pad
+        yhi = active[end] + pad
+    end
+
+    title_suffix = isempty(title) ? "" : " — $title"
+
+    # ── Panel 1: filter posterior marginal ─────────────────────────────────
+    ax_prior = Axis(fig[1, 1]; xlabel="t", ylabel="x₁",
+        title="Filter posterior p(x₁|y₁…yₜ)$title_suffix")
+    t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
+    prior_mat = Matrix(hcat(post_marg_history...)')
+    heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=:Blues)
+    ylims!(ax_prior, ylo, yhi)
+    if !isnothing(det_line)
+        lines!(ax_prior, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
+    end
+    if !isnothing(sde_line)
+        lines!(ax_prior, sde_line[1], sde_line[2]; color=(:crimson, 0.8), linewidth=1.2, label="SDE truth")
+        scatter!(ax_prior, t_obs, x_true_x1; color=:crimson, markersize=5)
+    else
+        scatter!(ax_prior, t_obs, x_true_x1; color=:crimson, markersize=5, label="true x₁")
+    end
+    axislegend(ax_prior)
+
+    # ── Panel 2: smoother posterior marginal ───────────────────────────────
+    ax_post = Axis(fig[2, 1]; xlabel="t", ylabel="x₁",
+        title="Smoother (backward from end)$title_suffix")
+    t_post_hm = isnothing(t_post) ? t_obs : t_post
+    post_mat = Matrix(hcat(smoother_marg_history...)')
+    heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=:Oranges)
+    ylims!(ax_post, ylo, yhi)
+    if !isnothing(det_line)
+        lines!(ax_post, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
+    end
+    if !isnothing(sde_line)
+        lines!(ax_post, sde_line[1], sde_line[2]; color=(:crimson, 0.8), linewidth=1.2, label="SDE truth")
+        scatter!(ax_post, t_obs, x_true_x1; color=:crimson, markersize=5)
+    else
+        scatter!(ax_post, t_obs, x_true_x1; color=:crimson, markersize=5, label="true x₁")
+    end
+    axislegend(ax_post)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_da_snapshots(x1_nodes, marg_prior0, snap_prior, snap_post,
+                      snap_true, snap_yobs, snap_t, snap_idx; σ_obs=0.05, outpath=nothing)
+    -> Figure
+
+Density-curve snapshots of the Bayesian DA cycle at selected observation times.
+"""
+function plot_da_snapshots(x1_nodes, marg_prior0, snap_prior, snap_post,
+    snap_true, snap_yobs, snap_t, snap_idx;
+    σ_obs=0.05, outpath=nothing)
+    n_snap = length(snap_idx)
+    ncols = 2
+    nrows = cld(n_snap, ncols)
+    cell = round(Int, PDF_HALF / ncols)
+    fig = Figure(; size=(PDF_HALF, cell * nrows), fontsize=FONT_SIZE)
+
+    xlo, xhi = x1_nodes[1], x1_nodes[end]
+
+    for col in 1:n_snap
+        row = (col - 1) ÷ ncols + 1
+        c = (col - 1) % ncols + 1
+        n = snap_idx[col]
+        ax = Axis(fig[row, c];
+            xlabel="x₁",
+            ylabel=c == 1 ? "p(x₁)" : "",
+            title="obs n=$n  (t=$(round(snap_t[col], digits=1)))",
+            yticklabelsvisible=c == 1)
+
+        xlims!(ax, xlo, xhi)
+
+        is_first = col == 1
+
+        # Observation distribution N(yₙ, σ_obs²), scaled to prediction peak
+        obs_dist = exp.(.-0.5 .* ((x1_nodes .- snap_yobs[col]) ./ σ_obs) .^ 2)
+        obs_dist .*= maximum(snap_prior[col]) / maximum(obs_dist)
+
+        # Prediction (prior before this obs)
+        lines!(ax, x1_nodes, snap_prior[col];
+            color=:royalblue, linewidth=2.0,
+            label=is_first ? "prediction" : nothing)
+
+        # Observation distribution
+        band!(ax, x1_nodes, zeros(length(x1_nodes)), obs_dist;
+            color=(:dimgrey, 0.2))
+        lines!(ax, x1_nodes, obs_dist;
+            color=(:dimgrey, 0.7), linewidth=1.5,
+            label=is_first ? "observation p(y|x₁)" : nothing)
+
+        # Filter posterior (after this obs)
+        lines!(ax, x1_nodes, snap_post[col];
+            color=:darkorange, linewidth=2.0,
+            label=is_first ? "filter posterior" : nothing)
+
+        # True x₁
+        vlines!(ax, [snap_true[col]];
+            color=:black, linewidth=1.5, linestyle=:dash,
+            label=is_first ? "true x₁" : nothing)
+
+        peak = maximum([maximum(snap_prior[col]), maximum(snap_post[col])])
+        ylims!(ax, 0, peak * 1.15)
+
+        is_first && axislegend(ax; position=:lt, framevisible=true, labelsize=FONT_SIZE - 1)
+    end
+
+    Label(fig[0, :]; text="Bayesian DA: prediction + observation → posterior",
+        fontsize=FONT_SIZE + 1, halign=:center)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, outpath=nothing) -> Figure
+
+Compare the initial prior and the reanalysis posterior (both as 1D x₁ marginals).
+"""
+function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/700)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="x₁", ylabel="p(x₁)",
+        title="Reanalysis: prior vs posterior at t=0")
+    lines!(ax, x1_nodes, marg_prior0; color=:royalblue, linewidth=2, label="prior")
+    lines!(ax, x1_nodes, marg_reana; color=:crimson, linewidth=2, label="reanalysis posterior")
+    if !isnothing(x_true_0)
+        vlines!(ax, [x_true_0]; color=:black, linestyle=:dash, linewidth=1.5, label="true x₁(0)")
+    end
+    axislegend(ax)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing) -> Figure
+
+KDE of z-scores comparing filter vs smoother for deterministic and SDE truth.
+"""
+function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/800)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="z-score  (true − mean) / std",
+        ylabel="density", title="Z-score distributions: filter vs smoother")
+
+    # KDE via Gaussian kernel, Silverman's rule bandwidth
+    function kde_curve(z, xs)
+        n = length(z)
+        h = max(1.06 * std(z) * n^(-0.2), 0.15)
+        return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
+    end
+
+    xs = range(-6, 6; length=400)
+
+    # Smoother (dashed)
+    lines!(ax, xs, kde_curve(z_smooth_det, xs);
+        color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
+    lines!(ax, xs, kde_curve(z_smooth_sde, xs);
+        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE truth")
+
+    # Posterior (solid)
+    lines!(ax, xs, kde_curve(z_post_det, xs);
+        color=:royalblue, linewidth=2.5, label="posterior — det. truth")
+    lines!(ax, xs, kde_curve(z_post_sde, xs);
+        color=:crimson, linewidth=2.5, label="posterior — SDE truth")
+
+    # Reference N(0,1)
+    lines!(ax, xs, exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π);
+        color=(:black, 0.4), linewidth=1.5, linestyle=:dot, label="N(0,1)")
+
+    vlines!(ax, [0.0]; color=(:black, 0.2), linewidth=1)
+    axislegend(ax; position=:lt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing) -> Figure
+
+Time series of z-scores for posterior (solid) vs smoother (dashed).
+"""
+function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 600/1000)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="Observation time", ylabel="z-score (standardized error)",
+        title="Z-scores vs time: posterior (solid) vs prediction (dashed)")
+
+    scatterlines!(ax, t_obs, z_pred_det; color=:royalblue, linewidth=2.0, linestyle=:dash,
+        marker=:circle, markersize=6, label="smoother — det. truth")
+    scatterlines!(ax, t_obs, z_pred_sde; color=:crimson, linewidth=2.0, linestyle=:dash,
+        marker=:circle, markersize=6, label="smoother — SDE truth")
+
+    scatterlines!(ax, t_obs, z_post_det; color=:royalblue, linewidth=2.5,
+        marker=:circle, markersize=6, label="posterior — det. truth")
+    scatterlines!(ax, t_obs, z_post_sde; color=:crimson, linewidth=2.5,
+        marker=:circle, markersize=6, label="posterior — SDE truth")
+
+    # Reference bands at ±1, ±2, ±3 σ
+    hlines!(ax, [0.0]; color=(:black, 0.3), linewidth=1)
+    for σ in [1, 2, 3]
+        hlines!(ax, [σ, -σ]; color=(:gray, 0.2), linewidth=0.8, linestyle=:dot)
+    end
+
+    axislegend(ax; position=:lt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing) -> Figure
+
+Histogram of true-state quantiles: a well-calibrated filter produces uniform quantiles.
+"""
+function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 450/900)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="True-state posterior quantile",
+        ylabel="Count",
+        title="Posterior calibration: deterministic vs SDE truth")
+
+    edges = 0:0.1:1
+    hist!(ax, skill_det; bins=edges, color=(:royalblue, 0.6), label="det. truth", alpha=0.7)
+    hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE truth", alpha=0.7)
+
+    axislegend(ax; position=:rt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end

@@ -29,10 +29,11 @@ function lyapunov_spectrum(p;
     transient=400.0,
     abstol=1e-10,
     reltol=1e-10)
-    # Augmented RHS: state x (3) + tangent frame Q stored column-major (9)
+    # Augmented RHS: state x (3) + tangent frame Q stored column-major as flat vector (9)
+    # u = [x₁, x₂, x₃, Q₁₁, Q₂₁, Q₃₁, Q₁₂, Q₂₂, Q₃₂, Q₁₃, Q₂₃, Q₃₃]
     function aug_ode!(du, u, p, t)
         x = @view u[1:3]
-        Q = reshape(@view(u[4:12]), 3, 3)
+        Q = reshape(@view(u[4:12]), 3, 3)   # column-major: u[4:6]=col1, u[7:9]=col2, u[10:12]=col3
         dQ = reshape(@view(du[4:12]), 3, 3)
         # ODE part
         ode!(du, u, p, t)    # fills du[1:3]
@@ -67,7 +68,7 @@ function lyapunov_spectrum(p;
         Q = reshape(@view(u_aug[4:12]), 3, 3)
         Qnew, R = qr(Q)
 
-        # Accumulate log|R_ii| (post-transient only)
+        # Accumulate log|Rᵢᵢ| for Benettin's algorithm (skip transient warm-up)
         if t_next > transient
             for i in 1:3
                 log_R_sum[i] += log(abs(R[i, i]))
@@ -79,7 +80,8 @@ function lyapunov_spectrum(p;
                 log_R_sum[3] / total_time)
         end
 
-        # Write orthonormalised Q back in-place (avoid Matrix allocation)
+        # Write orthonormalised Q back in-place using column-major layout:
+        # col c starts at index 3 + (c-1)*3, row r offsets by r within that column
         for col in 1:3, row in 1:3
             u_aug[3 + (col - 1) * 3 + row] = Qnew[row, col]
         end

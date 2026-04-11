@@ -68,22 +68,22 @@ function enkf_analysis!(ensemble::Matrix{Float64},
     σ_obs::Real;
     rng::AbstractRNG=Random.default_rng())
     N = size(ensemble, 2)
-    x_bar = vec(mean(ensemble, dims=2))   # 3-vector ensemble mean
-    hxbar = x_bar[1]                       # H x̄  (scalar: observe x₁)
+    x_bar = vec(mean(ensemble, dims=2))          # ensemble mean (3-vector)
+    Hx_bar = x_bar[1]                             # H @ x̄ — scalar since H = [1,0,0]
 
-    # Anomaly matrix (3 × N) and its H-projection (N-vector)
+    # Anomaly matrix A (3 × N): deviations from ensemble mean
     A = ensemble .- x_bar
-    ha = A[1, :]                           # H A  (first row only)
+    H_anomaly = A[1, :]                            # H @ A — first row projects onto x₁
 
-    # P^f H^T  (3-vector) and H P^f H^T + R (scalar)
-    PHt = (A * ha) ./ (N - 1)
-    HPHtR = dot(ha, ha) / (N - 1) + σ_obs^2
+    # Kalman gain: K = P^f H^T / (H P^f H^T + R)
+    PHt = (A * H_anomaly) ./ (N - 1)              # P^f H^T  (3-vector)
+    HPHtR = dot(H_anomaly, H_anomaly) / (N - 1) + σ_obs^2  # scalar denominator
 
-    K = PHt ./ HPHtR                       # 3-vector Kalman gain
+    K = PHt ./ HPHtR                               # 3-vector Kalman gain
 
-    # Perturbed-observation update
+    # Perturbed-observation update: xᵢᵃ = xᵢᶠ + K (yᵢ − H xᵢᶠ)
     for i in 1:N
-        ε = σ_obs * randn(rng)
+        ε = σ_obs * randn(rng)             # perturb observation to avoid variance collapse
         innovation = (y_obs + ε) - ensemble[1, i]
         ensemble[:, i] .+= K .* innovation
     end

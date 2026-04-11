@@ -88,7 +88,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
             copy!(p_sub_is, p_pred_is)
         end
 
-        if maximum(p_pred_is) < 1e-30
+        if maximum(p_pred_is) < 1e-30  # density collapsed: all mass left the grid
             println("    WARNING: grid density collapsed at obs $n")
             grid_ok = false
             break
@@ -97,7 +97,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         analysis_step!(p_post_is, p_pred_is, x1n_is, x2n_is, x3n_is, y_obs_is[n], σ_OBS)
         μ_po, σ²_po = posterior_mean_var(p_post_is, x1n_is, x2n_is, x3n_is)
         push!(g_mean_x1, μ_po[1])
-        push!(g_std_x1, sqrt(max(σ²_po[1], 1e-30)))
+        push!(g_std_x1, sqrt(max(σ²_po[1], 1e-30)))  # floor prevents sqrt(negative) from numerics
         push!(g_skill, true_state_quantile(p_post_is, x1n_is, x2n_is, x3n_is, x_true_obs_is[:, n]))
         copy!(p_current_is, p_post_is)
     end
