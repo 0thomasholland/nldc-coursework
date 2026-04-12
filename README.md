@@ -37,6 +37,44 @@ The code is structured as follows:
 
 All the figures are outputted to `report/figures/` as .pdf files for use in the report and to `figures/` as .png files for quick reference.
 
+## Getting started
+
+### Cloning
+
+The repo uses Git LFS for large files (JLD2 datasets, figures). Make sure you have [Git LFS installed](https://git-lfs.com) (e.g. for macOS `brew install git-lfs`) before cloning:
+
+```bash
+git lfs install
+git clone https://github.com/0thomasholland/nldc-coursework.git
+```
+or
+```bash
+git clone git@github.com:0thomasholland/nldc-coursework.git
+```
+
+If you've already cloned without LFS, run `git lfs pull` to fetch the tracked files.
+### Julia environment
+
+The project uses a pinned Julia environment. From the code/ directory, instantiate it with:
+```bash
+julia --project=. -e "using Pkg; Pkg.instantiate()"
+```
+
+Scripts can then be run from code/ as, for example:
+```bash
+julia --project --threads=auto compute_1_deterministic.jl
+```
+
+However, all the scripts can be run in the correct order via a single bash script:
+
+```bash
+cd code
+chmod +x ./run.sh
+./run.sh
+```
+
+But this takes on order of ~ 20-30 mins (M2 Pro).
+
 ## Disclosure and Acknowledgements
 
 I declare that the work is my own, except where acknowledgement is given. I used contextual autocomplete within Zed for programming and Claude (Anthropic) for broad assists with improving clarity and structure in writing as well as documenting my own code.
