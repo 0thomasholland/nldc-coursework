@@ -16,13 +16,36 @@ The two-state-variable quasi-static spring-slider from \citet{beckerDeterministi
 
 Following the results of \citet{beckerDeterministicChaosTwo2000} and guidance from \citet{course notes}, throughout this report we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, $v_0=1$ and $\kappa' = 0.8544$. Numerical integration is done using the Vern9 (TKTK CITE) algorithm within \texttt{DifferentialEquations.jl} (TKTK CITE) (with absolute and relative tolerances $10^{-10}$) from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient startup.
 
-The Lyapunov exponents are found with an implementation of the Benettin's algorithm \cite{benettinLyapunovCharacteristicExponents1980} via QR re-orthonormalisation.
+The Lyapunov exponents are found with an implementation of the Benettin's algorithm \citet{benettinLyapunovCharacteristicExponents1980} implemented via periodic QR re-orthonormalisation. The system state is augmented with a $3 \times 3$ tangent frame $Q$, whose columns represent perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, the tangent frame is decomposed as $Q \to QR$ and the columns re-orthonormalised, preventing the collapse of all perturbation directions onto the leading Lyapunov vector. The Lyapunov exponents are then estimated by accumulating the logarithms of the diagonal elements of $R$ over the integration,
+
+\begin{equation}
+    \lambda_i \approx \frac{1}{T} \sum_k \log |R_{ii}^{(k)}|,
+\end{equation}
 
 
-\textbf{Lyapunov spectrum.} The three Lyapunov exponents are computed by co-integrating the $3\times3$ tangent frame $Q$ alongside the trajectory \cite{benettinLyapunovCharacteristicExponents1980}.  $Q$ is QR re-orthonormalised every 1 time unit post-transient; the exponents are accumulated as $\lambda_i = \sum_k \log|R_{ii}^{(k)}| / T$. The Kaplan--Yorke dimension follows from the ordered spectrum: $D_{\rm KY} = j + \sum_{i=1}^{j}\lambda_i / |\lambda_{j+1}|$.
+where $T$ is the total integration time and the sum runs over all re-orthonormalisation steps $k$.
 
-\textbf{Correlation dimension.} The Grassberger--Procaccia algorithm \cite{grassbergerMeasuringStrangenessStrange1983} is applied to a subsampled post-transient trajectory ($n=5000$ points).  The correlation integral $C(\varepsilon)$ is computed with and without a Theiler window (set from the first zero-crossing of the autocorrelation of $x_1$) to exclude temporally correlated pairs.  The dimension $d_2$ is estimated as the slope of $\log_{10}C$ vs $\log_{10}\varepsilon$ in the middle 50\% of the log--log scaling region.
+The Kaplan–Yorke dimension $D_\text{KY}$ is estimated directly from the Lyapunov spectrum. Given the sorted exponents $\lambda_1 \ge \lambda_2 \ge \lambda_3$, it is defined as
 
+\begin{equation}
+	D_\text{KY} = j + \frac{\sum_{i=1}^j \lambda_i}{|\lambda_{j+1}|},
+\end{equation}
+
+where $j$ is the largest index for which the partial sum $\sum_{i=1}^j \lambda_i \ge 0$. Geometrically, $D_\text{KY}$ interpolates between the integer dimension $j$, within which the sum of exponents remains non-negative, and the next dimension at which the accumulated contraction overcomes expansion, providing a fractal estimate of the attractor dimension.
+
+The Correlation Dimension, $d_2$, is found using the Grassberger-Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. The correlation sum $C(\varepsilon)$ is computed over a subsampled trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$,
+
+\begin{equation}
+C(\varepsilon) = \frac{2}{N(N-1)} \sum_{i < j} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
+\end{equation}
+
+where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, a Theiler window is applied \citep{theilerSpuriousDimensionCorrelation1986}: pairs separated by fewer than $w$ time steps are excluded from the count, where $w$ is determined dynamically as the lag at which the normalised autocorrelation of the trajectory first crosses zero. The correlation dimension is then extracted as the scaling exponent
+
+\begin{equation}
+d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
+\end{equation}
+
+estimated by linear regression over the central 50\% of the log-log plot of $C(\varepsilon)$ against $\varepsilon$, corresponding to the scaling region where finite-size and noise effects are minimal.
 
 
 \subsection{Stochastic extension}
