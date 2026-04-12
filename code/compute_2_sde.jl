@@ -6,7 +6,7 @@ Produces: data/sde_ensembles.jld2
 """
 
 using DifferentialEquations, StochasticDiffEq
-using JLD2, Statistics, ProgressMeter
+using JLD2, Statistics, ProgressMeter, Random
 
 include("src/SpringSlider.jl");
 using .SpringSlider;
@@ -39,8 +39,9 @@ for (iσ, σ) in enumerate(σ_VALS)
 
     prog_sde = Progress(N_ENSEMBLE, 1, "  σ = $σ ... ")
     Threads.@threads for itraj in 1:N_ENSEMBLE
+        rng_sde = Random.MersenneTwister(10_000 * iσ + itraj)
         prob = SDEProblem(ode!, sde_diffusion!, u0_sde, (T_SDE_START, T_SDE_END), p_sde)
-        sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false)  # dt small enough for SDE stability
+        sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false, rng=rng_sde)  # dt small enough for SDE stability
         n = min(length(sol_e.t), N_T_SDE)
         x1_mat[1:n, itraj] = sol_e[1, 1:n]
         next!(prog_sde)
@@ -84,8 +85,9 @@ det_traj_3d = x_det[:, idx_start_det:idx_end_det]
 
 trajs_3d = []
 for i in 1:3
+    rng_div = Random.MersenneTwister(20_000 + i)
     prob_div = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_div, p_div)
-    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false)
+    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false, rng=rng_div)
     push!(trajs_3d, Array(sol_div))
 end
 
@@ -99,10 +101,11 @@ push_clouds = zeros(3, n_save_push, 500)
 
 prog_push = Progress(500, 1, "  Pushing clouds: ")
 Threads.@threads for itraj in 1:500
+    rng_push = Random.MersenneTwister(30_000 + itraj)
     prob_push = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_push, p_push)
     sol_push = solve(prob_push, EulerHeun();
         dt=0.001, saveat=T_SDE_START .+ PUSH_SNAPSHOT_OFFSETS,
-        save_start=false, verbose=false)
+        save_start=false, verbose=false, rng=rng_push)
     n = min(size(sol_push, 2), n_save_push)
     push_clouds[:, 1:n, itraj] = Array(sol_push)[:, 1:n]
     next!(prog_push)

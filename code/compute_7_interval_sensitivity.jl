@@ -70,7 +70,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     obs_indices_is = T_START_IDX_IS .+ stride_is .* (0:N_OBS_IS)
     x_true_obs_is = x_det[:, obs_indices_is[2:end]]
 
-    rng_obs_is = Random.MersenneTwister(42 + idt)
+    rng_obs_is = Random.MersenneTwister(RNG_SEED_INTERVAL_OBS_BASE + idt)
     y_obs_is = x_true_obs_is[1, :] .+ σ_OBS .* randn(rng_obs_is, N_OBS_IS)
 
     # ── Grid-based Bayesian filter ──
@@ -116,7 +116,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     end
 
     # ── Ensemble Kalman Filter ──
-    rng_enkf = Random.MersenneTwister(1000 + idt)
+    rng_enkf = Random.MersenneTwister(RNG_SEED_INTERVAL_ENKF_BASE + idt)
     ensemble = init_ensemble([0.0, 0.0, 0.0], σ_PRIOR, N_ENSEMBLE; rng=rng_enkf)
 
     e_mean_x1 = Float64[]
