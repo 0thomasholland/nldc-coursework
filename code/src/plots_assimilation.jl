@@ -162,11 +162,13 @@ function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, ou
 end
 
 """
-    plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing) -> Figure
+    plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+                    z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
 
 KDE of z-scores comparing filter vs smoother for deterministic and SDE truth.
 """
-function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; outpath=nothing)
+function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+    z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="z-score  (true − mean) / std",
         ylabel="density", title="Z-score distributions: filter vs smoother")
@@ -184,13 +186,21 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; out
     lines!(ax, xs, kde_curve(z_smooth_det, xs);
         color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
     lines!(ax, xs, kde_curve(z_smooth_sde, xs);
-        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE truth")
+        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
+    if !isnothing(z_smooth_sde_x23)
+        lines!(ax, xs, kde_curve(z_smooth_sde_x23, xs);
+            color=:forestgreen, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
+    end
 
     # Posterior (solid)
     lines!(ax, xs, kde_curve(z_post_det, xs);
         color=:royalblue, linewidth=2.5, label="posterior — det. truth")
     lines!(ax, xs, kde_curve(z_post_sde, xs);
-        color=:crimson, linewidth=2.5, label="posterior — SDE truth")
+        color=:crimson, linewidth=2.5, label="posterior — SDE(x₁) truth")
+    if !isnothing(z_post_sde_x23)
+        lines!(ax, xs, kde_curve(z_post_sde_x23, xs);
+            color=:forestgreen, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
+    end
 
     # Reference N(0,1)
     lines!(ax, xs, exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π);
@@ -203,11 +213,13 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde; out
 end
 
 """
-    plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing) -> Figure
+    plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde;
+                           z_post_sde_x23=nothing, z_pred_sde_x23=nothing, outpath=nothing) -> Figure
 
 Time series of z-scores for posterior (solid) vs smoother (dashed).
 """
-function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde; outpath=nothing)
+function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pred_sde;
+    z_post_sde_x23=nothing, z_pred_sde_x23=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 600/1000)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="Observation time", ylabel="z-score (standardized error)",
         title="Z-scores vs time: posterior (solid) vs prediction (dashed)")
@@ -215,12 +227,20 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
     scatterlines!(ax, t_obs, z_pred_det; color=:royalblue, linewidth=2.0, linestyle=:dash,
         marker=:circle, markersize=6, label="smoother — det. truth")
     scatterlines!(ax, t_obs, z_pred_sde; color=:crimson, linewidth=2.0, linestyle=:dash,
-        marker=:circle, markersize=6, label="smoother — SDE truth")
+        marker=:circle, markersize=6, label="smoother — SDE(x₁) truth")
+    if !isnothing(z_pred_sde_x23)
+        scatterlines!(ax, t_obs, z_pred_sde_x23; color=:forestgreen, linewidth=2.0, linestyle=:dash,
+            marker=:circle, markersize=6, label="smoother — SDE(x₂x₃) truth")
+    end
 
     scatterlines!(ax, t_obs, z_post_det; color=:royalblue, linewidth=2.5,
         marker=:circle, markersize=6, label="posterior — det. truth")
     scatterlines!(ax, t_obs, z_post_sde; color=:crimson, linewidth=2.5,
-        marker=:circle, markersize=6, label="posterior — SDE truth")
+        marker=:circle, markersize=6, label="posterior — SDE(x₁) truth")
+    if !isnothing(z_post_sde_x23)
+        scatterlines!(ax, t_obs, z_post_sde_x23; color=:forestgreen, linewidth=2.5,
+            marker=:circle, markersize=6, label="posterior — SDE(x₂x₃) truth")
+    end
 
     # Reference bands at ±1, ±2, ±3 σ
     hlines!(ax, [0.0]; color=(:black, 0.3), linewidth=1)
@@ -234,11 +254,11 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
 end
 
 """
-    plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing) -> Figure
+    plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing) -> Figure
 
 Histogram of true-state quantiles: a well-calibrated filter produces uniform quantiles.
 """
-function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
+function plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 450/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="True-state posterior quantile",
         ylabel="Count",
@@ -246,7 +266,10 @@ function plot_tracking_skill(t_obs, skill_det, skill_sde; outpath=nothing)
 
     edges = 0:0.1:1
     hist!(ax, skill_det; bins=edges, color=(:royalblue, 0.6), label="det. truth", alpha=0.7)
-    hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE truth", alpha=0.7)
+    hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE(x₁) truth", alpha=0.7)
+    if !isnothing(skill_sde_x23)
+        hist!(ax, skill_sde_x23; bins=edges, color=(:forestgreen, 0.6), label="SDE(x₂x₃) truth", alpha=0.7)
+    end
 
     axislegend(ax; position=:rt)
     isnothing(outpath) || save_figure(fig, outpath)
