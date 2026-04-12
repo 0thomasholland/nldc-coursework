@@ -7,7 +7,9 @@ const u0 = [0.05, 0.0, 0.0]   # initial condition (also used for bifurcation)
 const X1_SLIP_THRESHOLD = 2.0                # threshold defining a stick-slip event
 const WARMUP_IDX = 200                # skip first 200 post-transient steps
 const ν_RAD = 0.001              # radiation damping for SDE runs
-const σ_SDE = 0.01               # SDE noise amplitude (Gualandi et al.)
+const σ_SDE = 0.01               # SDE noise amplitude on x₁ (Gualandi et al.)
+const σ_SDE_X23 = 0.0005         # SDE noise amplitude on x₂,x₃ — half of 0.05% (Gualandi et al.)
+const NOISE_RATIO_X23 = 2/3      # σ₃/σ₂ ratio: shear(0.004)/normal(0.006) from experiment b724
 
 # ── Shared filter settings ──
 const σ_OBS = 0.05               # observation noise std
@@ -21,6 +23,7 @@ const RNG_SEED_SDE_DIVERGENCE_BASE = 20_000
 const RNG_SEED_SDE_PUSH_BASE = 30_000
 const RNG_SEED_BAYES_DET = 42
 const RNG_SEED_BAYES_SDE = 123
+const RNG_SEED_BAYES_SDE_X23 = 456
 const RNG_SEED_EVENT_FC = 123
 const RNG_SEED_EVENT_OBS = 42
 const RNG_SEED_INTERVAL_OBS_BASE = 42

@@ -253,22 +253,28 @@ function plot_event_forecast_heatmap(
 end
 
 """
-    plot_event_forecast_comparison(ode_data, sde_data,
-                                   event_times, future_event_times,
-                                   σ_climate; outpath=nothing, max_lead_time=nothing) -> Figure
+    plot_event_forecast_comparison(ode_data, sde_data, event_times, future_event_times,
+                                   σ_climate; sde_x23_data=nothing,
+                                   outpath=nothing, max_lead_time=nothing) -> Figure
 
-Side-by-side comparison (ODE truth | SDE truth) with three rows:
-  Row 1: P(earthquake), Row 2: mean ± std x₁, Row 3: absolute error.
+Side-by-side comparison (ODE truth | SDE truth(s)) with two rows:
+  Row 1: mean ± std x₁, Row 2: Z-score forecast error.
 """
 function plot_event_forecast_comparison(
     ode_data, sde_data, event_times, future_event_times, σ_climate;
-    outpath=nothing, max_lead_time=nothing)
+    sde_x23_data=nothing, outpath=nothing, max_lead_time=nothing)
 
-    fig = Figure(; size=(round(Int, PDF_FULL * 1.25), round(Int, PDF_FULL * 0.85)), fontsize=FONT_SIZE)
-
-    case_labels = ["ODE truth (matched)", "SDE truth (mismatched)"]
+    case_labels = ["ODE truth (matched)", "SDE(x₁) truth"]
     datasets = [ode_data, sde_data]
     col_colors = [:royalblue, :crimson]
+    if !isnothing(sde_x23_data)
+        push!(case_labels, "SDE(x₂x₃) truth")
+        push!(datasets, sde_x23_data)
+        push!(col_colors, :forestgreen)
+    end
+    n_cases = length(datasets)
+
+    fig = Figure(; size=(round(Int, PDF_FULL * 0.625 * n_cases), round(Int, PDF_FULL * 0.85)), fontsize=FONT_SIZE)
 
     for (col, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
         t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
@@ -353,23 +359,29 @@ function plot_event_forecast_comparison(
 end
 
 """
-    plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing) -> Figure
+    plot_forecast_skill_horizon(ode_T, sde_T, τ_L; sde_x23_T=nothing, outpath=nothing) -> Figure
 
 Bar chart comparing forecast skill horizons for ODE and SDE truth cases.
 """
-function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; outpath=nothing)
+function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; sde_x23_T=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 500 / 600)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Case",
         ylabel="Skill horizon (time units past last observation)",
         title="Forecast skill horizon: error crosses σ_climate")
 
-    labels = ["ODE truth\n(matched)", "SDE truth\n(mismatched)"]
+    labels = ["ODE truth\n(matched)", "SDE(x₁) truth"]
     vals = [ode_T, sde_T]
     colors = [:royalblue, :crimson]
+    if !isnothing(sde_x23_T)
+        push!(labels, "SDE(x₂x₃) truth")
+        push!(vals, sde_x23_T)
+        push!(colors, :forestgreen)
+    end
+    n = length(vals)
 
-    barplot!(ax, 1:2, vals; color=colors, bar_labels=:y, label_formatter=x -> round(x, digits=1))
-    ax.xticks = (1:2, labels)
+    barplot!(ax, 1:n, vals; color=colors, bar_labels=:y, label_formatter=x -> round(x, digits=1))
+    ax.xticks = (1:n, labels)
 
     hlines!(ax, [τ_L];
         color=(:black, 0.6), linewidth=2.0, linestyle=:dash, label="Lyapunov time τ_L")

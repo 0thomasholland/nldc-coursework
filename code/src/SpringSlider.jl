@@ -21,7 +21,7 @@ export
     SpringSliderParams, make_params, compute_kappa,
     ode!, ode_neg!, ode_static, jacobian_f, trace_jac,
     aug_backward_static, aug_forward_static,
-    sde_diffusion!,
+    sde_diffusion!, sde_diffusion_x23!,
     find_local_maxima, nearest_idx,
     # lyapunov.jl
     lyapunov_spectrum, kaplan_yorke_dim,

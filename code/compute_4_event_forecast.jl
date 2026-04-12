@@ -80,7 +80,7 @@ println("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov
 # Main loop over truth cases
 results_fc = Dict{String,Any}()
 
-for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
+for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x23)]
     println("\n  ── Case: $case_name truth ──")
 
     t_start_sim = t_obs_all[1] - DT_BURST
@@ -89,7 +89,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     if truth_mode == :det
         x_true_at_time = t -> x_det[:, nearest_idx(t_det, t)]
         x1_true_at_time = t -> x_det[1, nearest_idx(t_det, t)]
-    else
+    elseif truth_mode == :sde
         p_sde_fc = make_params(; σ=σ_SDE, ν=ν_RAD)
         u0_sde_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_fc = Random.MersenneTwister(RNG_SEED_EVENT_FC)
@@ -103,17 +103,31 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
         x_sde_fc = hcat(sol_sde_fc.u...)
         x_true_at_time = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
         x1_true_at_time = t -> x_sde_fc[1, nearest_idx(t_sde_fc, t)]
+    else  # :sde_x23
+        p_sde_x23_fc = make_params(; σ=σ_SDE_X23, ν=ν_RAD)
+        u0_sde_x23_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
+        rng_sde_x23_fc = Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23)
+        prob_sde_x23_fc = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_fc,
+            (t_start_sim, T_forecast_end + 5.0), p_sde_x23_fc;
+            noise_rate_prototype=zeros(3))
+        sol_sde_x23_fc = solve(prob_sde_x23_fc, EulerHeun(); dt=0.0005,
+            saveat=0.1, verbose=false, rng=rng_sde_x23_fc)
+        println("    SDE(x₂x₃) solved: $(length(sol_sde_x23_fc.t)) steps")
+        t_sde_fc = sol_sde_x23_fc.t
+        x_sde_fc = hcat(sol_sde_x23_fc.u...)
+        x_true_at_time = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
+        x1_true_at_time = t -> x_sde_fc[1, nearest_idx(t_sde_fc, t)]
     end
 
     # High-resolution true trajectory for plotting
     _t_hi = truth_mode == :det ? t_det : t_sde_fc
-    _x1_hi = truth_mode == :det ? x_det[1, :] : x_sde_fc[1, :]
+    _x1_hi = truth_mode == :det ? x_det[1, :] : x_sde_fc[1, :]  # x_sde_fc set by both :sde and :sde_x23
     _mask_hi = (_t_hi .>= t_obs_all[1] - DT_BURST) .& (_t_hi .<= T_forecast_end)
     t_true_hires = _t_hi[_mask_hi]
     x1_true_hires = _x1_hi[_mask_hi]
 
     # Synthetic noisy observations
-    rng_obs_fc = Random.MersenneTwister(RNG_SEED_EVENT_OBS + (truth_mode == :sde ? 1 : 0))
+    rng_obs_fc = Random.MersenneTwister(RNG_SEED_EVENT_OBS + (truth_mode == :sde ? 1 : truth_mode == :sde_x23 ? 2 : 0))
     x_true_obs_all = hcat([x_true_at_time(t) for t in t_obs_all]...)
     y_obs_all = x_true_obs_all[1, :] .+ σ_OBS .* randn(rng_obs_fc, n_obs_total)
 
@@ -271,6 +285,7 @@ end
 # Save event forecast results
 ode_fc = results_fc["ODE"]
 sde_fc = results_fc["SDE"]
+sde_x23_fc = results_fc["SDE_x23"]
 
 jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     event_times, future_event_times, t_obs_all,
@@ -292,5 +307,13 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_mean_x1_assim=sde_fc.mean_x1_assim, sde_std_x1_assim=sde_fc.std_x1_assim,
     sde_mean_x1_forecast=sde_fc.mean_x1_forecast, sde_std_x1_forecast=sde_fc.std_x1_forecast,
     sde_x1_true_assim=sde_fc.x1_true_assim, sde_x1_true_forecast=sde_fc.x1_true_forecast,
-    sde_marg_x1_forecast=sde_fc.marg_x1_forecast, sde_T_skill_horizon=sde_fc.T_skill_horizon)
+    sde_marg_x1_forecast=sde_fc.marg_x1_forecast, sde_T_skill_horizon=sde_fc.T_skill_horizon,
+    sde_x23_t_assim_dense=sde_x23_fc.t_assim_dense,
+    sde_x23_t_forecast=sde_x23_fc.t_forecast,
+    sde_x23_p_event_assim=sde_x23_fc.p_event_assimilation,
+    sde_x23_p_event_forecast=sde_x23_fc.p_event_forecast,
+    sde_x23_mean_x1_assim=sde_x23_fc.mean_x1_assim, sde_x23_std_x1_assim=sde_x23_fc.std_x1_assim,
+    sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
+    sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
+    sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon)
 println("  Saved event_forecast.jld2")
