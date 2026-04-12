@@ -92,7 +92,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     else
         p_sde_fc = make_params(; σ=σ_SDE, ν=ν_RAD)
         u0_sde_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
-        rng_sde_fc = Random.MersenneTwister(123)
+        rng_sde_fc = Random.MersenneTwister(RNG_SEED_EVENT_FC)
         prob_sde_fc = SDEProblem(ode!, sde_diffusion!, u0_sde_fc,
             (t_start_sim, T_forecast_end + 5.0), p_sde_fc;
             noise_rate_prototype=zeros(3))
@@ -113,7 +113,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde)]
     x1_true_hires = _x1_hi[_mask_hi]
 
     # Synthetic noisy observations
-    rng_obs_fc = Random.MersenneTwister(42 + (truth_mode == :sde ? 1 : 0))
+    rng_obs_fc = Random.MersenneTwister(RNG_SEED_EVENT_OBS + (truth_mode == :sde ? 1 : 0))
     x_true_obs_all = hcat([x_true_at_time(t) for t in t_obs_all]...)
     y_obs_all = x_true_obs_all[1, :] .+ σ_OBS .* randn(rng_obs_fc, n_obs_total)
 

@@ -8,7 +8,8 @@ Produces: data/bayes_det.jld2, data/bayes_sde.jld2
 using DifferentialEquations, StochasticDiffEq
 using JLD2, Statistics, Random
 
-include("src/SpringSlider.jl"); using .SpringSlider
+include("src/SpringSlider.jl");
+using .SpringSlider;
 include("params.jl")
 
 const DATA_DIR = joinpath(@__DIR__, "data")
@@ -17,7 +18,8 @@ println("── Sections 3+4: Bayesian Data Assimilation ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
-t_det = d["t"]; x_det = d["x"]
+t_det = d["t"];
+x_det = d["x"];
 close(d)
 
 p = make_params()
@@ -53,7 +55,7 @@ det_window_x1 = x_det[1, det_window_idx]
 println("\n  ── Section 3: Deterministic truth ──")
 x_true_det = x_det[:, obs_indices[2:end]]
 μ₀_det = x_det[:, obs_indices[1]]
-rng_det = Random.MersenneTwister(42)
+rng_det = Random.MersenneTwister(RNG_SEED_BAYES_DET)
 y_obs_det = x_true_det[1, :] .+ σ_OBS .* randn(rng_det, N_OBS_BAYES)
 
 r_det = run_assimilation(t_obs_bayes, y_obs_det, x_true_det, t_start_bayes,
@@ -84,7 +86,7 @@ p_sde_bayes = make_params(; σ=σ_SDE, ν=ν_RAD)
 u0_sde_bayes = x_det[:, T_START_IDX]
 t_end_sde_bayes = t_start_bayes + (N_OBS_BAYES + 1) * DT_OBS_BAYES + 1.0
 
-rng_sde_bayes = Random.MersenneTwister(123)
+rng_sde_bayes = Random.MersenneTwister(RNG_SEED_BAYES_SDE)
 prob_sde_bayes = SDEProblem(ode!, sde_diffusion!, u0_sde_bayes,
     (t_start_bayes, t_end_sde_bayes), p_sde_bayes;
     noise_rate_prototype=zeros(3))

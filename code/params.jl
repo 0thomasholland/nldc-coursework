@@ -15,6 +15,17 @@ const σ_PRIOR = 1.5                # prior std
 const N_SUBSTEPS = 10                 # prediction sub-steps per observation interval
 const N_ENSEMBLE = 200                # ensemble size (SDE analysis + EnKF)
 
+# ── Shared RNG seeds ──
+const RNG_SEED_SDE_ANALYSIS_BASE = 10_000
+const RNG_SEED_SDE_DIVERGENCE_BASE = 20_000
+const RNG_SEED_SDE_PUSH_BASE = 30_000
+const RNG_SEED_BAYES_DET = 42
+const RNG_SEED_BAYES_SDE = 123
+const RNG_SEED_EVENT_FC = 123
+const RNG_SEED_EVENT_OBS = 42
+const RNG_SEED_INTERVAL_OBS_BASE = 42
+const RNG_SEED_INTERVAL_ENKF_BASE = 1000
+
 # ── Grid resolutions ──
 const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
 const N_GRID_COARSE = 30                 # coarse grid (sections 5 forecast, 7, 8)

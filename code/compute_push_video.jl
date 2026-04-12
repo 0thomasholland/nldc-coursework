@@ -12,7 +12,7 @@ Pkg.activate(@__DIR__);
 include("src/SpringSlider.jl");
 using .SpringSlider;
 using DifferentialEquations, StochasticDiffEq
-using JLD2, CairoMakie, ProgressMeter
+using JLD2, CairoMakie, ProgressMeter, Random
 
 const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
 const PDF_DIR = joinpath(@__DIR__, "..", "report", "figures")
@@ -40,6 +40,8 @@ const DT_SAVE = 0.5           # one frame per 0.5 time units → 180 frames
 const N_PUSH = 1000
 const σ_PUSH = 0.001
 
+include("params.jl")
+
 p_push = make_params(; σ=σ_PUSH)
 tspan_push = (T_SDE_START, T_SDE_START + T_END_OFFSET)
 save_times = collect(T_SDE_START:DT_SAVE:T_SDE_START+T_END_OFFSET)
@@ -55,9 +57,10 @@ clouds = fill(NaN, n_frames, 3, N_PUSH)
 
 prog_push = Progress(N_PUSH, 1, "  Running ensemble: ")
 Threads.@threads for itraj in 1:N_PUSH
+    rng_push = Random.MersenneTwister(RNG_SEED_SDE_PUSH_BASE + itraj)
     prob = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_push, p_push)
     sol = solve(prob, EulerHeun();
-        dt=0.001, saveat=save_times, save_start=true, verbose=false)
+        dt=0.001, saveat=save_times, save_start=true, verbose=false, rng=rng_push)
     n = min(size(sol, 2), n_frames)
     clouds[1:n, :, itraj] = Array(sol)[:, 1:n]'
     next!(prog_push)
