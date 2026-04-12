@@ -13,7 +13,6 @@ include("system.jl")
 include("lyapunov.jl")
 include("dimension.jl")
 include("bayesian.jl")
-include("enkf.jl")
 include("plots.jl")
 
 export
@@ -33,9 +32,6 @@ export
     _aug_forward!, smooth_step_rts!, smoother_history,
     marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
     run_assimilation,
-    # enkf.jl
-    init_ensemble, enkf_predict!, enkf_analysis!,
-    ensemble_mean_var, enkf_rank_fraction,
     # plots.jl — infrastructure
     set_pdf_dir, save_figure,
     PDF_FULL, PDF_COL, PDF_HALF, PDF_THIRD,

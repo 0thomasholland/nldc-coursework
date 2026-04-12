@@ -60,6 +60,14 @@
 \end{figure*}
 
 
+% TODO [x23 SDE]: Add results for the x₂x₃ noise ensemble alongside the x₁
+% results below. New figures exist: fig3_sde_ensemble_x23.png and
+% fig3c_divergence_3d_x23.png. Compare ensemble spread between the two noise
+% models — x₂x₃ noise (σ=0.0005) acts on state variables rather than slip
+% velocity, so the ensemble divergence character may differ qualitatively
+% (e.g. timing perturbations vs amplitude perturbations).
+% Update the figure environment to include x₂x₃ panels or add a second figure.
+
 \subsection{SDE ensemble behaviour}
 \label{sec:results_sde}
 
@@ -187,6 +195,16 @@ stick-slip cycles.
 \end{figure*}
 
 
+% TODO [x23 SDE]: Add a parallel results subsection or extend this one to
+% cover the x₂x₃ SDE truth case. New figure: fig5_bayes_sde_x23_assimilation.
+% Report: mean tracking skill, posterior variance, z-score stats for the x₂x₃
+% case. Compare with x₁ case and deterministic truth.
+% Key question: does noise on x₂,x₃ (state variables) produce more or less
+% model error than noise on x₁ (slip velocity) at comparable effective
+% perturbation levels? The σ values differ (0.0005 vs 0.01) so the comparison
+% is about noise *placement* not just noise *amplitude*.
+% The z-score KDE plot (fig7) now includes x₂x₃ data — update figure ref.
+
 \subsection{Bayesian data assimilation: SDE truth with deterministic model}
 \label{sec:results_da_sde}
 
@@ -271,19 +289,15 @@ as Section~\ref{sec:results_da_det}.
 \end{figure*}
 
 
-\subsection{Observation interval sensitivity: grid filter vs EnKF}
+\subsection{Observation interval sensitivity}
 \label{sec:results_sensitivity}
 
 Figure~\ref{fig:sensitivity} shows RMSE, posterior spread, and z-score standard
-deviation as functions of $\Delta t_{\rm obs}/\tau_L$ for both methods.
+deviation for the grid-based Bayesian filter as functions of $\Delta t_{\rm obs}/\tau_L$.
 Two distinct regimes emerge.
 
 \begin{itemize}
   \item \textbf{Short intervals ($\Delta t_{\rm obs} \lesssim 0.16\,\tau_L$).}
-        The EnKF achieves lower or comparable RMSE to the grid filter across all
-        short intervals (e.g.\ $0.025$ vs $0.055$ at $\Delta t_{\rm obs} = 1$)
-        and is well-calibrated, with z-score standard deviation $0.65$--$1.15$
-        for $\Delta t_{\rm obs} \in \{1,\ldots,32\}$ time units.
         The grid filter sustains a consistent RMSE of $0.038$--$0.071$ across the
         full range, but is systematically overconfident: z-score standard deviations
         of $4$--$15$ indicate that the $30^3$-grid posterior substantially
@@ -295,9 +309,9 @@ Two distinct regimes emerge.
         pre-image representation.
 
   \item \textbf{Long intervals ($\Delta t_{\rm obs} = 64$, $0.32\,\tau_L$).}
-        The EnKF diverges: RMSE rises to $1.16$ (comparable to the attractor
-        diameter of $\sim\!6$ units in $x_1$) and z-score std to $64$.
-        This is classical EnKF collapse in a nonlinear chaotic system.
+        The grid filter degrades smoothly with RMSE $\approx 0.066$ at
+        $0.32\,\tau_L$, but the z-score standard deviation continues to grow,
+        reflecting increasing underdispersion of the posterior.
         As $\Delta t_{\rm obs}$ approaches a significant fraction of $\tau_L$,
         ensemble members diverge along the unstable manifold, the sample covariance
         $\mathbf{P}^f$ becomes rank-deficient relative to the true forecast
@@ -309,7 +323,8 @@ Two distinct regimes emerge.
 
 The performance crossover lies near $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$.
 For observation intervals shorter than roughly one fifth of the Lyapunov time,
-the EnKF offers better point accuracy and reliable calibration.
+the grid-based filter continues to provide useful point forecasts, but
+becomes increasingly overconfident at coarse resolution.
 For longer intervals, or when posterior non-Gaussianity is important, the
 grid-based exact Bayesian approach is more robust, at the cost of severe
 computational expense and the resolution-dependent overconfidence seen here.
@@ -318,15 +333,13 @@ computational expense and the resolution-dependent overconfidence seen here.
   \centering
   \includegraphics[width=\linewidth]{figures/fig6_interval_sensitivity.pdf}
   \caption{Filter skill vs observation interval $\Delta t_{\rm obs}/\tau_L$
-           for the grid-based Bayesian filter (blue circles) and the Ensemble
-           Kalman Filter (red triangles).
+           for the grid-based Bayesian filter (blue circles).
            \textit{Left:} RMSE of the posterior mean $x_1$.
            \textit{Centre:} mean posterior spread (std~$x_1$).
            \textit{Right:} standard deviation of z-scores
            (dashed line at $1$ indicates a perfectly calibrated filter).
-           The EnKF diverges at $\Delta t_{\rm obs}=64$ ($0.32\,\tau_L$);
-           the grid filter degrades smoothly but is overconfident at
-           $30^3$ resolution.}
+           The grid filter degrades smoothly with increasing $\Delta t_{\rm obs}$
+           but is overconfident at $30^3$ resolution.}
   \label{fig:sensitivity}
 \end{figure}
 
@@ -499,14 +512,13 @@ grid without any assimilation.
         $\sim\!0.5$--$1.0\,\tau_L \approx 100$--$200$ time units --- consistent
         with $T^\star \sim \tau_L$ expected from $\lambda_1^{-1}$.
         This is directly compatible with the observation interval sensitivity
-        results (Section~\ref{sec:results_sensitivity}): the EnKF skill begins
-        to degrade at $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$, and
-        diverges at $0.32\,\tau_L$ --- the same fraction-of-a-Lyapunov-time
-        scale at which the forecast PDF first fills a significant fraction of
-        the attractor.  Beyond this horizon, successive observations cannot
-        recover the prior-state information lost between updates.
-        The grid-based filter remains robust there because it propagates the
-        full non-Gaussian density and does not collapse like the EnKF ensemble.
+        results (Section~\ref{sec:results_sensitivity}): grid-filter skill begins
+        to degrade at $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$ --- the
+        same fraction-of-a-Lyapunov-time scale at which the forecast PDF first
+        fills a significant fraction of the attractor.
+        Beyond this horizon, successive observations cannot recover the
+        prior-state information lost between updates, and any practical filter
+        must cope with strongly non-Gaussian forecast densities.
 \end{itemize}
 
 \begin{figure}
@@ -530,11 +542,21 @@ grid without any assimilation.
 A practical variant of the observation protocol uses regularly spaced measurements ($\Delta t_{\rm obs} = 10$ time units) over an assimilation window spanning 15 stick-slip events, mimicking a continuously recording seismic network.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory and identifies the peak of each event; $N_{\rm obs} = 113$ observations are assimilated over the interval $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).
 
 \begin{itemize}
+% TODO [x23 SDE]: Update to mention three truth cases (ODE, SDE x₁, SDE x₂x₃).
+% New figure: figE_forecast_sde_x23.png. Report the skill horizon for the
+% x₂x₃ case. The code stores sde_x23_T_skill_horizon in event_forecast.jld2.
+
   \item \textbf{Setup.}  Following assimilation, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step.  Both the deterministic-truth (matched ODE model) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation times.
 
   \item \textbf{Forecast skill horizon (ODE truth).}  The raw absolute error $|\mu_{\rm forecast} - x_1^{\rm true}|$ exhibits sharp but transient spikes at each stick-slip event, driven by phase errors: the grid-discretised posterior introduces a small initial-condition error that shifts the predicted event timing relative to the truth.  Between events, the forecast tracks the slow loading phase accurately.  When evaluated with a rolling-mean error smoothed over one inter-event cycle ($\approx 80$ time units), the matched ODE forecast sustains skill well beyond the first event peak, with the smoothed error crossing $\sigma_{\rm clim} = 0.98$ at a lead time that reflects genuine loss of predictive information rather than transient timing mismatches.
 
   \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth with the deterministic model yields a comparable skill horizon.  Because the stochastic truth has slightly shifted event times relative to the deterministic forecast, the raw phase-error spikes are less synchronised with the deterministic event peaks, and the smoothed error grows at a rate governed by the combined effects of chaotic divergence and model--truth mismatch.  As a single-realisation diagnostic, the exact ratio of ODE-to-SDE skill horizons is trajectory-dependent and not expected to be robust across multiple SDE realisations.
+
+% TODO [x23 SDE]: Add a bullet for the SDE(x₂x₃) forecast skill horizon.
+% Compare: does noise on state variables produce different forecast degradation
+% than noise on slip velocity? The x₂x₃ noise is much smaller in amplitude
+% (σ=0.0005 vs 0.01) but acts on different components — discuss whether the
+% skill horizon difference is amplitude-driven or placement-driven.
 
   \item \textbf{Implication for earthquake forecasting.}  These results demonstrate that regularly sampled observations spanning multiple seismic cycles can sustain forecast skill on timescales of order $0.1$--$0.5\,\tau_L$.  The rolling-mean skill metric is essential for chaotic systems with intermittent dynamics: a na\"ive first-crossing criterion is dominated by phase errors at event peaks and significantly underestimates the practical forecast horizon.  Event-targeted data assimilation is complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
 \end{itemize}

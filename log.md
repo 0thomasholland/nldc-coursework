@@ -1,8 +1,8 @@
 Exsisting work:
-- Van Dinther et al. 2019 and Kowalczyk et al. 2023: apply EnKF to rate and state frinction systems, but sue perfect model experiments and Gaussina posterior approxiamtions
+- Van Dinther et al. 2019 and Kowalczyk et al. 2023: apply EnKF to rate-and-state friction systems, but use perfect-model experiments and Gaussian posterior approximations
 - Kaveh, Avouac & Stuart (2025): machine-learned reduced-order model with EnKF for chaotic earthquake sequences, again assuming Gaussian statistics
-- broader DA literature has identified non-Gaussian posteriors as a problem for EnKF in seismic cycle transitions, motivating mixture and particle flow filters, but these are still ensemble-based approximations
-- Grid-based exact Bayesian methods (e.g. GBEES) exist in the signal processing literature but have not been applied to rate-and-state friction systems
+- The broader DA literature has identified non-Gaussian posteriors as a problem for EnKF in seismic cycle transitions, motivating mixture and particle-flow filters, but these are still ensemble-based approximations
+- Grid-based exact Bayesian methods (e.g. GBEES) exist in the signal-processing literature but have not been applied to rate-and-state friction systems; in this project we therefore focused solely on the grid-based approach, leaving EnKF-style ensemble methods as future work
 
 
 What i am doing differently:
@@ -57,4 +57,12 @@ What i am doing differently:
 - Fixed a subtle bug in the Jacobian implementation where `beta1` was used instead of `beta2` in the `x3` equation.
 - Resolved trajectory divergence/overflow issues by fixing a right-hand side sign error, switching integration to DOP853 with tight tolerances, and correcting an off-by-one error in the Kaplan-Yorke formula.
 - Achieved first confirmed working run with a Lyapunov spectrum of approximately `[0.008, -0.003, -0.087]`.
+
+## 2026-04-12
+- Removed the EnKF implementation and its usage from the codebase to align with the final project scope (grid-based Bayesian filter only).
+- Simplified the observation-interval sensitivity experiment (`compute_7_interval_sensitivity.jl`) to report only grid-based metrics (RMSE, spread, z-score std, and skill) across Δt_obs / τ_L, and updated the summary output.
+- Updated shared parameters to remove ensemble-specific settings and seeds, keeping only those needed for the deterministic/SDE grid-based experiments.
+- Streamlined the interval-sensitivity plotting function to a grid-only figure, and updated the figure title and caption text to remove EnKF comparisons.
+- Re-enabled the event forecast comparison figure in the main plotting script and regenerated the corresponding figure assets for the report.
+- Revised discussion, methods, results, and conclusion sections in the manuscript to match the final scope (grid-based Bayes only, EnKF as future work) and refreshed associated figures to reflect the updated analysis.
 - Investigated the Theiler window concept, marking the start of Practical 2 work.

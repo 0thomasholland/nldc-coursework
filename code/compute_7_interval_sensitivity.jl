@@ -1,5 +1,5 @@
 """
-Section 8: Observation interval sensitivity — grid filter + EnKF across 7 intervals.
+Section 8: Observation interval sensitivity — grid filter across 7 intervals.
 
 Requires: data/deterministic.jld2
 Produces: data/interval_sensitivity.jld2
@@ -56,10 +56,6 @@ grid_rmse = fill(NaN, n_vals_is)
 grid_spread = fill(NaN, n_vals_is)
 grid_zstd = fill(NaN, n_vals_is)
 grid_skill = fill(NaN, n_vals_is)
-enkf_rmse = fill(NaN, n_vals_is)
-enkf_spread = fill(NaN, n_vals_is)
-enkf_zstd = fill(NaN, n_vals_is)
-enkf_rank = fill(NaN, n_vals_is)
 
 prog_is = Progress(n_vals_is, 1, "  Interval sensitivity: ")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
@@ -115,44 +111,22 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         println("    [Grid] RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))")
     end
 
-    # ── Ensemble Kalman Filter ──
-    rng_enkf = Random.MersenneTwister(RNG_SEED_INTERVAL_ENKF_BASE + idt)
-    ensemble = init_ensemble([0.0, 0.0, 0.0], σ_PRIOR, N_ENSEMBLE; rng=rng_enkf)
 
-    e_mean_x1 = Float64[]
-    e_std_x1 = Float64[]
-    e_rank = Float64[]
 
-    for n in 1:N_OBS_IS
-        enkf_predict!(ensemble, p, dt_obs; abstol=1e-8, reltol=1e-8)
-        enkf_analysis!(ensemble, y_obs_is[n], σ_OBS; rng=rng_enkf)
-        μ_e, σ²_e = ensemble_mean_var(ensemble)
-        push!(e_mean_x1, μ_e[1])
-        push!(e_std_x1, sqrt(max(σ²_e[1], 1e-30)))
-        push!(e_rank, enkf_rank_fraction(ensemble, x_true_obs_is[:, n]))
-    end
-
-    z_enkf = (x_true_obs_is[1, :] .- e_mean_x1) ./ e_std_x1
-    enkf_rmse[idt] = sqrt(mean((e_mean_x1 .- x_true_obs_is[1, :]) .^ 2))
-    enkf_spread[idt] = mean(e_std_x1)
-    enkf_zstd[idt] = std(z_enkf)
-    enkf_rank[idt] = mean(e_rank)
-    println("    [EnKF] RMSE=$(round(enkf_rmse[idt],digits=4))  spread=$(round(enkf_spread[idt],digits=4))  z-std=$(round(enkf_zstd[idt],digits=4))")
+    # We only compute grid-based metrics in this configuration.
     next!(prog_is)
 end
 
 jldsave(joinpath(DATA_DIR, "interval_sensitivity.jld2");
     dt_obs_values=DT_OBS_VALUES, tau_L=τ_L,
-    grid_rmse, grid_spread, grid_zstd, grid_skill,
-    enkf_rmse, enkf_spread, enkf_zstd, enkf_rank)
+    grid_rmse, grid_spread, grid_zstd, grid_skill)
 println("  Saved interval_sensitivity.jld2")
 
 # Summary table
 println("\n── Interval Sensitivity Summary ──")
-println("  dt_obs  dt/τL     Grid RMSE  EnKF RMSE")
+println("  dt_obs  dt/τL     Grid RMSE")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     ratio = round(dt_obs / τ_L, sigdigits=3)
     gr = isnan(grid_rmse[idt]) ? "  NaN    " : lpad(round(grid_rmse[idt], digits=4), 9)
-    er = lpad(round(enkf_rmse[idt], digits=4), 9)
-    println("  $dt_obs\t$ratio\t$gr  $er")
+    println("  $dt_obs\t$ratio\t$gr")
 end

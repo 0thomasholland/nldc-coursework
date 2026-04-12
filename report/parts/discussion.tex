@@ -1,4 +1,13 @@
 
+% TODO [x23 SDE]: Update this subsection to discuss both noise models.
+% Compare model-error signatures: x₁ noise (σ=0.01, observational-like) vs
+% x₂x₃ noise (σ=0.0005, stress perturbation on state variables).
+% Discuss whether noise *placement* matters more than noise *amplitude* for
+% filter performance. The x₂x₃ case tests a more physically motivated noise
+% model (Gualandi et al. experiment b724) — does the filter degrade differently
+% when model error acts on unobserved state components (x₂,x₃) vs the
+% observed component (x₁)?
+
 \subsection{Model error and filter skill}
 
 The key finding from Sections~3 and~4 is that deterministic model error, while modest in effect on posterior variance ($+31\%$), drives a measurable increase in tracking-skill bias: the mean posterior quantile shifts from $0.629$ (deterministic truth) to $0.707$ (SDE truth), 8 percentage points further from the ideal $0.5$. This additional bias accumulates during the forecast (prediction step) of each assimilation cycle: stochastic increments between observations are not represented by the deterministic flow, causing the prior PDF to systematically underestimate the true state. Despite this, the filter remains reasonably well-calibrated; the posterior z-score distribution broadens under SDE truth but does not diverge systematically. This suggests that the Bayesian update step is robust enough to partially compensate for prior misspecification when observations are sufficiently informative (relative observation noise $\sigma_{\rm obs} = 0.05$ vs prior spread $\sigma_{\rm prior} = 1.5$).
@@ -10,6 +19,12 @@ The event-forecasting extension (Section~\ref{sec:results_event_forecast}) shows
 Both deterministic and SDE reanalysis results (Section~\ref{sec:results_da_det} and~\ref{sec:results_da_sde}) exhibit failure despite theoretically valid backward flow integration. The reanalysis PDFs are fragmented and displaced from the true initial state. This is not primarily a model-error symptom (the deterministic case exhibits similar breakdown), but rather a consequence of finite grid resolution: 160 time units of backward integration disperses mass onto grid nodes whose pre-images fall outside the bounded domain, causing density leakage. This sets a practical reanalysis horizon of $\sim 0.5\tau_L$ for a $50^3$ grid in this system; recovery of initial-state uncertainty requires higher resolution or higher-order interpolation schemes (e.g., B-splines) not implemented here.
 
 The inverse relationship between grid resolution and posterior precision is seen in Section~\ref{sec:results_sensitivity}, where the coarser $30^3$ filter shows z-score standard deviations 4-15 times larger than the nominal $\mathcal{N}(0,1)$ expectation, indicating severe overconfidence. This is a known limitation of grid methods for chaotic systems: as grid spacing increases, the prior PDF is increasingly compressed between nodes, artificially narrowing the posterior until observations force an update. The $50^3$ experiments avoid this pitfall, confirming that resolution must scale with attractor complexity, a constraint that limits practical application to truly low-dimensional systems.
+
+% TODO [x23 SDE]: Update to reference both noise models. The x₂x₃ case is
+% closer to the Gualandi et al. physical picture (stress perturbations on
+% state variables). Discuss whether the two noise models produce qualitatively
+% different implications for seismic forecasting — e.g. noise on unobserved
+% components may be harder to detect/correct via scalar x₁ observations.
 
 \subsection{Implications for seismic forecasting}
 
