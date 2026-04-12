@@ -4,18 +4,18 @@
 
 """
     plot_interval_sensitivity(dt_obs_vals, tau_L,
-                              grid_rmse, enkf_rmse,
-                              grid_spread, enkf_spread,
-                              grid_zstd, enkf_zstd;
+                              grid_rmse,
+                              grid_spread,
+                              grid_zstd;
                               outpath=nothing) -> Figure
 
-Three-panel figure comparing grid filter vs EnKF as a function of Δt_obs / τ_L.
+Three-panel figure showing grid-based filter metrics as a function of Δt_obs / τ_L.
 """
 function plot_interval_sensitivity(
     dt_obs_vals, tau_L::Real,
-    grid_rmse, enkf_rmse,
-    grid_spread, enkf_spread,
-    grid_zstd, enkf_zstd;
+    grid_rmse,
+    grid_spread,
+    grid_zstd;
     outpath=nothing)
 
     x = [dt / tau_L for dt in dt_obs_vals]   # normalised observation intervals
@@ -23,12 +23,12 @@ function plot_interval_sensitivity(
     fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 480 / 1400, 120))), fontsize=FONT_SIZE)
 
     panel_defs = [
-        (1, "RMSE x₁", grid_rmse, enkf_rmse, false),
-        (2, "Posterior spread x₁", grid_spread, enkf_spread, false),
-        (3, "z-score std", grid_zstd, enkf_zstd, true),
+        (1, "RMSE x₁", grid_rmse, false),
+        (2, "Posterior spread x₁", grid_spread, false),
+        (3, "z-score std", grid_zstd, true),
     ]
 
-    for (col, ylabel, g_y, e_y, add_ref) in panel_defs
+    for (col, ylabel, g_y, add_ref) in panel_defs
         ax = Axis(fig[1, col];
             xlabel="Δtobs / τL",
             ylabel=ylabel,
@@ -36,7 +36,6 @@ function plot_interval_sensitivity(
             xticks=(x, ["$(round(v, sigdigits=2))" for v in x]))
 
         g_valid = .!isnan.(g_y)
-        e_valid = .!isnan.(e_y)
 
         if any(g_valid)
             lines!(ax, x[g_valid], g_y[g_valid];
@@ -44,14 +43,6 @@ function plot_interval_sensitivity(
             scatter!(ax, x[g_valid], g_y[g_valid];
                 color=:royalblue, markersize=10, marker=:circle,
                 label="Grid Bayes")
-        end
-
-        if any(e_valid)
-            lines!(ax, x[e_valid], e_y[e_valid];
-                color=:crimson, linewidth=2)
-            scatter!(ax, x[e_valid], e_y[e_valid];
-                color=:crimson, markersize=10, marker=:utriangle,
-                label="EnKF")
         end
 
         if add_ref
@@ -67,7 +58,7 @@ function plot_interval_sensitivity(
     end
 
     Label(fig[0, :];
-        text="Grid-based Bayes vs EnKF: filter skill vs observation interval",
+        text="Grid-based Bayes: filter skill vs observation interval",
         fontsize=FONT_SIZE + 1, halign=:center)
 
     isnothing(outpath) || save_figure(fig, outpath)

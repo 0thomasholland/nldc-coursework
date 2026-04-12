@@ -464,12 +464,12 @@ let data_file = joinpath(DATA_DIR, "event_forecast.jld2")
     all_horizons = [ode.T_skill_horizon, sde.T_skill_horizon]
     !isnothing(sde_x23) && push!(all_horizons, sde_x23.T_skill_horizon)
 
-    # plot_event_forecast_comparison(
-    #     ode, sde, event_times, future_event_times, σ_climate;
-    #     sde_x23_data=sde_x23,
-    #     outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
-    #     max_lead_time=maximum(all_horizons))
-    # println("  Saved figE_forecast_comparison")
+    plot_event_forecast_comparison(
+        ode, sde, event_times, future_event_times, σ_climate;
+        sde_x23_data=sde_x23,
+        outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
+        max_lead_time=maximum(all_horizons))
+    println("  Saved figE_forecast_comparison")
 
     # plot_forecast_skill_horizon(
     #     ode.T_skill_horizon, sde.T_skill_horizon, lyapunov_time;
@@ -525,9 +525,9 @@ end
 #     d = jldopen(data_file, "r")
 #     plot_interval_sensitivity(
 #         d["dt_obs_values"], d["tau_L"],
-#         d["grid_rmse"], d["enkf_rmse"],
-#         d["grid_spread"], d["enkf_spread"],
-#         d["grid_zstd"], d["enkf_zstd"];
+#         d["grid_rmse"],
+#         d["grid_spread"],
+#         d["grid_zstd"];
 #         outpath=joinpath(FIGURES_DIR, "fig6_interval_sensitivity.png"))
 #     println("  Saved fig6_interval_sensitivity")
 #     close(d)

@@ -9,13 +9,12 @@ const WARMUP_IDX = 200                # skip first 200 post-transient steps
 const ν_RAD = 0.001              # radiation damping for SDE runs
 const σ_SDE = 0.01               # SDE noise amplitude on x₁ (Gualandi et al.)
 const σ_SDE_X23 = 0.0005         # SDE noise amplitude on x₂,x₃ — half of 0.05% (Gualandi et al.)
-const NOISE_RATIO_X23 = 2/3      # σ₃/σ₂ ratio: shear(0.004)/normal(0.006) from experiment b724
+const NOISE_RATIO_X23 = 2 / 3      # σ₃/σ₂ ratio: shear(0.004)/normal(0.006) from experiment b724
 
 # ── Shared filter settings ──
 const σ_OBS = 0.05               # observation noise std
 const σ_PRIOR = 1.5                # prior std
 const N_SUBSTEPS = 10                 # prediction sub-steps per observation interval
-const N_ENSEMBLE = 200                # ensemble size (SDE analysis + EnKF)
 
 # ── Shared RNG seeds ──
 const RNG_SEED_SDE_ANALYSIS_BASE = 10_000
@@ -27,7 +26,6 @@ const RNG_SEED_BAYES_SDE_X23 = 456
 const RNG_SEED_EVENT_FC = 123
 const RNG_SEED_EVENT_OBS = 42
 const RNG_SEED_INTERVAL_OBS_BASE = 42
-const RNG_SEED_INTERVAL_ENKF_BASE = 1000
 
 # ── Grid resolutions ──
 const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
