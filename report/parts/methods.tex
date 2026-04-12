@@ -5,7 +5,7 @@
 \subsection{Deterministic spring-slider system}
 \label{sec:methods_det}
 
-The two-state-variable quasi-static spring-slider is governed by three coupled ODEs in the logarithmic slip-velocity and state variables $[x_1, x_2, x_3]$:
+The two-state-variable quasi-static spring-slider from \citet{beckerDeterministicChaosTwo2000} is governed by three coupled ODEs in the logarithmic slip-velocity and state variables $[x_1, x_2, x_3]$:
 
 \begin{align}
 \dot{x}_1 &= -\kappa(e^{x_1}-v_0) + e^{x_1}\bigl[x_1(\beta_1-1)+x_2-x_3\bigr] \nonumber\\
@@ -14,15 +14,15 @@ The two-state-variable quasi-static spring-slider is governed by three coupled O
 \dot{x}_3 &= -\rho e^{x_1}(\beta_2 x_1+x_3). \label{eq:ode3}
 \end{align}
 
-\begin{itemize}
-  \item \textbf{Parameters.} Following \citet{beckerDeterministicChaosTwo2000} and Gualandi (course notes), we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, and $\kappa' = 0.8544$ (yielding the physical stiffness $\kappa$ via the two critical stiffness values $\kappa_{\rm cr}^{(1)}=\beta_1-1$ and $\kappa_{\rm cr}^{(2)}$); $v_0=1$.
+Following the results of \citet{beckerDeterministicChaosTwo2000} and guidance from \citet{course notes}, throughout this report we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, $v_0=1$ and $\kappa' = 0.8544$. Numerical integration is done using the Vern9 (TKTK CITE) algorithm within \texttt{DifferentialEquations.jl} (TKTK CITE) (with absolute and relative tolerances $10^{-10}$) from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient startup.
 
-  \item \textbf{Integration.} The system is integrated in Julia using \texttt{DifferentialEquations.jl} with the Vern9 adaptive solver (absolute and relative tolerances $10^{-10}$) from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient.
+The Lyapunov exponents are found with an implementation of the Benettin's algorithm \cite{benettinLyapunovCharacteristicExponents1980} via QR re-orthonormalisation.
 
-  \item \textbf{Lyapunov spectrum.} The three Lyapunov exponents are computed by co-integrating the $3\times3$ tangent frame $Q$ alongside the trajectory \cite{benettinLyapunovCharacteristicExponents1980}.  $Q$ is QR re-orthonormalised every 1 time unit post-transient; the exponents are accumulated as $\lambda_i = \sum_k \log|R_{ii}^{(k)}| / T$. The Kaplan--Yorke dimension follows from the ordered spectrum: $D_{\rm KY} = j + \sum_{i=1}^{j}\lambda_i / |\lambda_{j+1}|$.
 
-  \item \textbf{Correlation dimension.} The Grassberger--Procaccia algorithm \cite{grassbergerMeasuringStrangenessStrange1983} is applied to a subsampled post-transient trajectory ($n=5000$ points).  The correlation integral $C(\varepsilon)$ is computed with and without a Theiler window (set from the first zero-crossing of the autocorrelation of $x_1$) to exclude temporally correlated pairs.  The dimension $d_2$ is estimated as the slope of $\log_{10}C$ vs $\log_{10}\varepsilon$ in the middle 50\% of the log--log scaling region.
-\end{itemize}
+\textbf{Lyapunov spectrum.} The three Lyapunov exponents are computed by co-integrating the $3\times3$ tangent frame $Q$ alongside the trajectory \cite{benettinLyapunovCharacteristicExponents1980}.  $Q$ is QR re-orthonormalised every 1 time unit post-transient; the exponents are accumulated as $\lambda_i = \sum_k \log|R_{ii}^{(k)}| / T$. The Kaplan--Yorke dimension follows from the ordered spectrum: $D_{\rm KY} = j + \sum_{i=1}^{j}\lambda_i / |\lambda_{j+1}|$.
+
+\textbf{Correlation dimension.} The Grassberger--Procaccia algorithm \cite{grassbergerMeasuringStrangenessStrange1983} is applied to a subsampled post-transient trajectory ($n=5000$ points).  The correlation integral $C(\varepsilon)$ is computed with and without a Theiler window (set from the first zero-crossing of the autocorrelation of $x_1$) to exclude temporally correlated pairs.  The dimension $d_2$ is estimated as the slope of $\log_{10}C$ vs $\log_{10}\varepsilon$ in the middle 50\% of the log--log scaling region.
+
 
 
 \subsection{Stochastic extension}
