@@ -31,36 +31,8 @@ The Kaplan-Yorke dimension is found to be $D_{\rm KY} = 2.058$, indicating a wea
 The post-transient trajectory produces 44 events over 3600 time units (mean inter-event interval 80.4 time units). Slip events appear as large-amplitude upward spikes in $x_1$ (log slip velocity), separated by slow inter-seismic creep during which $x_1$ decays quasi-monotonically (Fig.~\ref{fig:deterministic_group}).
 
 
-
-
-% TODO [x23 SDE]: Add results for the x₂x₃ noise ensemble alongside the x₁
-% results below. New figures exist: fig3_sde_ensemble_x23.png and
-% fig3c_divergence_3d_x23.png. Compare ensemble spread between the two noise
-% models — x₂x₃ noise (σ=0.0005) acts on state variables rather than slip
-% velocity, so the ensemble divergence character may differ qualitatively
-% (e.g. timing perturbations vs amplitude perturbations).
-% Update the figure environment to include x₂x₃ panels or add a second figure.
-
 \subsection{SDE ensemble behaviour}
 \label{sec:results_sde}
-
-For the additivie noise on $x_1$, standard deviation of $x_1$ across the 200-member ensemble over $t \in [400, 800]$ increases with noise amplitude: $\bar\sigma(x_1) = 0.44$ at $\sigma = 5\times10^{-3}$, $0.73$ at $\sigma = 10^{-2}$, and $0.82$ at $\sigma = 2\times10^{-2}$. At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the deterministic trajectory over the full 400 time-unit window; at $\sigma = 10^{-2}$ the members diverge visibly within a few inter-seismic phases (Fig.~\ref{fig:sde_ensemble_sub}).
-
-
-
-\begin{itemize}
-  \item \textbf{Recurrence statistics.}  The inter-event-interval histogram
-        (pooled across all ensemble members) is sharply peaked near the
-        deterministic mean ($\sim\!80$ time units) for all three noise levels
-        (Fig.~\ref{fig:recurrence}).
-        At $\sigma = 2\times10^{-2}$ a secondary population of short intervals
-        ($\sim\!30$ time units) emerges, corresponding to closely-spaced double
-        events triggered by stochastic excursions, together with a tail of long
-        intervals exceeding 100 time units where noise has temporarily suppressed
-        an event.  Both effects are absent at $\sigma = 5\times10^{-3}$,
-        confirming the noise-amplitude threshold for qualitative changes in
-        recurrence behaviour lies between these two values.
-\end{itemize}
 
 \begin{figure*}
   \centering
@@ -93,62 +65,16 @@ For the additivie noise on $x_1$, standard deviation of $x_1$ across the 200-mem
   \label{fig:sde_group}
 \end{figure*}
 
+For the additivie noise on $x_1$, standard deviation of $x_1$ across the 200-member ensemble over $t \in [400, 800]$ increases with noise amplitude: $\bar\sigma(x_1) = 0.44$ at $\sigma = 5\times10^{-3}$, $0.73$ at $\sigma = 10^{-2}$, and $0.82$ at $\sigma = 2\times10^{-2}$. At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the deterministic trajectory over the full 400 time-unit window; at $\sigma = 10^{-2}$ the members diverge visibly within a few inter-seismic phases (Fig.~\ref{fig:sde_ensemble_sub}). Qualitivly, the event recurrnce time grouping decreases as the noise levels increase, with $\sigma = 5\times10^{-3}$ having groupings for four to five events compared to $\sigma = 2\times10^{-2}$ loosing a clear group after the second event.
+
+For additive noise on $x_2$ and $x_3$, the ensemble spread in $x_1$ is markedly larger than for equivalent noise on $x_1$ alone: $\bar\sigma(x_1) = 0.85$ at $\sigma = 5\times10^{-3}$, $0.90$ at $\sigma = 10^{-2}$, and $0.94$ at $\sigma = 2\times10^{-2}$. The spread saturates rapidly with noise amplitude, with even the lowest noise level producing a spread comparable to the highest-amplitude $x_1$-noise case. This suggests that slow-variable perturbations on $x_2$ and $x_3$ project efficiently onto the slip-velocity component, making the system's chaotic phase more sensitive to model error in these variables.
+
+
+
 
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:results_da_det}
 
-The assimilation is run over 40 observations spaced $\Delta t_{\rm obs} = 4$ time units
-($\approx 0.02\,\tau_L$) from $t = 419.4$ to $t = 579.4$, spanning two full
-stick-slip cycles.
-
-\begin{itemize}
-  \item \textbf{Rapid collapse of the prior.}  Starting from an uninformative
-        Gaussian $\mathcal{N}(\mathbf{0},1.5^2 I)$, the prior marginal on $x_1$
-        has mean $2.47$ and standard deviation $1.14$ at the first observation time
-        --- far from the true state ($x_1 = -0.54$).  The analysis step
-        immediately collapses the posterior to mean $-0.49$ with std $0.039$,
-        a 30-fold reduction in uncertainty.  This large single-step correction
-        reflects the highly informative observations ($\sigma_{\rm obs} = 0.05$)
-        relative to the broad initial prior (Fig.~\ref{fig:snapshots_det}).
-
-  \item \textbf{Periodic loss of prior precision near slip events.}  The prior
-        standard deviation is $\sim\!0.13$--$0.18$ during inter-seismic phases
-        but spikes dramatically at observations near stick-slip events: std $= 1.47$
-        at obs~12, $0.95$ at obs~22, and $1.36$ at obs~32 (each roughly 80 time
-        units apart, matching the mean recurrence interval).  During a slip event
-        the chaotic flow stretches and folds the probability density across the
-        attractor, temporarily dispersing the prior.  The analysis step recovers
-        the posterior to std $\approx 0.04$--$0.06$ at each step regardless, because
-        the observation precision is sufficient to re-anchor the density.
-
-  \item \textbf{Overall tracking skill.}  The mean tracking skill (fraction of
-        posterior probability mass below the density at the true state) across all
-        40 observations is $0.629$, indicating that on average the true state lies
-        in the high-probability region of the posterior ($q > 0.5$).  Skill is
-        highly variable: values range from near unity (e.g.\ obs 3, $q = 0.920$;
-        obs 2, $q = 0.800$) to near zero (obs 10, $q = 0.092$; obs 40,
-        $q = 0.097$), with no clear trend in time.
-
-  \item \textbf{Posterior z-score calibration.}  The 40 posterior z-scores have
-        mean $-0.15$ and standard deviation $0.97$, closely matching $\mathcal{N}(0,1)$.
-        The filter is therefore well-calibrated: the posterior standard deviations
-        ($\sim\!0.03$--$0.06$) are consistent with the actual forecast errors.
-        The prior z-scores are left-biased (mean $-0.83$), reflecting the systematic
-        tendency of the prior mean to overestimate $x_1$ because the uninformative
-        starting distribution is centred at zero while the attractor spends most
-        time at negative $x_1$ values.
-
-  \item \textbf{Reanalysis.}  Pushing the final posterior backward by
-        $T_{\rm back} = 160$ time units ($0.80\,\tau_L$) yields a reanalysis
-        mean of $x_1 = -0.699$ with std $0.605$, compared to the true initial state
-        $x_1 = -0.980$.  The reanalysis PDF is highly oscillatory and multi-peaked
-        (Fig.~\ref{fig:reanalysis_det}), bearing limited resemblance to the prior
-        and failing to accurately recover the true initial condition.  This failure, despite
-        theoretically valid backward deterministic integration, reflects the practical
-        limitations of the finite-resolution grid: 160 time units of backward
-        integration maps most grid points to pre-images outside the grid boundary,
-        causing progressive density leakage and numerical fragmentation of the PDF.
-\end{itemize}
 
 \begin{figure*}
   \centering
@@ -156,19 +82,19 @@ stick-slip cycles.
     \centering
     \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation.pdf}
     \caption{}
-    \label{fig:snapshots_det_sub}
+    \label{fig:det_ass}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.48\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation.pdf}
     \caption{}
-    \label{fig:snapshots_sde_x1_sub}
+    \label{fig:sde_x1_ass}
   \end{subfigure}\\
   \begin{subfigure}[b]{0.48\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation.pdf}
     \caption{}
-    \label{fig:snapshots_sde_x23_sub}
+    \label{fig:sde_x23_ass}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.48\textwidth}
     \centering
@@ -181,6 +107,12 @@ stick-slip cycles.
   \label{fig:assim_ba_group}
 \end{figure*}
 
+
+The assimilation is run over 40 observations spaced $\Delta t_{\rm obs} = 4$ time units
+($\approx 0.02\,\tau_L$) from $t = 419.4$ to $t = 579.4$, spanning approximatly three full
+stick-slip cycles.
+
+For the ODE case, the filter calibrates well after a few stages (mean tracking skill $= 0.629$). The smoother performs well, constraining the posterior to the true path. However, during larger slip events, there is a loss of tracking with the filter, though the smoother recovers.
 
 % TODO [x23 SDE]: Add a parallel results subsection or extend this one to
 % cover the x₂x₃ SDE truth case. New figure: fig5_bayes_sde_x23_assimilation.
@@ -199,97 +131,16 @@ Truth data are generated by a single SDE realisation at $\sigma_{\rm SDE} = 0.01
 integrated from the same initial condition using the same observation protocol
 as Section~\ref{sec:results_da_det}.
 
-\begin{itemize}
-  \item \textbf{Tracking skill: measurable degradation under model mismatch.}
-        The mean tracking skill with SDE truth is $0.707$, compared to $0.629$
-        in the deterministic-truth experiment --- 8 percentage points further
-        from the ideal value of $0.5$, indicating greater systematic bias
-        when the forward model neglects stochastic forcing.  The two skill
-        time series are similarly scattered with no systematic offset
-        (Fig.~\ref{fig:tracking_skill}).
-        This additional bias reflects that stochastic increments at $\sigma_{\rm SDE} = 0.01$
-        shift the true state relative to the deterministic prior between observations,
-        which the forward model cannot represent.
+The mean posterior variance on $x_1$ is $2.56\times10^{-3}$ for the SDE case versus $1.95\times10^{-3}$ for the deterministic case (a 31\% increase). The mean tracking skill rises from $0.629$ (deterministic truth) to $0.685$ (SDE truth), reflecting the broader posterior that better spans the stochastic truth trajectory.
 
-  \item \textbf{Marginally larger posterior variance.}  The mean posterior variance
-        on $x_1$ is $2.56\times10^{-3}$ for the SDE case versus
-        $1.95\times10^{-3}$ for the deterministic case (a 31\% increase).
-        This reflects the additional uncertainty injected by the stochastic forcing
-        between observations, which the deterministic prior cannot fully represent.
+The posterior z-score KDE curves for the two experiments show discernible differences (Fig.~\ref{fig:zscore_kde}), with sample standard deviations of $0.97$ (deterministic truth) and $1.14$ (SDE truth). The SDE experiment exhibits higher variance in z-scores, consistent with the broader posterior caused by unmodeled stochastic forcing. Both posteriors remain reasonably calibrated to $\mathcal{N}(0,1)$, but the SDE case shows some elevatation in the tails, indicating that at some points the tracking falls off, which qualtitivly matches with what is observed at the posteriors (Fig.~\ref{fig:det_ass} comapred with Fig.~\ref{fig:sde_x1_ass}).
 
-  \item \textbf{Z-score distributions.}  The posterior z-score KDE curves for the
-        two experiments show discernible differences (Fig.~\ref{fig:zscore}), with
-        sample standard deviations of $0.97$ (deterministic truth) and $1.14$
-        (SDE truth).  The SDE experiment exhibits higher variance in z-scores,
-        consistent with the broader posterior caused by unmodeled stochastic forcing.
-        Both posteriors remain reasonably calibrated to $\mathcal{N}(0,1)$, but
-        the SDE case shows elevated tails, indicating that the deterministic forward model
-        systematically underestimates uncertainty at this observation frequency.
-        Both prior z-score distributions are similarly left-biased
-        (mean $\approx -0.83$), reflecting the same systematic tendency noted
-        in Section~\ref{sec:results_da_det}.
-
-  \item \textbf{Reanalysis failure.}  The SDE reanalysis posterior has mean
-        $x_1 = -0.040$, displaced by 0.94 units from the true initial state
-        ($x_1 = -0.980$), and is similarly fragmented in structure
-        (Fig.~\ref{fig:reanalysis_sde}).
-        As expected from the non-invertibility of the SDE path, the deterministic
-        backward model cannot recover the stochastic increments accumulated along
-        the true trajectory.  However, the analogous failure of the
-        deterministic-truth reanalysis (Section~\ref{sec:results_da_det}) shows
-        that in this system the breakdown is dominated by the finite-grid numerical
-        degradation over long backward integration windows, rather than by model
-        error alone. The SDE reanalysis is slightly closer to zero than the
-        deterministic case, suggesting marginal additional benefit from the
-        structure of the posterior, but both are substantially far from the truth.
-\end{itemize}
-
-
-\subsection{Observation interval sensitivity}
-\label{sec:results_sensitivity}
-
-Figure~\ref{fig:sensitivity} shows RMSE, posterior spread, and z-score standard
-deviation for the grid-based Bayesian filter as functions of $\Delta t_{\rm obs}/\tau_L$.
-Two distinct regimes emerge.
-
-\begin{itemize}
-  \item \textbf{Short intervals ($\Delta t_{\rm obs} \lesssim 0.16\,\tau_L$).}
-        The grid filter sustains a consistent RMSE of $0.038$--$0.071$ across the
-        full range, but is systematically overconfident: z-score standard deviations
-        of $4$--$15$ indicate that the $30^3$-grid posterior substantially
-        underestimates forecast uncertainty.
-        This is a resolution artefact: the $50^3$ experiment of
-        Section~\ref{sec:results_da_det} at $\Delta t_{\rm obs} = 4$ yielded
-        z-score std $0.97$, confirming that coarser grids compress the posterior
-        by assigning near-zero probability to regions that lie outside the finer
-        pre-image representation.
-
-  \item \textbf{Long intervals ($\Delta t_{\rm obs} = 64$, $0.32\,\tau_L$).}
-        The grid filter degrades smoothly with RMSE $\approx 0.066$ at
-        $0.32\,\tau_L$, but the z-score standard deviation continues to grow,
-        reflecting increasing underdispersion of the posterior.
-        As $\Delta t_{\rm obs}$ approaches a significant fraction of $\tau_L$,
-        ensemble members diverge along the unstable manifold, the sample covariance
-        $\mathbf{P}^f$ becomes rank-deficient relative to the true forecast
-        uncertainty, and the Kalman gain is computed on an underestimated spread.
-        The grid filter, by contrast, retains RMSE $0.066$ at this interval,
-        remaining robust because the exact density push-forward does not rely
-        on a low-rank covariance approximation.
-\end{itemize}
-
-The performance crossover lies near $\Delta t_{\rm obs}/\tau_L \approx 0.16$--$0.32$.
-For observation intervals shorter than roughly one fifth of the Lyapunov time,
-the grid-based filter continues to provide useful point forecasts, but
-becomes increasingly overconfident at coarse resolution.
-For longer intervals, or when posterior non-Gaussianity is important, the
-grid-based exact Bayesian approach is more robust, at the cost of severe
-computational expense and the resolution-dependent overconfidence seen here.
-
+For the SDE($x_2 x_3$) case, the mean tracking skill is $0.687$, essentially identical to the SDE($x_1$) result ($0.685$), indicating that the filter performance is insensitive to noise placement at these amplitudes.
 
 \subsection{Event-triggered forecasting}
 \label{sec:results_event_forecast}
 
-A practical variant of the observation protocol uses regularly spaced measurements ($\Delta t_{\rm obs} = 10$ time units) over an assimilation window spanning 15 stick-slip events, mimicking a continuously recording seismic network.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory and identifies the peak of each event; $N_{\rm obs} = 113$ observations are assimilated over the interval $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).
+A practical variant of the observation protocol uses regularly spaced measurements ($\Delta t_{\rm obs} = 10$ time units) over an assimilation window spanning 15 stick-slip events, mimicking a continuously recording seismic network.  The assimilation scheme detects local maxima of $x_1 > 2.0$ in the deterministic trajectory and identifies the peak of each event; $N_{\rm obs} = 115$ observations are assimilated over the interval $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).
 
 \begin{itemize}
 % TODO [x23 SDE]: Update to mention three truth cases (ODE, SDE x₁, SDE x₂x₃).
@@ -298,15 +149,11 @@ A practical variant of the observation protocol uses regularly spaced measuremen
 
   \item \textbf{Setup.}  Following assimilation, the filter performs a forward forecast (no further observations) over the next 10 stick-slip events, recording posterior mean, standard deviation, and the probability $P(x_1 > 2.0)$ of ongoing slip at each sub-step.  Both the deterministic-truth (matched ODE model) and SDE-truth (stochastic trajectory with deterministic forward model) experiments are run side by side with identical observation times.
 
-  \item \textbf{Forecast skill horizon (ODE truth).}  The raw absolute error $|\mu_{\rm forecast} - x_1^{\rm true}|$ exhibits sharp but transient spikes at each stick-slip event, driven by phase errors: the grid-discretised posterior introduces a small initial-condition error that shifts the predicted event timing relative to the truth.  Between events, the forecast tracks the slow loading phase accurately.  When evaluated with a rolling-mean error smoothed over one inter-event cycle ($\approx 80$ time units), the matched ODE forecast sustains skill well beyond the first event peak, with the smoothed error crossing $\sigma_{\rm clim} = 0.98$ at a lead time that reflects genuine loss of predictive information rather than transient timing mismatches.
+  \item \textbf{Forecast skill horizon (ODE truth).}  The raw absolute error $|\mu_{\rm forecast} - x_1^{\rm true}|$ exhibits sharp but transient spikes at each stick-slip event, driven by phase errors: the grid-discretised posterior introduces a small initial-condition error that shifts the predicted event timing relative to the truth.  Between events, the forecast tracks the slow loading phase accurately.  When evaluated with a rolling-mean error smoothed over one inter-event cycle ($\approx 80$ time units), the matched ODE forecast sustains skill well beyond the first event peak, with the smoothed error crossing $\sigma_{\rm clim} = 0.98$ at a lead time of $234$ time units ($1.17\,\tau_L$), reflecting genuine loss of predictive information rather than transient timing mismatches.
 
-  \item \textbf{Forecast skill horizon (SDE truth).}  Forecasting against SDE truth with the deterministic model yields a comparable skill horizon.  Because the stochastic truth has slightly shifted event times relative to the deterministic forecast, the raw phase-error spikes are less synchronised with the deterministic event peaks, and the smoothed error grows at a rate governed by the combined effects of chaotic divergence and model--truth mismatch.  As a single-realisation diagnostic, the exact ratio of ODE-to-SDE skill horizons is trajectory-dependent and not expected to be robust across multiple SDE realisations.
+  \item \textbf{Forecast skill horizon (SDE truth, $x_1$ noise).}  Forecasting against SDE($x_1$) truth with the deterministic model yields a skill horizon of $310$ time units ($1.55\,\tau_L$), somewhat longer than the ODE case.  Because the stochastic truth has slightly shifted event times relative to the deterministic forecast, the raw phase-error spikes are less synchronised with the deterministic event peaks, and the smoothed error grows at a rate governed by the combined effects of chaotic divergence and model--truth mismatch.  As a single-realisation diagnostic, the exact ratio of ODE-to-SDE skill horizons is trajectory-dependent and not expected to be robust across multiple SDE realisations.
 
-% TODO [x23 SDE]: Add a bullet for the SDE(x₂x₃) forecast skill horizon.
-% Compare: does noise on state variables produce different forecast degradation
-% than noise on slip velocity? The x₂x₃ noise is much smaller in amplitude
-% (σ=0.0005 vs 0.01) but acts on different components — discuss whether the
-% skill horizon difference is amplitude-driven or placement-driven.
+  \item \textbf{Forecast skill horizon (SDE truth, $x_2 x_3$ noise).}  When truth is generated with noise on $x_2$ and $x_3$ instead of $x_1$, the skill horizon falls to $92$ time units ($0.46\,\tau_L$), substantially shorter than either the ODE or SDE($x_1$) cases.  This suggests that perturbations to the slow-variable components degrade the forecast more severely than comparable perturbations to slip velocity, despite the much smaller noise amplitude ($\sigma = 5\times10^{-4}$ versus $\sigma = 10^{-2}$).
 
   \item \textbf{Implication for earthquake forecasting.}  These results demonstrate that regularly sampled observations spanning multiple seismic cycles can sustain forecast skill on timescales of order $0.1$--$0.5\,\tau_L$.  The rolling-mean skill metric is essential for chaotic systems with intermittent dynamics: a na\"ive first-crossing criterion is dominated by phase errors at event peaks and significantly underestimates the practical forecast horizon.  Event-targeted data assimilation is complementary to the fixed-interval schemes studied in Section~\ref{sec:results_sensitivity}.
 \end{itemize}
