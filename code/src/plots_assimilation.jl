@@ -14,27 +14,33 @@ Both overlay the true trajectory and observation dots.
 function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
     x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
     det_line=nothing, sde_line=nothing, outpath=nothing,
-    truth_color=COLOR_SDE, truth_label="SDE truth")
+    truth_color=COLOR_SDE, truth_label="SDE truth",
+    shared_ylims=nothing)
     n_obs = length(t_obs)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
 
-    # Determine shared y-axis range from probability mass
-    all_mass = vec(sum(hcat(post_marg_history..., smoother_marg_history...), dims=2))
-    threshold = 0.005 * maximum(all_mass)  # 0.5% of peak to find active region
-    active = x1_nodes[all_mass.>threshold]
-    if isempty(active)
-        ylo, yhi = x1_nodes[1], x1_nodes[end]
+    # Use shared y-limits if provided, otherwise compute from probability mass
+    if !isnothing(shared_ylims)
+        ylo, yhi = shared_ylims
     else
-        pad = max(0.3 * (active[end] - active[1]), 0.3)
-        ylo = active[1] - pad
-        yhi = active[end] + pad
+        all_mass = vec(sum(hcat(post_marg_history..., smoother_marg_history...), dims=2))
+        threshold = 0.005 * maximum(all_mass)
+        active = x1_nodes[all_mass.>threshold]
+        if isempty(active)
+            ylo, yhi = x1_nodes[1], x1_nodes[end]
+        else
+            pad = max(0.3 * (active[end] - active[1]), 0.3)
+            ylo = active[1] - pad
+            yhi = active[end] + pad
+        end
     end
 
     title_suffix = isempty(title) ? "" : " — $title"
 
     # ── Panel 1: filter posterior marginal ─────────────────────────────────
     ax_prior = Axis(fig[1, 1]; xlabel="t", ylabel="x₁",
-        title="Filter posterior p(x₁|y₁…yₜ)$title_suffix")
+        title="Filter posterior p(x₁|y₁…yₜ)$title_suffix",
+        xautolimitmargin=(0, 0))
     t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
     prior_mat = Matrix(hcat(post_marg_history...)')
     heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=COLORMAP_ASSIM)
@@ -52,7 +58,8 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
 
     # ── Panel 2: smoother posterior marginal ───────────────────────────────
     ax_post = Axis(fig[2, 1]; xlabel="t", ylabel="x₁",
-        title="Smoother (backward from end)$title_suffix")
+        title="Smoother (backward from end)$title_suffix",
+        xautolimitmargin=(0, 0))
     t_post_hm = isnothing(t_post) ? t_obs : t_post
     post_mat = Matrix(hcat(smoother_marg_history...)')
     heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=COLORMAP_ASSIM)

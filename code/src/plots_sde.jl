@@ -18,7 +18,7 @@ function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; ensemble_color=COLOR_S
             valid = .!isnan.(traj)
             any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(ensemble_color, 0.3))
         end
-        lines!(ax, t, sol_det; linewidth=1.5, color=COLOR_ODE, label="deterministic")
+        lines!(ax, t, sol_det; linewidth=1.5, color=COLOR_TRUTH, linestyle=:dash, label="deterministic")
         axislegend(ax; position=:lt)
     end
     isnothing(outpath) || save_figure(fig, outpath)
@@ -30,7 +30,7 @@ end
 
 3D plot showing divergence of a few SDE trajectories from the same initial condition.
 """
-function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; outpath=nothing)
+function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; ensemble_color=COLOR_SDE, outpath=nothing)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 800/900)), fontsize=FONT_SIZE)
     ax = Axis3(fig[1, 1];
         xlabel="x₁", ylabel="x₂", zlabel="x₃",
@@ -41,11 +41,12 @@ function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; outpath=nothin
             color=(:black, 0.8), linewidth=2.0, linestyle=:dash, label="deterministic")
     end
 
-    n_plot = min(length(ensemble_trajs), length(STATE_COLORS))
+    n_plot = length(ensemble_trajs)
+    alphas = range(0.5, 1.0; length=max(n_plot, 1))
     for i in 1:n_plot
         traj = ensemble_trajs[i]
         lines!(ax, traj[1, :], traj[2, :], traj[3, :];
-            color=(STATE_COLORS[i], 0.8), linewidth=1.5, label="stochastic $i")
+            color=(ensemble_color, alphas[i]), linewidth=1.5, label="stochastic $i")
     end
 
     if n_plot > 0

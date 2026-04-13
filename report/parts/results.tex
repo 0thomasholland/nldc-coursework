@@ -1,39 +1,3 @@
-% ----------------------------------------------------------------
-% Results
-% ----------------------------------------------------------------
-
-\subsection{Deterministic system characterisation}
-\label{sec:results_det}
-
-\begin{itemize}
-  \item \textbf{Lyapunov spectrum.}  The three Lyapunov exponents converge to
-        $\lambda_1 = +5.01\times10^{-3}$,
-        $\lambda_2 = -2.8\times10^{-4}$,
-        $\lambda_3 = -8.11\times10^{-2}$ (sum $= -0.0763 < 0$, consistent with a
-        dissipative system).  The positive leading exponent confirms deterministic
-        chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
-        Predictability is therefore limited on the timescale of one to two Lyapunov
-        times; this sets the scale against which data-assimilation performance is
-        assessed.
-
-  \item \textbf{Attractor dimension.}  The Kaplan--Yorke dimension is
-        $D_{\rm KY} = 2.058$, indicating a weakly fractal strange attractor
-        embedded in three dimensions.
-
-  \item \textbf{Correlation dimension.}  The Grassberger--Procaccia estimate
-        with the Theiler window (92 samples, 9.2 time units) is $d_2 = 1.631$,
-        satisfying the expected inequality $d_2 \leq D_{\rm KY}$
-        (Fig.~\ref{fig:corrdim}).
-        Without the Theiler window $d_2 = 1.640$; the small difference indicates
-        that temporal correlations in this trajectory are moderate, but the Theiler
-        window is nonetheless necessary for a formally unbiased estimate.
-
-  \item \textbf{Stick-slip recurrence.}  The post-transient trajectory produces
-        44 events over 3600 time units (mean inter-event interval 80.4 time units).
-        Slip events appear as large-amplitude upward spikes in $x_1$ (log slip
-        velocity), separated by slow inter-seismic creep during which $x_1$ decays
-        quasi-monotonically (Fig.~\ref{fig:timeseries}).
-\end{itemize}
 
 \begin{figure*}
   \centering
@@ -53,6 +17,21 @@
   \label{fig:deterministic_group}
 \end{figure*}
 
+% ----------------------------------------------------------------
+% Results
+% ----------------------------------------------------------------
+
+\subsection{Deterministic system characterisation}
+\label{sec:results_det}
+
+The three Lyapunov exponents were found to converge to values which as consistent with a dissipative system ($\lambda_1 = +5.01\times10^{-3}$, $\lambda_2 = -2.8\times10^{-4}$, $\lambda_3 = -8.11\times10^{-2}$: sum $= -0.0763 < 0$). The positive leading exponent confirms deterministic chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
+
+The Kaplan-Yorke dimension is found to be $D_{\rm KY} = 2.058$, indicating a weakly fractal strange attractor embedded in three dimensions. The Grassberger--Procaccia estimate with the Theiler window (92 samples, 9.2 time units) is $d_2 = 1.631$, satisfying the expected inequality $d_2 \leq D_{\rm KY}$. Without the Theiler window $d_2 = 1.640$; the small difference indicates that temporal correlations in this trajectory are moderate.
+
+The post-transient trajectory produces 44 events over 3600 time units (mean inter-event interval 80.4 time units). Slip events appear as large-amplitude upward spikes in $x_1$ (log slip velocity), separated by slow inter-seismic creep during which $x_1$ decays quasi-monotonically (Fig.~\ref{fig:deterministic_group}).
+
+
+
 
 % TODO [x23 SDE]: Add results for the x₂x₃ noise ensemble alongside the x₁
 % results below. New figures exist: fig3_sde_ensemble_x23.png and
@@ -65,17 +44,11 @@
 \subsection{SDE ensemble behaviour}
 \label{sec:results_sde}
 
-\begin{itemize}
-  \item \textbf{Ensemble spread.}  The mean standard deviation of $x_1$ across the
-        200-member ensemble over $t \in [400, 800]$ increases with noise amplitude:
-        $\bar\sigma(x_1) = 0.44$ at $\sigma = 5\times10^{-3}$,
-        $0.73$ at $\sigma = 10^{-2}$, and
-        $0.82$ at $\sigma = 2\times10^{-2}$.
-        At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the
-        deterministic trajectory over the full 400 time-unit window; at
-        $\sigma = 10^{-2}$ the members diverge visibly within a few
-        inter-seismic phases (Fig.~\ref{fig:sde_ensemble}).
+For the additivie noise on $x_1$, standard deviation of $x_1$ across the 200-member ensemble over $t \in [400, 800]$ increases with noise amplitude: $\bar\sigma(x_1) = 0.44$ at $\sigma = 5\times10^{-3}$, $0.73$ at $\sigma = 10^{-2}$, and $0.82$ at $\sigma = 2\times10^{-2}$. At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the deterministic trajectory over the full 400 time-unit window; at $\sigma = 10^{-2}$ the members diverge visibly within a few inter-seismic phases (Fig.~\ref{fig:sde_ensemble_sub}).
 
+
+
+\begin{itemize}
   \item \textbf{Recurrence statistics.}  The inter-event-interval histogram
         (pooled across all ensemble members) is sharply peaked near the
         deterministic mean ($\sim\!80$ time units) for all three noise levels
