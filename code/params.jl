@@ -31,7 +31,7 @@ const RNG_SEED_INTERVAL_OBS_BASE = 42
 # Case identification
 const COLOR_ODE = :royalblue
 const COLOR_SDE = :crimson
-const COLOR_SDE_X23 = :forestgreen
+const COLOR_SDE_X23 = :teal
 # DA/filter roles
 const COLOR_PRIOR = :royalblue       # prediction/prior distribution
 const COLOR_POSTERIOR = :darkorange   # filter posterior
@@ -41,11 +41,11 @@ const COLOR_TRUTH = :black           # true state reference
 const COLOR_ENSEMBLE = :steelblue    # ensemble members / attractor lines
 const COLOR_MARKER = :gold           # start point markers
 # Colormaps
-const COLORMAP_ASSIM = :BuPu
+const COLORMAP_ASSIM = :Purples
 const COLORMAP_PHASE = :viridis      # 3D phase-plane depth
 # Palettes
 const STATE_COLORS = [COLOR_SDE, COLOR_ODE, COLOR_SDE_X23]
-const ENSEMBLE_COLORS = [COLOR_ENSEMBLE, COLOR_SDE_X23, COLOR_POSTERIOR]
+const ENSEMBLE_ALPHAS = [0.4, 0.65, 0.9]   # light→dark for increasing σ
 
 # ── Grid resolutions ──
 const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)

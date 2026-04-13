@@ -13,7 +13,8 @@ Both overlay the true trajectory and observation dots.
 """
 function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
     x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
-    det_line=nothing, sde_line=nothing, outpath=nothing)
+    det_line=nothing, sde_line=nothing, outpath=nothing,
+    truth_color=COLOR_SDE, truth_label="SDE truth")
     n_obs = length(t_obs)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
 
@@ -36,16 +37,16 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
         title="Filter posterior p(x₁|y₁…yₜ)$title_suffix")
     t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
     prior_mat = Matrix(hcat(post_marg_history...)')
-    heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=:Blues)
+    heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=COLORMAP_ASSIM)
     ylims!(ax_prior, ylo, yhi)
     if !isnothing(det_line)
         lines!(ax_prior, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
     end
     if !isnothing(sde_line)
-        lines!(ax_prior, sde_line[1], sde_line[2]; color=(:crimson, 0.8), linewidth=1.2, label="SDE truth")
-        scatter!(ax_prior, t_obs, x_true_x1; color=:crimson, markersize=5)
+        lines!(ax_prior, sde_line[1], sde_line[2]; color=(truth_color, 0.8), linewidth=1.2, label=truth_label)
+        scatter!(ax_prior, t_obs, x_true_x1; color=truth_color, markersize=5)
     else
-        scatter!(ax_prior, t_obs, x_true_x1; color=:crimson, markersize=5, label="true x₁")
+        scatter!(ax_prior, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
     end
     axislegend(ax_prior)
 
@@ -54,16 +55,16 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
         title="Smoother (backward from end)$title_suffix")
     t_post_hm = isnothing(t_post) ? t_obs : t_post
     post_mat = Matrix(hcat(smoother_marg_history...)')
-    heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=:Oranges)
+    heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=COLORMAP_ASSIM)
     ylims!(ax_post, ylo, yhi)
     if !isnothing(det_line)
         lines!(ax_post, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
     end
     if !isnothing(sde_line)
-        lines!(ax_post, sde_line[1], sde_line[2]; color=(:crimson, 0.8), linewidth=1.2, label="SDE truth")
-        scatter!(ax_post, t_obs, x_true_x1; color=:crimson, markersize=5)
+        lines!(ax_post, sde_line[1], sde_line[2]; color=(truth_color, 0.8), linewidth=1.2, label=truth_label)
+        scatter!(ax_post, t_obs, x_true_x1; color=truth_color, markersize=5)
     else
-        scatter!(ax_post, t_obs, x_true_x1; color=:crimson, markersize=5, label="true x₁")
+        scatter!(ax_post, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
     end
     axislegend(ax_post)
 
@@ -109,19 +110,19 @@ function plot_da_snapshots(x1_nodes, marg_prior0, snap_prior, snap_post,
 
         # Prediction (prior before this obs)
         lines!(ax, x1_nodes, snap_prior[col];
-            color=:royalblue, linewidth=2.0,
+            color=COLOR_PRIOR, linewidth=2.0,
             label=is_first ? "prediction" : nothing)
 
         # Observation distribution
         band!(ax, x1_nodes, zeros(length(x1_nodes)), obs_dist;
-            color=(:dimgrey, 0.2))
+            color=(COLOR_OBS, 0.2))
         lines!(ax, x1_nodes, obs_dist;
-            color=(:dimgrey, 0.7), linewidth=1.5,
+            color=(COLOR_OBS, 0.7), linewidth=1.5,
             label=is_first ? "observation p(y|x₁)" : nothing)
 
         # Filter posterior (after this obs)
         lines!(ax, x1_nodes, snap_post[col];
-            color=:darkorange, linewidth=2.0,
+            color=COLOR_POSTERIOR, linewidth=2.0,
             label=is_first ? "filter posterior" : nothing)
 
         # True x₁
@@ -151,8 +152,8 @@ function plot_reanalysis(x1_nodes, marg_prior0, marg_reana; x_true_0=nothing, ou
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/700)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="x₁", ylabel="p(x₁)",
         title="Reanalysis: prior vs posterior at t=0")
-    lines!(ax, x1_nodes, marg_prior0; color=:royalblue, linewidth=2, label="prior")
-    lines!(ax, x1_nodes, marg_reana; color=:crimson, linewidth=2, label="reanalysis posterior")
+    lines!(ax, x1_nodes, marg_prior0; color=COLOR_PRIOR, linewidth=2, label="prior")
+    lines!(ax, x1_nodes, marg_reana; color=COLOR_POSTERIOR, linewidth=2, label="reanalysis posterior")
     if !isnothing(x_true_0)
         vlines!(ax, [x_true_0]; color=:black, linestyle=:dash, linewidth=1.5, label="true x₁(0)")
     end
@@ -186,22 +187,22 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
 
     # Smoother (dashed)
     lines!(ax, xs, kde_curve(z_smooth_det, xs);
-        color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
+        color=COLOR_ODE, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
     lines!(ax, xs, kde_curve(z_smooth_sde, xs);
-        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
+        color=COLOR_SDE, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
     if !isnothing(z_smooth_sde_x23)
         lines!(ax, xs, kde_curve(z_smooth_sde_x23, xs);
-            color=:forestgreen, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
+            color=COLOR_SDE_X23, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
     end
 
     # Posterior (solid)
     lines!(ax, xs, kde_curve(z_post_det, xs);
-        color=:royalblue, linewidth=2.5, label="posterior — det. truth")
+        color=COLOR_ODE, linewidth=2.5, label="posterior — det. truth")
     lines!(ax, xs, kde_curve(z_post_sde, xs);
-        color=:crimson, linewidth=2.5, label="posterior — SDE(x₁) truth")
+        color=COLOR_SDE, linewidth=2.5, label="posterior — SDE(x₁) truth")
     if !isnothing(z_post_sde_x23)
         lines!(ax, xs, kde_curve(z_post_sde_x23, xs);
-            color=:forestgreen, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
+            color=COLOR_SDE_X23, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
     end
 
     # Reference N(0,1)
@@ -238,21 +239,21 @@ function plot_zscore_sq_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
     xs = range(0, 15; length=400)
 
     lines!(ax, xs, kde_curve(z_smooth_det, xs);
-        color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
+        color=COLOR_ODE, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
     lines!(ax, xs, kde_curve(z_smooth_sde, xs);
-        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
+        color=COLOR_SDE, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
     if !isnothing(z_smooth_sde_x23)
         lines!(ax, xs, kde_curve(z_smooth_sde_x23, xs);
-            color=:forestgreen, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
+            color=COLOR_SDE_X23, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
     end
 
     lines!(ax, xs, kde_curve(z_post_det, xs);
-        color=:royalblue, linewidth=2.5, label="posterior — det. truth")
+        color=COLOR_ODE, linewidth=2.5, label="posterior — det. truth")
     lines!(ax, xs, kde_curve(z_post_sde, xs);
-        color=:crimson, linewidth=2.5, label="posterior — SDE(x₁) truth")
+        color=COLOR_SDE, linewidth=2.5, label="posterior — SDE(x₁) truth")
     if !isnothing(z_post_sde_x23)
         lines!(ax, xs, kde_curve(z_post_sde_x23, xs);
-            color=:forestgreen, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
+            color=COLOR_SDE_X23, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
     end
 
     chi_sq_pdf = map(x -> x <= 0 ? 0.0 : (1.0 / sqrt(2π * x)) * exp(-x / 2.0), xs)
@@ -278,21 +279,21 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
     ax = Axis(fig[1, 1]; xlabel="Observation time", ylabel="z-score (standardized error)",
         title="Z-scores vs time: posterior (solid) vs prediction (dashed)")
 
-    scatterlines!(ax, t_obs, z_pred_det; color=:royalblue, linewidth=2.0, linestyle=:dash,
+    scatterlines!(ax, t_obs, z_pred_det; color=COLOR_ODE, linewidth=2.0, linestyle=:dash,
         marker=:circle, markersize=6, label="smoother — det. truth")
-    scatterlines!(ax, t_obs, z_pred_sde; color=:crimson, linewidth=2.0, linestyle=:dash,
+    scatterlines!(ax, t_obs, z_pred_sde; color=COLOR_SDE, linewidth=2.0, linestyle=:dash,
         marker=:circle, markersize=6, label="smoother — SDE(x₁) truth")
     if !isnothing(z_pred_sde_x23)
-        scatterlines!(ax, t_obs, z_pred_sde_x23; color=:forestgreen, linewidth=2.0, linestyle=:dash,
+        scatterlines!(ax, t_obs, z_pred_sde_x23; color=COLOR_SDE_X23, linewidth=2.0, linestyle=:dash,
             marker=:circle, markersize=6, label="smoother — SDE(x₂x₃) truth")
     end
 
-    scatterlines!(ax, t_obs, z_post_det; color=:royalblue, linewidth=2.5,
+    scatterlines!(ax, t_obs, z_post_det; color=COLOR_ODE, linewidth=2.5,
         marker=:circle, markersize=6, label="posterior — det. truth")
-    scatterlines!(ax, t_obs, z_post_sde; color=:crimson, linewidth=2.5,
+    scatterlines!(ax, t_obs, z_post_sde; color=COLOR_SDE, linewidth=2.5,
         marker=:circle, markersize=6, label="posterior — SDE(x₁) truth")
     if !isnothing(z_post_sde_x23)
-        scatterlines!(ax, t_obs, z_post_sde_x23; color=:forestgreen, linewidth=2.5,
+        scatterlines!(ax, t_obs, z_post_sde_x23; color=COLOR_SDE_X23, linewidth=2.5,
             marker=:circle, markersize=6, label="posterior — SDE(x₂x₃) truth")
     end
 
@@ -319,10 +320,10 @@ function plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing,
         title="Posterior calibration: deterministic vs SDE truth")
 
     edges = 0:0.1:1
-    hist!(ax, skill_det; bins=edges, color=(:royalblue, 0.6), label="det. truth", alpha=0.7)
-    hist!(ax, skill_sde; bins=edges, color=(:crimson, 0.6), label="SDE(x₁) truth", alpha=0.7)
+    hist!(ax, skill_det; bins=edges, color=(COLOR_ODE, 0.6), label="det. truth", alpha=0.7)
+    hist!(ax, skill_sde; bins=edges, color=(COLOR_SDE, 0.6), label="SDE(x₁) truth", alpha=0.7)
     if !isnothing(skill_sde_x23)
-        hist!(ax, skill_sde_x23; bins=edges, color=(:forestgreen, 0.6), label="SDE(x₂x₃) truth", alpha=0.7)
+        hist!(ax, skill_sde_x23; bins=edges, color=(COLOR_SDE_X23, 0.6), label="SDE(x₂x₃) truth", alpha=0.7)
     end
 
     ylims!(ax, 0, 0.8)
