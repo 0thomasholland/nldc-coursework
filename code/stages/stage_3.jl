@@ -1,7 +1,7 @@
 # Stage 3: Bayesian data assimilation — deterministic truth + SDE truth.
 # Extracted from compute_3_bayes.jl (body only — preamble in compute_all.jl)
 
-println("── Sections 3+4: Bayesian Data Assimilation ──")
+tlog("── Sections 3+4: Bayesian Data Assimilation ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -25,11 +25,11 @@ end
 obs_indices = T_START_IDX .+ stride_bayes .* (0:N_OBS_BAYES)
 t_obs_bayes = t_det[obs_indices[2:end]]
 t_start_bayes = t_det[obs_indices[1]]
-println("  Observation window: t ∈ [$(round(t_start_bayes, digits=1)), $(round(t_obs_bayes[end], digits=1))]")
+tlog("  Observation window: t ∈ [$(round(t_start_bayes, digits=1)), $(round(t_obs_bayes[end], digits=1))]")
 
 # Grid (shared between det and SDE cases)
 x1_nodes_b, x2_nodes_b, x3_nodes_b, _ = make_grid(x_det'; n_per_axis=N_GRID, margin=0.2)
-println("  Grid: $(N_GRID)³ = $(N_GRID^3) points")
+tlog("  Grid: $(N_GRID)³ = $(N_GRID^3) points")
 
 # Deterministic window for plotting
 det_window_idx = obs_indices[1]:obs_indices[end]
@@ -39,7 +39,7 @@ det_window_x1 = x_det[1, det_window_idx]
 # ---------------------------------------------------------------------------
 # Section 3: Deterministic truth
 # ---------------------------------------------------------------------------
-println("\n  ── Section 3: Deterministic truth ──")
+tlog("\n  ── Section 3: Deterministic truth ──")
 x_true_det = x_det[:, obs_indices[2:end]]
 μ₀_det = x_det[:, obs_indices[1]]
 rng_det = Random.MersenneTwister(RNG_SEED_BAYES_DET)
@@ -63,12 +63,12 @@ jldsave(joinpath(DATA_DIR, "bayes_det.jld2");
     t_post_dense=r_det.t_post_dense, post_marg_dense=r_det.post_marg_dense,
     smoother_marginals=r_det.smoother_marginals,
     det_window_t, det_window_x1)
-println("  Saved bayes_det.jld2  (mean skill = $(round(mean(r_det.skill), digits=3)))")
+tlog("  Saved bayes_det.jld2  (mean skill = $(round(mean(r_det.skill), digits=3)))")
 
 # ---------------------------------------------------------------------------
 # Section 4: SDE truth
 # ---------------------------------------------------------------------------
-println("\n  ── Section 4: SDE truth ──")
+tlog("\n  ── Section 4: SDE truth ──")
 p_sde_bayes = make_params(; σ=σ_SDE, ν=ν_RAD)
 u0_sde_bayes = x_det[:, T_START_IDX]
 t_end_sde_bayes = t_start_bayes + (N_OBS_BAYES + 1) * DT_OBS_BAYES + 1.0
@@ -112,12 +112,12 @@ jldsave(joinpath(DATA_DIR, "bayes_sde.jld2");
     smoother_marginals=r_sde.smoother_marginals,
     t_sde_dense, x1_sde_dense,
     det_window_t, det_window_x1)
-println("  Saved bayes_sde.jld2  (mean skill = $(round(mean(r_sde.skill), digits=3)))")
+tlog("  Saved bayes_sde.jld2  (mean skill = $(round(mean(r_sde.skill), digits=3)))")
 
 # ---------------------------------------------------------------------------
 # Section 4b: SDE truth — noise on x₂, x₃
 # ---------------------------------------------------------------------------
-println("\n  ── Section 4b: SDE truth (x₂x₃ noise) ──")
+tlog("\n  ── Section 4b: SDE truth (x₂x₃ noise) ──")
 p_sde_x23_bayes = make_params(; σ=σ_SDE_X23, ν=ν_RAD)
 u0_sde_x23_bayes = x_det[:, T_START_IDX]
 t_end_sde_x23_bayes = t_start_bayes + (N_OBS_BAYES + 1) * DT_OBS_BAYES + 1.0
@@ -161,6 +161,6 @@ jldsave(joinpath(DATA_DIR, "bayes_sde_x23.jld2");
     smoother_marginals=r_sde_x23.smoother_marginals,
     t_sde_dense=t_sde_x23_dense, x1_sde_dense=x1_sde_x23_dense,
     det_window_t, det_window_x1)
-println("  Saved bayes_sde_x23.jld2  (mean skill = $(round(mean(r_sde_x23.skill), digits=3)))")
+tlog("  Saved bayes_sde_x23.jld2  (mean skill = $(round(mean(r_sde_x23.skill), digits=3)))")
 
-println("  Mean skill — det: $(round(mean(r_det.skill), digits=3)),  SDE(x₁): $(round(mean(r_sde.skill), digits=3)),  SDE(x₂x₃): $(round(mean(r_sde_x23.skill), digits=3))")
+tlog("  Mean skill — det: $(round(mean(r_det.skill), digits=3)),  SDE(x₁): $(round(mean(r_sde.skill), digits=3)),  SDE(x₂x₃): $(round(mean(r_sde_x23.skill), digits=3))")

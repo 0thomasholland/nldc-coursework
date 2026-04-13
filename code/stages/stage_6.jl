@@ -1,7 +1,7 @@
 # Stage 6: Predictability horizon — entropy growth under Liouville push-forward.
 # Extracted from compute_6_predictability.jl (body only — preamble in compute_all.jl)
 
-println("── Section 7: Predictability Horizon ──")
+tlog("── Section 7: Predictability Horizon ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -12,26 +12,26 @@ close(d)
 p = make_params()
 λ₁ = λ_sorted[1]
 τ_L = 1 / λ₁
-println("  λ₁ = $(round(λ₁, digits=6)),  τ_L = $(round(τ_L, digits=1))")
+tlog("  λ₁ = $(round(λ₁, digits=6)),  τ_L = $(round(τ_L, digits=1))")
 
 x1n_pr, x2n_pr, x3n_pr, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=0.2)
-println("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
+tlog("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
 
 # Climate entropy
 H_climate = attractor_entropy(x_det, x1n_pr, x2n_pr, x3n_pr)
-println("  H_∞ = $(round(H_climate, digits=4)) nats")
+tlog("  H_∞ = $(round(H_climate, digits=4)) nats")
 
 # Initial distribution: narrow Gaussian on attractor
 u0_idx_pred = round(Int, size(x_det, 2) * 0.25)
 μ_init_pred = x_det[:, u0_idx_pred]
 p_init_pred = gaussian_prior(x1n_pr, x2n_pr, x3n_pr, μ_init_pred, σ_INIT_PRED)
 H0 = differential_entropy(p_init_pred, x1n_pr, x2n_pr, x3n_pr)
-println("  H₀ = $(round(H0, digits=4)),  μ_init = $(round.(μ_init_pred, digits=4))")
+tlog("  H₀ = $(round(H0, digits=4)),  μ_init = $(round.(μ_init_pred, digits=4))")
 
 # Push-forward loop
 T_MAX_PRED = 4.0 * τ_L
 N_STEPS_PRED = round(Int, T_MAX_PRED / DT_STEP_PRED)
-println("  Push-forward: DT=$DT_STEP_PRED, T_MAX=$(round(T_MAX_PRED, digits=1)), N=$N_STEPS_PRED")
+tlog("  Push-forward: DT=$DT_STEP_PRED, T_MAX=$(round(T_MAX_PRED, digits=1)), N=$N_STEPS_PRED")
 
 t_vals_pred = Float64[0.0]
 entropy_vals = Float64[H0]
@@ -54,13 +54,13 @@ end
 H_threshold = H0 + (1 - 1 / exp(1)) * (H_climate - H0)
 T_star_idx = findfirst(entropy_vals .>= H_threshold)
 T_star = isnothing(T_star_idx) ? NaN : t_vals_pred[T_star_idx]
-println("  T★ = $(round(T_star, digits=1)),  τ_L = $(round(τ_L, digits=1))")
+tlog("  T★ = $(round(T_star, digits=1)),  τ_L = $(round(τ_L, digits=1))")
 
 n_fit = max(2, round(Int, 0.2 * N_STEPS_PRED))
 slope_fit = (entropy_vals[n_fit+1] - entropy_vals[1]) / t_vals_pred[n_fit+1]
-println("  Measured dH/dt (early) = $(round(slope_fit, digits=6))  vs  λ₁ = $(round(λ₁, digits=6))")
+tlog("  Measured dH/dt (early) = $(round(slope_fit, digits=6))  vs  λ₁ = $(round(λ₁, digits=6))")
 
 jldsave(joinpath(DATA_DIR, "predictability.jld2");
     t_vals=t_vals_pred, entropy_vals, λ₁, H_climate, H0, T_star, τ_L,
     σ_INIT=σ_INIT_PRED, μ_init=μ_init_pred, DT_STEP=DT_STEP_PRED)
-println("  Saved predictability.jld2")
+tlog("  Saved predictability.jld2")

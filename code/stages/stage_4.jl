@@ -2,7 +2,7 @@
 # free forecast, skill horizon.
 # Extracted from compute_4_event_forecast.jl (body only — preamble in compute_all.jl)
 
-println("── Section 5: Event Forecasting ──")
+tlog("── Section 5: Event Forecasting ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -16,7 +16,7 @@ dt_det = t_det[2] - t_det[1]
 τ_L = 1 / λ_sorted[1]
 
 # Event detection
-println("  Detecting stick-slip events...")
+tlog("  Detecting stick-slip events...")
 event_peak_indices = let
     peaks = Int[]
     in_ev = false
@@ -44,14 +44,14 @@ event_peak_indices = event_peak_indices[first_usable:first_usable+N_EVENTS+N_FOR
 
 event_times = t_det[event_peak_indices[1:N_EVENTS]]
 future_event_times = t_det[event_peak_indices[N_EVENTS+1:end]]
-println("  Assimilation events: $(N_EVENTS),  forecast events: $(N_FORECAST)")
+tlog("  Assimilation events: $(N_EVENTS),  forecast events: $(N_FORECAST)")
 
 # Observation times: regularly spaced
 t_assim_start = event_times[1] - DT_BURST
 t_assim_end = event_times[end] + 15.0
 t_obs_all = collect(t_assim_start:DT_OBS_REGULAR:t_assim_end)
 n_obs_total = length(t_obs_all)
-println("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
+tlog("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
 
 # Grids
 traj_full_fc = x_det'
@@ -60,13 +60,13 @@ x1f_fc, x2f_fc, x3f_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID_COARSE, ma
 
 σ_climate = std(x_det[1, WARMUP_IDX:end])
 lyapunov_time = τ_L
-println("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov_time, digits=3))")
+tlog("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov_time, digits=3))")
 
 # Main loop over truth cases
 results_fc = Dict{String,Any}()
 
 for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x23)]
-    println("\n  ── Case: $case_name truth ──")
+    tlog("\n  ── Case: $case_name truth ──")
 
     t_start_sim = t_obs_all[1] - DT_BURST
     T_forecast_end = future_event_times[end] + 5.0
@@ -83,7 +83,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             noise_rate_prototype=zeros(3))
         sol_sde_fc = solve(prob_sde_fc, EulerHeun(); dt=0.0005,
             saveat=0.1, verbose=false, rng=rng_sde_fc)
-        println("    SDE solved: $(length(sol_sde_fc.t)) steps")
+        tlog("    SDE solved: $(length(sol_sde_fc.t)) steps")
         t_sde_fc = sol_sde_fc.t
         x_sde_fc = hcat(sol_sde_fc.u...)
         x_true_at_time = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
@@ -97,7 +97,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             noise_rate_prototype=zeros(3))
         sol_sde_x23_fc = solve(prob_sde_x23_fc, EulerHeun(); dt=0.0005,
             saveat=0.1, verbose=false, rng=rng_sde_x23_fc)
-        println("    SDE(x₂x₃) solved: $(length(sol_sde_x23_fc.t)) steps")
+        tlog("    SDE(x₂x₃) solved: $(length(sol_sde_x23_fc.t)) steps")
         t_sde_fc = sol_sde_x23_fc.t
         x_sde_fc = hcat(sol_sde_x23_fc.u...)
         x_true_at_time = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
@@ -120,7 +120,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     p_prior0_fc = gaussian_prior(x1n_fc, x2n_fc, x3n_fc, [0.0, 0.0, 0.0], σ_PRIOR)
 
     # Assimilation loop
-    println("    Assimilation phase ($n_obs_total obs)...")
+    tlog("    Assimilation phase ($n_obs_total obs)...")
     t_assim_dense = Float64[]
     mean_x1_assim_dense = Float64[]
     std_x1_assim_dense = Float64[]
@@ -156,7 +156,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         end
 
         if maximum(p_pred_fc) < 1e-30  # density collapsed: all mass left the grid
-            println("    WARNING: density collapsed at obs $n — reinitialising")
+            tlog("    WARNING: density collapsed at obs $n — reinitialising")
             copy!(p_pred_fc, p_prior0_fc)
         end
 
@@ -171,7 +171,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         p_current_fc = copy(p_post_fc)
         t_prev_fc = t_n
     end
-    println("    Assimilation complete.")
+    tlog("    Assimilation complete.")
 
     # Convert to P(earthquake in next T_EVENT_WINDOW)
     let dt_dense = length(t_assim_dense) > 1 ?
@@ -182,7 +182,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     end
 
     # Interpolate posterior from assimilation grid → forecast grid
-    println("    Interpolating to forecast grid ($(N_GRID_COARSE)³)...")
+    tlog("    Interpolating to forecast grid ($(N_GRID_COARSE)³)...")
     itp_post = interpolate((x1n_fc, x2n_fc, x3n_fc), p_current_fc, Gridded(Linear()))
     p_fc = Array{Float64}(undef, N_GRID_COARSE, N_GRID_COARSE, N_GRID_COARSE)
     for k in 1:N_GRID_COARSE, j in 1:N_GRID_COARSE, i in 1:N_GRID_COARSE
@@ -195,7 +195,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     total_fc > 0 && (p_fc ./= total_fc)
 
     # Free forecast phase
-    println("    Free forecast phase...")
+    tlog("    Free forecast phase...")
     T_start_fc = t_obs_all[end]
     T_end_fc = future_event_times[end] + 5.0
 
@@ -228,7 +228,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         push!(marg_x1_forecast, marginal_x1(p_fc_next, x1f_fc, x2f_fc, x3f_fc))
         copy!(p_fc, p_fc_next)
     end
-    println("    Forecast complete: $(length(t_forecast)) steps.")
+    tlog("    Forecast complete: $(length(t_forecast)) steps.")
 
     # Convert to P(earthquake in next T_EVENT_WINDOW)
     if !isempty(p_event_forecast)
@@ -245,11 +245,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
                   for i in eachindex(z_score)]
     skill_idx = findfirst(smoothed_z .>= 1.5)
     T_skill_horizon = if isnothing(skill_idx)
-        println("    Skill never lost.")
+        tlog("    Skill never lost.")
         T_end_fc - T_start_fc
     else
         lead = t_forecast[skill_idx] - T_start_fc
-        println("    Skill horizon: $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
+        tlog("    Skill horizon: $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
         lead
     end
 
@@ -301,4 +301,4 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
     sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
     sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon)
-println("  Saved event_forecast.jld2")
+tlog("  Saved event_forecast.jld2")

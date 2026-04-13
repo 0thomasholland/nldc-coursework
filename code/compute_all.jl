@@ -10,7 +10,7 @@ Usage:  julia --project --threads=auto compute_all.jl
 
 using DifferentialEquations, StochasticDiffEq
 using Interpolations
-using JLD2, Statistics, LinearAlgebra, Random
+using JLD2, Statistics, LinearAlgebra, Random, Dates
 using ProgressMeter
 
 include("src/SpringSlider.jl");
@@ -24,37 +24,47 @@ mkpath(DATA_DIR)
 rm(joinpath(DATA_DIR, ".done"); force=true)
 rm(joinpath(DATA_DIR, ".failed"); force=true)
 
-println("=== Unified Compute Pipeline ===\n")
+# Logging: tee output to terminal + file
+const _log_io = open(joinpath(DATA_DIR, "compute_log.txt"), "w")
+tlog(args...) = (println(args...); println(_log_io, args...); flush(_log_io))
+
+tlog("=== Unified Compute Pipeline ===\n")
+tlog("Started: $(Dates.format(Dates.now(), "yyyy-mm-dd HH:MM:SS"))")
+tlog("Threads: $(Threads.nthreads())\n")
 
 try
-    println("[1/7] Deterministic analysis")
+    tlog("[1/7] Deterministic analysis")
     include("stages/stage_1.jl")
 
-    println("\n[2/7] SDE ensemble")
+    tlog("\n[2/7] SDE ensemble")
     include("stages/stage_2.jl")
 
-    println("\n[3/7] Bayesian DA")
+    tlog("\n[3/7] Bayesian DA")
     include("stages/stage_3.jl")
 
-    println("\n[4/7] Event forecasting")
+    tlog("\n[4/7] Event forecasting")
     include("stages/stage_4.jl")
 
-    println("\n[5/7] Bifurcation diagram")
+    tlog("\n[5/7] Bifurcation diagram")
     include("stages/stage_5.jl")
 
-    println("\n[6/7] Predictability horizon")
+    tlog("\n[6/7] Predictability horizon")
     include("stages/stage_6.jl")
 
-    println("\n[7/7] Interval sensitivity")
+    tlog("\n[7/7] Interval sensitivity")
     include("stages/stage_7.jl")
 
     # Signal success to plot worker
     touch(joinpath(DATA_DIR, ".done"))
-    println("\n=== All compute stages complete ===")
+    tlog("\n=== All compute stages complete ===")
+    tlog("Finished: $(Dates.format(Dates.now(), "yyyy-mm-dd HH:MM:SS"))")
 
 catch e
     # Signal failure to plot worker
     touch(joinpath(DATA_DIR, ".failed"))
-    println("\n=== Compute failed ===")
+    tlog("\n=== Compute failed ===")
+    tlog("Error: $e")
     rethrow(e)
+finally
+    close(_log_io)
 end
