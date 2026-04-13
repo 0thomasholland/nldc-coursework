@@ -83,13 +83,16 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     t_start_sim    = t_obs_all[1] - DT_BURST
     T_forecast_end = future_event_times[end] + 5.0
 
-    local x_true_at_time, x1_true_at_time, t_sde_fc, x_sde_fc
+    local x_true_at_time, x1_true_at_time, t_sde_fc, x_sde_fc, predict_ens!
     if truth_mode == :det
+        predict_ens! = (dst, src, dt) -> enkf_predict!(dst, src, p_det_fc, dt)
         x_true_at_time  = t -> x_det[:, nearest_idx(t_det, t)]
         x1_true_at_time = t -> x_det[1, nearest_idx(t_det, t)]
     elseif truth_mode == :sde
         local p_sde_fc, u0_sde_fc, rng_sde_fc, prob_sde_fc, sol_sde_fc
         p_sde_fc  = make_params(; σ=σ_SDE, ν=ν_RAD)
+        predict_ens! = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_fc, dt,
+                                                            sde_diffusion!; rng=rng_enkf)
         u0_sde_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_fc = Random.MersenneTwister(RNG_SEED_EVENT_FC)
         prob_sde_fc = SDEProblem(ode!, sde_diffusion!, u0_sde_fc,
@@ -105,6 +108,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     else  # :sde_x23
         local p_sde_x23_fc, u0_sde_x23_fc, rng_sde_x23_fc, prob_sde_x23_fc, sol_sde_x23_fc
         p_sde_x23_fc  = make_params(; σ=σ_SDE_X23, ν=ν_RAD)
+        predict_ens! = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_x23_fc, dt,
+                                                            sde_diffusion_x23!; rng=rng_enkf)
         u0_sde_x23_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_x23_fc = Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23)
         prob_sde_x23_fc = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_fc,
@@ -151,7 +156,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         dt_n   = t_obs_all[n] - t_prev
         ens_b0 = copy(ens_prev)
 
-        enkf_predict!(ens_prior_step, ens_prev, p_det_fc, dt_n)
+        predict_ens!(ens_prior_step, ens_prev, dt_n)
 
         μ_pr, σ²_pr = ensemble_mean_var(ens_prior_step)
         push!(t_assim_dense,       t_obs_all[n])
@@ -201,7 +206,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_cur)
         dt_step <= 0 && break
 
-        enkf_predict!(ens_fc_next, ens_fc_prev, p_det_fc, dt_step)
+        predict_ens!(ens_fc_next, ens_fc_prev, dt_step)
         t_fc_cur += dt_step
 
         μ_fc, σ²_fc = ensemble_mean_var(ens_fc_next)

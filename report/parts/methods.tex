@@ -1,7 +1,7 @@
 % ----------------------------------------------------------------
 % Methods
 % ----------------------------------------------------------------
-
+\citet{sakovIterativeEnsembleKalman2017}
 \subsection{Deterministic spring-slider system}
 \label{sec:methods_det}
 
@@ -32,7 +32,7 @@ We estimate the Kaplan–Yorke dimension $D_\text{KY}$ directly from the Lyapuno
 
 where $j$ is the largest index for which the partial sum $\sum_{i=1}^j \lambda_i \ge 0$. Geometrically, $D_\text{KY}$ interpolates between the integer dimension $j$, within which the partial sum of exponents is non-negative, and the next dimension at which accumulated contraction overcomes expansion. This gives a fractal estimate of the attractor dimension.
 
-We estimate the correlation dimension $d_2$ via the Grassberger–Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. We compute the correlation sum $C(\varepsilon)$ over a subsampled trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$,
+We estimate the correlation dimension $d_2$ via the Grassberger–Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. We compute the correlation sum $C(\varepsilon)$ over the trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$,
 
 \begin{equation}
 C(\varepsilon) = \frac{2}{N(N-1)} \sum_{i < j} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),

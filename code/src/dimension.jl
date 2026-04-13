@@ -40,7 +40,7 @@ theiler_window(x, dt=0.1) = autocorr_zero(x)
 Estimate the correlation dimension using the Grassberger-Procaccia algorithm.
 
 Arguments:
-- `traj`: matrix (n_points × 3) of trajectory points (post-transient, subsampled)
+- `traj`: matrix (n_points × 3) of trajectory points (post-transient)
 - `ε_vals`: vector of radii at which to evaluate C(ε)
 - `theiler`: Theiler window in samples (pairs with |i-j| < theiler are excluded)
 
@@ -50,16 +50,9 @@ Returns:
 - `logε`: log₁₀(ε)
 - `slope_region`: indices of the identified scaling region
 """
-function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
+function correlation_dimension(traj, ε_vals; theiler=0)
     n = size(traj, 1)
-    # Subsample if needed
-    if n > n_subsample
-        idx = round.(Int, LinRange(1, n, n_subsample))
-        traj = traj[idx, :]
-        n = n_subsample
-    else
-        idx = 1:n
-    end
+    idx = 1:n
 
     n_ε = length(ε_vals)
     ε_max = maximum(ε_vals)
@@ -106,11 +99,10 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     logε = log10.(ε_vals[mask])
     logC = log10.(C[mask])
 
-    # Identify scaling region: flattest window (minimum residual variance around a line)
-    # A true power law has constant slope; flattest region = best scaling region.
+    # Identify scaling region: max slope window, avoiding the very sparse bottom tail
     n_good = length(logε)
     window = max(8, n_good ÷ 3)
-    min_var = Inf
+    max_slope = -Inf
     slope_region = 1:min(window, n_good)
 
     # Skip the first 15% of points to avoid small-number statistics noise
@@ -118,12 +110,9 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 
     for i in i_start:(n_good - window + 1)
         rng = i:(i + window - 1)
-        x = logε[rng]; y = logC[rng]
-        slope = _linfit_slope(x, y)
-        x̄ = mean(x)
-        residual_var = sum((y[k] - (mean(y) + slope * (x[k] - x̄)))^2 for k in eachindex(x))
-        if residual_var < min_var
-            min_var = residual_var
+        slope = _linfit_slope(logε[rng], logC[rng])
+        if slope > max_slope
+            max_slope = slope
             slope_region = rng
         end
     end
@@ -161,14 +150,7 @@ end
 
 function _count_theiler_pairs(n::Int, idx, theiler::Int)
     theiler == 0 && return n * (n - 1) ÷ 2
-    isa(idx, AbstractUnitRange) && return max(0, n - theiler) * max(0, n - theiler + 1) ÷ 2
-    # Subsampled: O(n log n) via binary search per row
-    cnt = 0
-    for i in 1:n
-        j0 = searchsortedfirst(idx, idx[i] + theiler)
-        cnt += max(0, n - j0 + 1)
-    end
-    return cnt
+    return max(0, n - theiler) * max(0, n - theiler + 1) ÷ 2
 end
 
 function _linfit_slope(x, y)
