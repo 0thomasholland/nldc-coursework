@@ -176,7 +176,9 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
     # KDE via Gaussian kernel, Silverman's rule bandwidth
     function kde_curve(z, xs)
         n = length(z)
-        h = max(1.06 * std(z) * n^(-0.2), 0.15)
+        iqr = quantile(z, 0.75) - quantile(z, 0.25)
+        sigma = min(std(z), iqr / 1.34)
+        h = max(1.06 * sigma * n^(-0.2), 0.15)
         return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
     end
 
@@ -208,6 +210,58 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
 
     vlines!(ax, [0.0]; color=(:black, 0.2), linewidth=1)
     axislegend(ax; position=:lt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_zscore_sq_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+                       z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
+
+KDE of squared z-scores comparing filter vs smoother for deterministic and SDE truth.
+"""
+function plot_zscore_sq_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+    z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500/800)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="squared z-score",
+        ylabel="density", title="Squared Z-score distributions: filter vs smoother")
+
+    function kde_curve(z, xs)
+        z2 = z .^ 2
+        n = length(z2)
+        iqr = quantile(z2, 0.75) - quantile(z2, 0.25)
+        sigma = min(std(z2), iqr / 1.34)
+        h = max(1.06 * sigma * n^(-0.2), 0.15)
+        return [mean(exp.(-0.5 .* ((x .- z2) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
+    end
+
+    xs = range(0, 15; length=400)
+
+    lines!(ax, xs, kde_curve(z_smooth_det, xs);
+        color=:royalblue, linewidth=2.0, linestyle=:dash, label="smoother — det. truth")
+    lines!(ax, xs, kde_curve(z_smooth_sde, xs);
+        color=:crimson, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₁) truth")
+    if !isnothing(z_smooth_sde_x23)
+        lines!(ax, xs, kde_curve(z_smooth_sde_x23, xs);
+            color=:forestgreen, linewidth=2.0, linestyle=:dash, label="smoother — SDE(x₂x₃) truth")
+    end
+
+    lines!(ax, xs, kde_curve(z_post_det, xs);
+        color=:royalblue, linewidth=2.5, label="posterior — det. truth")
+    lines!(ax, xs, kde_curve(z_post_sde, xs);
+        color=:crimson, linewidth=2.5, label="posterior — SDE(x₁) truth")
+    if !isnothing(z_post_sde_x23)
+        lines!(ax, xs, kde_curve(z_post_sde_x23, xs);
+            color=:forestgreen, linewidth=2.5, label="posterior — SDE(x₂x₃) truth")
+    end
+
+    chi_sq_pdf = map(x -> x <= 0 ? 0.0 : (1.0 / sqrt(2π * x)) * exp(-x / 2.0), xs)
+    lines!(ax, xs, chi_sq_pdf;
+        color=(:black, 0.4), linewidth=1.5, linestyle=:dot, label="χ²(1)")
+
+    ylims!(ax, 0, 0.8)
+    xlims!(ax, 0, 10)
+    axislegend(ax; position=:rt)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -271,6 +325,8 @@ function plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing,
         hist!(ax, skill_sde_x23; bins=edges, color=(:forestgreen, 0.6), label="SDE(x₂x₃) truth", alpha=0.7)
     end
 
+    ylims!(ax, 0, 0.8)
+    xlims!(ax, 0, 10)
     axislegend(ax; position=:rt)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig

@@ -14,6 +14,8 @@ using CairoMakie
 include("src/SpringSlider.jl");
 using .SpringSlider;
 
+include("params.jl")
+
 const DATA_DIR = joinpath(@__DIR__, "data")
 const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
 const PDF_DIR = joinpath(@__DIR__, "..", "report", "figures")

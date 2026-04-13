@@ -19,7 +19,7 @@ function plot_timeseries(t, sol; outpath=nothing)
 
     for i in 1:3
         ax = Axis(fig[i, 1]; xlabel="t", ylabel=labels[i])
-        lines!(ax, t_crop, sol_crop[i, :]; linewidth=0.8, color=(:royalblue, 0.8))
+        lines!(ax, t_crop, sol_crop[i, :]; linewidth=0.8, color=(COLOR_ODE, 0.8))
     end
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
@@ -36,7 +36,7 @@ function plot_attractor(sol; outpath=nothing)
         xlabel="x₁", ylabel="x₂", zlabel="x₃",
         title="Spring-Slider Attractor")
     lines!(ax, sol[1, :], sol[2, :], sol[3, :];
-        color=(:steelblue, 0.5), linewidth=0.5)
+        color=(COLOR_ENSEMBLE, 0.5), linewidth=0.5)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -70,9 +70,9 @@ function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpat
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 600 / 800)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="log₁₀(ε)", ylabel="log₁₀ C(ε)",
         title="Correlation Dimension (Theiler=$theiler, d₂=$(round(d₂, digits=3)))")
-    scatter!(ax, logε, logC; color=:royalblue, markersize=6)
+    scatter!(ax, logε, logC; color=COLOR_ODE, markersize=6)
     if !isnothing(slope_region)
-        lines!(ax, logε[slope_region], logC[slope_region]; color=:crimson, linewidth=2,
+        lines!(ax, logε[slope_region], logC[slope_region]; color=COLOR_SDE, linewidth=2,
             label="slope = $(round(d₂, digits=3))")
         axislegend(ax)
     end

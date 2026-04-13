@@ -60,6 +60,7 @@ function plot_section_2_sde()::Bool
     x_det_sde_window = x_det[1, idx_start:idx_start+N_T_SDE-1]
 
     plot_sde_ensemble(t_sde, x_det_sde_window, ensemble_x1, σ_VALS;
+        ensemble_color=COLOR_SDE,
         outpath=joinpath(FIGURES_DIR, "fig3_sde_ensemble.png"))
     println("  Saved fig3")
 
@@ -75,6 +76,7 @@ function plot_section_2_sde()::Bool
         intervals_sde_x23 = d["intervals_sde_x23"]
 
         plot_sde_ensemble(t_sde, x_det_sde_window, ensemble_x1_x23, σ_VALS;
+            ensemble_color=COLOR_SDE_X23,
             outpath=joinpath(FIGURES_DIR, "fig3_sde_ensemble_x23.png"))
         println("  Saved fig3_sde_ensemble_x23")
 
@@ -205,7 +207,14 @@ function plot_section_4_bayes_sde()::Bool
                 z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
                 outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
             println("  Saved fig7")
-        end
+    plot_zscore_sq_kde(
+        d_det["z_scores_det"], d["z_scores_sde"],
+        d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
+        z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+        outpath=joinpath(FIGURES_DIR, "fig7_zscore_sq_kde.png"))
+    println("  Saved fig7_sq")
+
+end
 
         close(d_det)
     end
