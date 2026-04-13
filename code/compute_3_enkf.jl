@@ -96,7 +96,7 @@ y_obs_sde = x_sde_at_obs[1, :] .+ σ_OBS .* randn(rng_sde_bayes, N_OBS_BAYES)
 r_sde = run_enkf(t_obs_bayes, y_obs_sde, x_sde_at_obs, t_start_bayes, p;
     N=N_ENKF, DT_OBS=Float64(DT_OBS_BAYES), σ_obs=σ_OBS, σ_prior=σ_PRIOR,
     n_iter=N_ITER_IENKF, inflation=ENKF_INFLATION, rng_seed=RNG_SEED_BAYES_SDE,
-    p_model=p_sde_bayes, diffusion_fn=sde_diffusion!)
+    Q_diag=[σ_SDE^2 * DT_OBS_BAYES, 0.0, 0.0])
 
 t_sde_dense  = filter(t_ -> t_ >= t_start_bayes && t_ <= t_start_bayes + N_OBS_BAYES * DT_OBS_BAYES + 0.1, sol_sde.t)
 x1_sde_dense = [sol_sde(t_)[1] for t_ in t_sde_dense]
@@ -139,7 +139,7 @@ y_obs_sde_x23 = x_sde_x23_at_obs[1, :] .+ σ_OBS .* randn(rng_sde_x23, N_OBS_BAY
 r_sde_x23 = run_enkf(t_obs_bayes, y_obs_sde_x23, x_sde_x23_at_obs, t_start_bayes, p;
     N=N_ENKF, DT_OBS=Float64(DT_OBS_BAYES), σ_obs=σ_OBS, σ_prior=σ_PRIOR,
     n_iter=N_ITER_IENKF, inflation=ENKF_INFLATION, rng_seed=RNG_SEED_BAYES_SDE_X23,
-    p_model=make_params(σ=σ_SDE_X23, ν=ν_RAD), diffusion_fn=sde_diffusion_x23!)
+    Q_diag=[0.0, σ_SDE_X23^2 * DT_OBS_BAYES, σ_SDE_X23^2 * DT_OBS_BAYES])
 
 t_sde_x23_dense  = filter(t_ -> t_ >= t_start_bayes && t_ <= t_start_bayes + N_OBS_BAYES * DT_OBS_BAYES + 0.1, sol_sde_x23.t)
 x1_sde_x23_dense = [sol_sde_x23(t_)[1] for t_ in t_sde_x23_dense]

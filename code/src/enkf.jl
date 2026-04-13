@@ -117,6 +117,140 @@ function enkf_analysis!(ens_post::Matrix{Float64}, ens_prior::Matrix{Float64},
 end
 
 # ---------------------------------------------------------------------------
+# Matrix square root helper (symmetric PSD input)
+# ---------------------------------------------------------------------------
+
+function matsqrt(A::Matrix{Float64})
+    F = eigen(Symmetric(A))
+    λ = max.(F.values, 0.0)
+    return Matrix(F.vectors * Diagonal(sqrt.(λ)) * F.vectors')
+end
+
+# ---------------------------------------------------------------------------
+# IEnKF-Q analysis step (Algorithm 1, Sakov et al. 2017)
+# ---------------------------------------------------------------------------
+
+"""
+    ienkf_q_analysis!(ens_post, ens_prior, y_obs, σ_obs, p_sys, dt_obs, Q_diag;
+                      n_iter, ε_tol, rng, inflation, abstol, reltol)
+
+IEnKF-Q: iterative EnKF with additive model error (Sakov, Haussaire & Bocquet 2017).
+
+`ens_prior` = E₁ᵃ — analysis ensemble at start of window (3×m).
+`Q_diag`    = diagonal of additive model noise covariance (3-vector, variance units).
+
+ODE propagation is used internally; model error enters analytically via noise ensemble
+A₂q ~ N(0, Q). Implements the "transform" variant of Algorithm 1 in the paper.
+"""
+function ienkf_q_analysis!(ens_post::Matrix{Float64},
+                            ens_prior::Matrix{Float64},
+                            y_obs::Float64, σ_obs::Float64,
+                            p_sys::SpringSliderParams, dt_obs::Float64,
+                            Q_diag::Vector{Float64};
+                            n_iter::Int=5, ε_tol::Float64=1e-3,
+                            rng=Random.GLOBAL_RNG, inflation::Float64=1.0,
+                            abstol=1e-8, reltol=1e-8)
+
+    n, m = size(ens_prior)
+    m_q  = m
+    R    = σ_obs^2           # scalar obs error variance (H = [1,0,0])
+
+    # Noise ensemble A₂q: 3×m_q, zero mean, sample cov ≈ Q  (eq. 6b,6c)
+    sqrtQ = sqrt.(max.(Q_diag, 0.0))
+    raw_q = sqrtQ .* randn(rng, n, m_q)
+    raw_q .-= mean(raw_q, dims=2)
+    A2q   = raw_q ./ sqrt(m_q - 1)
+
+    # Prior ensemble stats (lines 2-3)
+    x1a = vec(mean(ens_prior, dims=2))
+    A1a = (ens_prior .- x1a) ./ sqrt(m - 1) .* sqrt(inflation)
+
+    # Initialise (line 4)
+    w  = zeros(m + m_q)
+    D  = Matrix{Float64}(I, m + m_q, m + m_q)
+    E1 = similar(ens_prior)
+    E2 = similar(ens_prior)
+
+    for _ in 1:n_iter
+        # Line 6: x₁ = x₁ᵃ + A₁ᵃ w₁:m
+        x1 = x1a .+ A1a * w[1:m]
+        # Line 7: T = (D₁:m,₁:m)^{1/2}
+        T  = matsqrt(D[1:m, 1:m])
+        # Line 8: E₁ = x₁ 1ᵀ + A₁ᵃ T √(m-1)
+        AT = A1a * T .* sqrt(m - 1)
+        @inbounds for i in 1:m; E1[:, i] = x1 .+ AT[:, i]; end
+        # Line 9: E₂ = M(E₁)  — ODE, no SDE noise
+        enkf_predict!(E2, E1, p_sys, dt_obs; abstol=abstol, reltol=reltol)
+
+        x2_bar = vec(mean(E2, dims=2))
+
+        # Line 10: HA₂ = H(E₂)(I-11ᵀ/m) T⁻¹/√(m-1)  [H=[1,0,0] → scalar obs]
+        # Represent as (m)-vector = (HA₂)ᵀ
+        hE2c = E2[1, :] .- mean(E2[1, :])          # m-vector, centred H*E₂
+        HA2  = (T \ hE2c) ./ sqrt(m - 1)           # m-vector
+
+        # Line 11: HA₂q = H A₂q  (linear H, A₂q already zero-mean)
+        HA2q = vec(A2q[1, :])                       # m_q-vector
+
+        # Line 12: HA = [HA₂; HA₂q]   as (m+m_q)-vector (= HAᵀ in paper)
+        HA = vcat(HA2, HA2q)
+
+        # Line 13: x₂ = E₂1/m + A₂q w_{m+1:end}
+        x2 = x2_bar .+ A2q * w[m+1:end]
+
+        # Line 14: ∇J = w - HAᵀ R⁻¹ [y₂ - H(x₂)]
+        innov  = y_obs - x2[1]
+        grad_J = w .- (innov / R) .* HA
+
+        # Line 15: D = (I + HAᵀ R⁻¹ HA)⁻¹  via Woodbury (rank-1 update)
+        # D = I - α HA HAᵀ,   α = 1/(R + ‖HA‖²)
+        α = 1.0 / (R + dot(HA, HA))
+        D .= -α .* (HA * HA')
+        @inbounds for k in 1:(m + m_q); D[k, k] += 1.0; end
+
+        # Lines 16-17: Gauss-Newton step
+        Δw  = -(D * grad_J)
+        w .+= Δw
+        norm(Δw) < ε_tol && break
+    end
+
+    # Post-convergence: rebuild E₂ at converged w (lines 19-22)
+    x1  = x1a .+ A1a * w[1:m]
+    T   = matsqrt(D[1:m, 1:m])
+    AT  = A1a * T .* sqrt(m - 1)
+    @inbounds for i in 1:m; E1[:, i] = x1 .+ AT[:, i]; end
+    enkf_predict!(E2, E1, p_sys, dt_obs; abstol=abstol, reltol=reltol)
+
+    x2_bar = vec(mean(E2, dims=2))
+    x2     = x2_bar .+ A2q * w[m+1:end]        # analysis mean at t₂
+
+    # Line 19: A₂ = E₂(I - 11ᵀ/m) T⁻¹
+    A2 = (E2 .- x2_bar) / T                     # 3×m
+
+    # Line 20: A = [A₂/√(m-1), A₂q] D^{1/2}
+    Dsqrt   = matsqrt(D)
+    A_joint = hcat(A2 ./ sqrt(m - 1), A2q) * Dsqrt   # 3×(m+m_q)
+
+    # Line 21: SR(A, m) × √(m-1)
+    # Paired-column SR: for each SVD mode j, store +col and −col so that
+    #   (i)  col sum = 0  → mean(E₂) = x₂                              ✓
+    #   (ii) A2_out*A2_out'/(m-1) = A_joint*A_joint'  (correct cov)   ✓
+    # magnitude per col = s[j] × √((m-1)/2)
+    U, s, _ = svd(A_joint)
+    k        = min(m ÷ 2, length(s))
+    A2_out   = zeros(n, m)
+    @inbounds for j in 1:k
+        col = U[:, j] .* (s[j] * sqrt((m - 1) / 2.0))
+        A2_out[:, 2j - 1] .=  col
+        A2_out[:, 2j]     .= .-col
+    end
+
+    # Line 22: E₂ = x₂ 1ᵀ + A₂
+    @inbounds for i in 1:m; ens_post[:, i] = x2 .+ A2_out[:, i]; end
+    return nothing
+end
+
+# ---------------------------------------------------------------------------
 # Iterative analysis step: Gauss-Newton re-linearisation
 # ---------------------------------------------------------------------------
 
@@ -306,7 +440,8 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
                   n_iter::Int=3, inflation::Float64=1.0,
                   rng_seed::Int=42, log_fn=println,
                   p_model::Union{SpringSliderParams,Nothing}=nothing,
-                  diffusion_fn=nothing)
+                  diffusion_fn=nothing,
+                  Q_diag::Union{Vector{Float64},Nothing}=nothing)
     N_OBS = length(t_obs)
     rng = Random.MersenneTwister(rng_seed)
 
@@ -340,8 +475,8 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
         dt_n = t_obs[n] - t_prev
         ens_prior0 = copy(ens_prev)   # save starting ensemble for IEnKF
 
-        # Predict (ODE or SDE depending on kwargs)
-        if diffusion_fn !== nothing
+        # Predict for prior diagnostics (ODE or SDE; always ODE when using IEnKF-Q)
+        if diffusion_fn !== nothing && Q_diag === nothing
             p_m = p_model !== nothing ? p_model : p_sys
             enkf_predict_sde!(ens_prior_step, ens_prev, p_m, dt_n, diffusion_fn; rng=rng)
         else
@@ -356,9 +491,15 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
         ens_p_hist[n]      = copy(ens_prior_step)
 
         # Analysis
-        ienkf_analysis!(ens_post, ens_prior_step, ens_prior0,
-                        y_obs[n], σ_obs, p_sys, dt_n;
-                        n_iter=n_iter, rng=rng, inflation=inflation)
+        if Q_diag !== nothing
+            # IEnKF-Q: takes previous analysis E₁ᵃ = ens_prior0 and propagates internally
+            ienkf_q_analysis!(ens_post, ens_prior0, y_obs[n], σ_obs, p_sys, dt_n, Q_diag;
+                               n_iter=n_iter, rng=rng, inflation=inflation)
+        else
+            ienkf_analysis!(ens_post, ens_prior_step, ens_prior0,
+                            y_obs[n], σ_obs, p_sys, dt_n;
+                            n_iter=n_iter, rng=rng, inflation=inflation)
+        end
 
         # Posterior diagnostics
         μ_po, σ²_po = ensemble_mean_var(ens_post)
