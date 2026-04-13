@@ -11,7 +11,7 @@ const PDF_THIRD = 1.0 * PDF_FULL   # 0.32\textwidth subfigure in figure*
 const FONT_SIZE = 10
 const REPORT_FONT = "Charter"
 
-# Shared colour palettes — defined in params.jl (STATE_COLORS, ENSEMBLE_COLORS)
+# Shared colour palettes — defined in params.jl (STATE_COLORS, ENSEMBLE_ALPHAS)
 
 # PDF output directory — set by each analysis script via set_pdf_dir()
 const _PDF_DIR = Ref("")

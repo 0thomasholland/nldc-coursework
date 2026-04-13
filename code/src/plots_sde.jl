@@ -79,7 +79,7 @@ function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
             for i in 1:size(mat, 1)
         ]
         valid = .!isnan.(spread) .& (spread .> 0)
-        lines!(ax, t[valid], spread[valid]; color=ENSEMBLE_COLORS[iσ], linewidth=1.5,
+        lines!(ax, t[valid], spread[valid]; color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[iσ]), linewidth=1.5,
             label="σ=$σ")
     end
     axislegend(ax; position=:lt)
@@ -97,7 +97,7 @@ function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpat
     edges = range(0, maximum(intervals_det) * 1.5; length=40)
     hist!(ax, intervals_det; bins=edges, color=(COLOR_ODE, 0.7), label="deterministic")
     for (i, ivls) in enumerate(intervals_sde_list)
-        hist!(ax, ivls; bins=edges, color=(ENSEMBLE_COLORS[i], 0.4), label="σ=$(σ_vals[i])")
+        hist!(ax, ivls; bins=edges, color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[i]), label="σ=$(σ_vals[i])")
     end
     axislegend(ax)
     isnothing(outpath) || save_figure(fig, outpath)

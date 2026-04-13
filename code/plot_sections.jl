@@ -119,6 +119,8 @@ function plot_section_3_bayes_det()::Bool
             t_prior=d["t_prior_dense"],
             t_post=d["t_post_dense"],
             det_line=(d["det_window_t"], d["det_window_x1"]),
+            truth_color=COLOR_ODE,
+            truth_label="ODE truth",
             outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation.png"))
         println("  Saved fig4")
     end
@@ -160,6 +162,8 @@ function plot_section_4_bayes_sde()::Bool
             t_post=d["t_post_dense"],
             det_line=(d["det_window_t"], d["det_window_x1"]),
             sde_line=sde_line,
+            truth_color=COLOR_SDE,
+            truth_label="SDE(x₁) truth",
             outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation.png"))
         println("  Saved fig5")
     end
@@ -183,6 +187,8 @@ function plot_section_4_bayes_sde()::Bool
                 t_post=d_x23["t_post_dense"],
                 det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
                 sde_line=x23_sde_line,
+                truth_color=COLOR_SDE_X23,
+                truth_label="SDE(x₂x₃) truth",
                 outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation.png"))
             println("  Saved fig5_bayes_sde_x23_assimilation")
         end
