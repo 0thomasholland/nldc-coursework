@@ -1,3 +1,5 @@
+\subsection{Deterministic system characterisation}
+\label{sec:results_det}
 
 \begin{figure*}
   \centering
@@ -17,12 +19,6 @@
   \label{fig:deterministic_group}
 \end{figure*}
 
-% ----------------------------------------------------------------
-% Results
-% ----------------------------------------------------------------
-
-\subsection{Deterministic system characterisation}
-\label{sec:results_det}
 
 The three Lyapunov exponents were found to converge to values which as consistent with a dissipative system ($\lambda_1 = +5.01\times10^{-3}$, $\lambda_2 = -2.8\times10^{-4}$, $\lambda_3 = -8.11\times10^{-2}$: sum $= -0.0763 < 0$). The positive leading exponent confirms deterministic chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
 
@@ -95,14 +91,7 @@ For additive noise on $x_2$ and $x_3$, the ensemble spread in $x_1$ is markedly 
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation.pdf}
     \caption{}
     \label{fig:sde_x23_ass}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.48\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/fig7_zscore_kde.pdf}
-    \caption{}
-    \label{fig:zscore_kde}
   \end{subfigure}
-
   \caption{}
   \label{fig:assim_ba_group}
 \end{figure*}
@@ -136,6 +125,13 @@ The mean posterior variance on $x_1$ is $2.56\times10^{-3}$ for the SDE case ver
 The posterior z-score KDE curves for the two experiments show discernible differences (Fig.~\ref{fig:zscore_kde}), with sample standard deviations of $0.97$ (deterministic truth) and $1.14$ (SDE truth). The SDE experiment exhibits higher variance in z-scores, consistent with the broader posterior caused by unmodeled stochastic forcing. Both posteriors remain reasonably calibrated to $\mathcal{N}(0,1)$, but the SDE case shows some elevatation in the tails, indicating that at some points the tracking falls off, which qualtitivly matches with what is observed at the posteriors (Fig.~\ref{fig:det_ass} comapred with Fig.~\ref{fig:sde_x1_ass}).
 
 For the SDE($x_2 x_3$) case, the mean tracking skill is $0.687$, essentially identical to the SDE($x_1$) result ($0.685$), indicating that the filter performance is insensitive to noise placement at these amplitudes.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig7_zscore_kde_facet.pdf}
+  \caption{}
+  \label{fig:zscore_kde}
+\end{figure*}
 
 \subsection{Event-triggered forecasting}
 \label{sec:results_event_forecast}
