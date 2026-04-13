@@ -223,6 +223,66 @@ function plot_zscore_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
 end
 
 """
+    plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+                          z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
+
+Facet KDE plot: 2 cols (filter | smoother) × 3 rows (det / SDE(x₁) / SDE(x₂x₃) truth).
+Each panel shows the z-score KDE and N(0,1) reference. No legends. Shared x-axis.
+"""
+function plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
+    z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing)
+
+    function kde_curve(z, xs)
+        n = length(z)
+        iqr = quantile(z, 0.75) - quantile(z, 0.25)
+        sigma = min(std(z), iqr / 1.34)
+        h = max(1.06 * sigma * n^(-0.2), 0.15)
+        return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
+    end
+
+    n_rows = isnothing(z_post_sde_x23) ? 2 : 3
+    xs = range(-6, 6; length=400)
+    normal_ref = exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π)
+
+    rows_data = [
+        (z_post_det,     z_smooth_det,     COLOR_ODE,     "det. truth"),
+        (z_post_sde,     z_smooth_sde,     COLOR_SDE,     "SDE(x₁) truth"),
+    ]
+    if !isnothing(z_post_sde_x23)
+        push!(rows_data, (z_post_sde_x23, z_smooth_sde_x23, COLOR_SDE_X23, "SDE(x₂x₃) truth"))
+    end
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * n_rows * 0.32)), fontsize=FONT_SIZE)
+
+    all_axes = Axis[]
+    for (row, (z_filt, z_smooth, col, label)) in enumerate(rows_data)
+        for (colidx, (z, side)) in enumerate([(z_filt, "Filter"), (z_smooth, "Smoother")])
+            is_bottom = row == n_rows
+            ax = Axis(fig[row, colidx];
+                title="$side — $label",
+                xlabel=is_bottom ? "z-score" : "",
+                xticks=LinearTicks(5))
+            hideydecorations!(ax; grid=false)
+            if !is_bottom
+                hidexdecorations!(ax; grid=false, ticks=false, ticklabels=true)
+            end
+            lines!(ax, xs, kde_curve(z, xs); color=col, linewidth=2.0)
+            lines!(ax, xs, normal_ref; color=(:black, 0.4), linewidth=1.5, linestyle=:dot)
+            vlines!(ax, [0.0]; color=(:black, 0.2), linewidth=1)
+            push!(all_axes, ax)
+        end
+    end
+
+    linkxaxes!(all_axes...)
+    xlims!(all_axes[1], -6, 6)
+    colgap!(fig.layout, 8)
+    rowgap!(fig.layout, 6)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
     plot_zscore_sq_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
                        z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
 

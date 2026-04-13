@@ -457,6 +457,13 @@ function plot_event_forecast_rmse_comparison(
                 linestyle=:dash, label="true x₁")
         end
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+
+        # True x₁ event lines on ax1
+        ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads1)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads1)
+        isempty(ev_leads1) || vlines!(ax1, ev_leads1; color=(:black, 0.15), linewidth=0.8)
+
         row == 1 && axislegend(ax1; position=:lt)
 
         # Column 2: Absolute error vs lead time
@@ -480,6 +487,12 @@ function plot_event_forecast_rmse_comparison(
                       for i in eachindex(err_all)]
             lines!(ax2, lead_all, sm_err; color=ccol, linewidth=2.0)
         end
+
+        # True x₁ event lines on ax2
+        ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads2)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
     end
 
     Label(fig[0, :];

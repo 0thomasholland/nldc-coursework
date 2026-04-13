@@ -18,6 +18,12 @@ function plot_section_1_deterministic()::Bool
     t = d["t"]
     x = d["x"]
 
+    plot_timeseries(t, x;
+        outpath=joinpath(FIGURES_DIR, "fig1a_timeseries.png"))
+    plot_attractor(x;
+        outpath=joinpath(FIGURES_DIR, "fig1b_attractor.png"))
+    println("  Saved fig1a, fig1b")
+
     plot_correlation_dim(d["logε_tw"], d["logC_tw"], get(d, "slope_region_tw", nothing), d["d₂_tw"];
         theiler=d["T_theiler"],
         outpath=joinpath(FIGURES_DIR, "fig2a_corrDim_theiler.png"))
@@ -218,6 +224,12 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
                 z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
                 outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
             println("  Saved fig7")
+            plot_zscore_kde_facet(
+                d_det["z_scores_det"], d["z_scores_sde"],
+                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
+                z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+                outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde_facet.png"))
+            println("  Saved fig7_facet")
     plot_zscore_sq_kde(
         d_det["z_scores_det"], d["z_scores_sde"],
         d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
@@ -376,6 +388,22 @@ function plot_section_6_bifurcation()::Bool
         κ_default=0.8544,
         outpath=joinpath(FIGURES_DIR, "figE1_bifurcation.png"))
     println("  Saved figE1")
+    close(d)
+    return true
+end
+
+function plot_section_7_interval_sensitivity()::Bool
+    data_file = joinpath(DATA_DIR, "interval_sensitivity.jld2")
+    if !isfile(data_file)
+        println("Skipping Interval Sensitivity: interval_sensitivity.jld2 not found")
+        return false
+    end
+    println("Plotting Extension — Interval Sensitivity...")
+    d = jldopen(data_file, "r")
+    plot_interval_sensitivity(d["dt_obs_values"], d["tau_L"],
+        d["grid_rmse"], d["grid_spread"], d["grid_zstd"];
+        outpath=joinpath(FIGURES_DIR, "figE_interval_sensitivity.png"))
+    println("  Saved figE_interval_sensitivity")
     close(d)
     return true
 end
