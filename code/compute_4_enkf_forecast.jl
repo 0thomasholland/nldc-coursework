@@ -83,16 +83,21 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     t_start_sim    = t_obs_all[1] - DT_BURST
     T_forecast_end = future_event_times[end] + 5.0
 
-    local x_true_at_time, x1_true_at_time, t_sde_fc, x_sde_fc, predict_ens!
+    local x_true_at_time, x1_true_at_time, t_sde_fc, x_sde_fc
+    local predict_assim_ens!, predict_fc_ens!, Q_diag_per_unit_time
     if truth_mode == :det
-        predict_ens! = (dst, src, dt) -> enkf_predict!(dst, src, p_det_fc, dt)
+        Q_diag_per_unit_time = zeros(3)
+        predict_assim_ens! = (dst, src, dt) -> enkf_predict!(dst, src, p_det_fc, dt)
+        predict_fc_ens!    = predict_assim_ens!
         x_true_at_time  = t -> x_det[:, nearest_idx(t_det, t)]
         x1_true_at_time = t -> x_det[1, nearest_idx(t_det, t)]
     elseif truth_mode == :sde
         local p_sde_fc, u0_sde_fc, rng_sde_fc, prob_sde_fc, sol_sde_fc
         p_sde_fc  = make_params(; σ=σ_SDE, ν=ν_RAD)
-        predict_ens! = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_fc, dt,
-                                                            sde_diffusion!; rng=rng_enkf)
+        Q_diag_per_unit_time = [σ_SDE^2, 0.0, 0.0]
+        predict_assim_ens! = (dst, src, dt) -> enkf_predict!(dst, src, p_det_fc, dt)
+        predict_fc_ens!    = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_fc, dt,
+                                                                   sde_diffusion!; rng=rng_enkf)
         u0_sde_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_fc = Random.MersenneTwister(RNG_SEED_EVENT_FC)
         prob_sde_fc = SDEProblem(ode!, sde_diffusion!, u0_sde_fc,
@@ -108,8 +113,10 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     else  # :sde_x23
         local p_sde_x23_fc, u0_sde_x23_fc, rng_sde_x23_fc, prob_sde_x23_fc, sol_sde_x23_fc
         p_sde_x23_fc  = make_params(; σ=σ_SDE_X23, ν=ν_RAD)
-        predict_ens! = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_x23_fc, dt,
-                                                            sde_diffusion_x23!; rng=rng_enkf)
+        Q_diag_per_unit_time = [σ_SDE_X23^2, σ_SDE_X23^2, σ_SDE_X23^2]
+        predict_assim_ens! = (dst, src, dt) -> enkf_predict!(dst, src, p_det_fc, dt)
+        predict_fc_ens!    = (dst, src, dt) -> enkf_predict_sde!(dst, src, p_sde_x23_fc, dt,
+                                                                   sde_diffusion_x23!; rng=rng_enkf)
         u0_sde_x23_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_x23_fc = Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23)
         prob_sde_x23_fc = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_fc,
@@ -156,7 +163,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         dt_n   = t_obs_all[n] - t_prev
         ens_b0 = copy(ens_prev)
 
-        predict_ens!(ens_prior_step, ens_prev, dt_n)
+        # ODE predict for prior diagnostics (IEnKF-Q handles noise analytically)
+        predict_assim_ens!(ens_prior_step, ens_prev, dt_n)
 
         μ_pr, σ²_pr = ensemble_mean_var(ens_prior_step)
         push!(t_assim_dense,       t_obs_all[n])
@@ -165,9 +173,20 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         push!(x1_true_assim_dense, x1_true_at_time(t_obs_all[n]))
         push!(p_event_assim,       mean(ens_prior_step[1, :] .>= X1_SLIP_THRESHOLD))
 
-        ienkf_analysis!(ens_post_step, ens_prior_step, ens_b0,
-                        y_obs_all[n], σ_OBS, p_det_fc, dt_n;
-                        n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+        if truth_mode == :det
+            ienkf_analysis!(ens_post_step, ens_prior_step, ens_b0,
+                            y_obs_all[n], σ_OBS, p_det_fc, dt_n;
+                            n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+        else
+            # Effective Q: SDE noise σ²dt is amplified by Lyapunov dynamics over dt_n.
+            # Q_eff = σ²_noise · (e^{2λ dt} − 1) / (2λ)  accounts for chaotic spreading.
+            λ_max = 1.0 / τ_L
+            Q_amp  = (exp(2 * λ_max * dt_n) - 1) / (2 * λ_max)
+            Q_diag_n = Q_diag_per_unit_time .* Q_amp
+            ienkf_q_analysis!(ens_post_step, ens_b0, y_obs_all[n], σ_OBS,
+                               p_det_fc, dt_n, Q_diag_n;
+                               n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+        end
 
         μ_po, σ²_po = ensemble_mean_var(ens_post_step)
         mean_x1_assim_dense[end] = μ_po[1]
@@ -206,7 +225,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_cur)
         dt_step <= 0 && break
 
-        predict_ens!(ens_fc_next, ens_fc_prev, dt_step)
+        predict_fc_ens!(ens_fc_next, ens_fc_prev, dt_step)
         t_fc_cur += dt_step
 
         μ_fc, σ²_fc = ensemble_mean_var(ens_fc_next)

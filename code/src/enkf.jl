@@ -224,29 +224,28 @@ function ienkf_q_analysis!(ens_post::Matrix{Float64},
     x2_bar = vec(mean(E2, dims=2))
     x2     = x2_bar .+ A2q * w[m+1:end]        # analysis mean at t₂
 
-    # Line 19: A₂ = E₂(I - 11ᵀ/m) T⁻¹
-    A2 = (E2 .- x2_bar) / T                     # 3×m
+    # Posterior covariance via direct 3×3 Kalman formula on the converged E₂.
+    # Avoids T⁻¹ amplification that arises in the Sakov SVD route when the
+    # observation is highly informative (small eigenvalues of T → near-singular
+    # backsolve → NaN propagation through D).
+    #
+    # P2   = ensemble prior covariance + additive model noise Q
+    # K    = Kalman gain for scalar obs  (H = [1, 0, 0])
+    # P_a  = (I - K H) P2  (I - KH form; PSD guaranteed when K is exact Kalman gain)
+    P2_ode = (E2 .- x2_bar) * (E2 .- x2_bar)' ./ (m - 1)
+    P2     = P2_ode .+ A2q * A2q'              # add model-noise contribution ≈ Q
+    K      = P2[:, 1] ./ (P2[1, 1] + R)
+    P_a    = P2 .- K .* P2[1, :]'
 
-    # Line 20: A = [A₂/√(m-1), A₂q] D^{1/2}
-    Dsqrt   = matsqrt(D)
-    A_joint = hcat(A2 ./ sqrt(m - 1), A2q) * Dsqrt   # 3×(m+m_q)
+    # Symmetric square root of P_a (clip any negative eigenvalues from rounding)
+    FPa    = eigen(Symmetric(P_a))
+    sqrtPa = Matrix(FPa.vectors * Diagonal(sqrt.(max.(FPa.values, 0.0))) * FPa.vectors')
 
-    # Line 21: SR(A, m) × √(m-1)
-    # Paired-column SR: for each SVD mode j, store +col and −col so that
-    #   (i)  col sum = 0  → mean(E₂) = x₂                              ✓
-    #   (ii) A2_out*A2_out'/(m-1) = A_joint*A_joint'  (correct cov)   ✓
-    # magnitude per col = s[j] × √((m-1)/2)
-    U, s, _ = svd(A_joint)
-    k        = min(m ÷ 2, length(s))
-    A2_out   = zeros(n, m)
-    @inbounds for j in 1:k
-        col = U[:, j] .* (s[j] * sqrt((m - 1) / 2.0))
-        A2_out[:, 2j - 1] .=  col
-        A2_out[:, 2j]     .= .-col
-    end
+    # Generate m members from N(x₂, P_a), mean-centred so ensemble mean = x₂ exactly
+    A2_raw = sqrtPa * randn(rng, n, m)
+    A2_raw .-= mean(A2_raw, dims=2)
 
-    # Line 22: E₂ = x₂ 1ᵀ + A₂
-    @inbounds for i in 1:m; ens_post[:, i] = x2 .+ A2_out[:, i]; end
+    @inbounds for i in 1:m; ens_post[:, i] = x2 .+ A2_raw[:, i]; end
     return nothing
 end
 
@@ -441,12 +440,13 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
                   rng_seed::Int=42, log_fn=println,
                   p_model::Union{SpringSliderParams,Nothing}=nothing,
                   diffusion_fn=nothing,
-                  Q_diag::Union{Vector{Float64},Nothing}=nothing)
+                  Q_diag::Union{Vector{Float64},Nothing}=nothing,
+                  x0::Vector{Float64}=zeros(3))
     N_OBS = length(t_obs)
     rng = Random.MersenneTwister(rng_seed)
 
     # Initialise prior ensemble
-    ens = init_ensemble([0.0, 0.0, 0.0], σ_prior, N; rng=rng)
+    ens = init_ensemble(x0, σ_prior, N; rng=rng)
 
     # Storage
     ens_f_hist = Vector{Matrix{Float64}}(undef, N_OBS)   # filter posteriors

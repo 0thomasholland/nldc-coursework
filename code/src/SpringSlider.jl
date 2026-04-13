@@ -27,7 +27,7 @@ export
     # dimension.jl
     autocorr_zero, theiler_window, correlation_dimension,
     # enkf.jl
-    init_ensemble, enkf_predict!, enkf_predict_sde!, enkf_analysis!, ienkf_analysis!,
+    init_ensemble, enkf_predict!, enkf_predict_sde!, enkf_analysis!, ienkf_analysis!, ienkf_q_analysis!,
     ensemble_mean_var, ensemble_zscore, ensemble_quantile_skill,
     ensemble_rmse, ensemble_spread,
     ensemble_smoother, run_enkf,
