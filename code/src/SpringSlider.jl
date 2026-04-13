@@ -9,6 +9,7 @@ using StaticArrays
 using Statistics
 using ProgressMeter
 
+include("../params.jl")
 include("system.jl")
 include("lyapunov.jl")
 include("dimension.jl")
@@ -39,10 +40,11 @@ export
     plot_timeseries, plot_attractor, plot_lyapunov, plot_correlation_dim,
     plot_sde_ensemble, plot_sde_divergence_3d, plot_sde_spread, plot_recurrence_hist,
     plot_assimilation, plot_da_snapshots, plot_reanalysis,
-    plot_zscore_kde, plot_zscore_timeseries, plot_tracking_skill,
+    plot_zscore_kde, plot_zscore_sq_kde, plot_zscore_timeseries, plot_tracking_skill,
     plot_phase_plane_push, plot_interval_sensitivity, plot_bifurcation,
     kl_divergence, plot_kl_divergence, plot_predictability,
-    plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_forecast_skill_horizon,
+    plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_event_forecast_rmse_comparison,
+    plot_forecast_skill_horizon,
     attractor_entropy, differential_entropy
 
 end

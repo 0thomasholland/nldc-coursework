@@ -256,7 +256,7 @@ Where:
   - `f(x_t)` is the forward dynamics mapping by `dt_obs`
 """
 function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_nodes, x3_nodes,
-    p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
+    p_sys, dt_obs; abstol=1e-8, reltol=1e-8, max_ratio=100.0)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
     itp_s = interpolate((x1_nodes, x2_nodes, x3_nodes), p_s_next, Gridded(Linear()))
@@ -281,8 +281,8 @@ function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_n
         else
             val_s = itp_s(xn1, xn2, xn3)
             val_p = itp_p(xn1, xn2, xn3)
-            # Floor denominator at 1e-12 to avoid division by zero in low-density regions
-            ratio = (val_p > 1e-12) ? (val_s / val_p) : (val_s / 1e-12)
+            # Cap ratio to prevent smoother blowup under model-truth mismatch
+            ratio = (val_p > 1e-12) ? min(val_s / val_p, max_ratio) : 0.0
             p_s_prev[i, j, k] = p_f_prev[i, j, k] * ratio
         end
     end

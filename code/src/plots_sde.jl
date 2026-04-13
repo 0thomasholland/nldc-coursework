@@ -8,7 +8,7 @@
 Overlay deterministic trajectory with SDE ensembles at different noise levels
 (x₁ component). One panel per noise amplitude.
 """
-function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; outpath=nothing)
+function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; ensemble_color=COLOR_SDE, outpath=nothing)
     n_σ = length(σ_vals)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 350 * n_σ / 1200)), fontsize=FONT_SIZE)
     for (iσ, σ) in enumerate(σ_vals)
@@ -16,9 +16,9 @@ function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; outpath=nothing)
             title="SDE ensemble, σ = $σ  (N=$(size(ensemble[iσ],2)))")
         for traj in eachcol(ensemble[iσ])
             valid = .!isnan.(traj)
-            any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(:steelblue, 0.3))
+            any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(ensemble_color, 0.3))
         end
-        lines!(ax, t, sol_det; linewidth=1.5, color=:crimson, label="deterministic")
+        lines!(ax, t, sol_det; linewidth=1.5, color=COLOR_ODE, label="deterministic")
         axislegend(ax; position=:lt)
     end
     isnothing(outpath) || save_figure(fig, outpath)
@@ -51,7 +51,7 @@ function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; outpath=nothin
     if n_plot > 0
         u0 = ensemble_trajs[1][:, 1]
         scatter!(ax, [u0[1]], [u0[2]], [u0[3]];
-            color=:gold, strokecolor=:black, strokewidth=2, markersize=16, label="start")
+            color=COLOR_MARKER, strokecolor=:black, strokewidth=2, markersize=16, label="start")
     end
 
     axislegend(ax)
@@ -95,7 +95,7 @@ function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpat
     ax = Axis(fig[1, 1]; xlabel="Inter-event interval", ylabel="Count",
         title="Stick-slip recurrence statistics")
     edges = range(0, maximum(intervals_det) * 1.5; length=40)
-    hist!(ax, intervals_det; bins=edges, color=(:crimson, 0.7), label="deterministic")
+    hist!(ax, intervals_det; bins=edges, color=(COLOR_ODE, 0.7), label="deterministic")
     for (i, ivls) in enumerate(intervals_sde_list)
         hist!(ax, ivls; bins=edges, color=(ENSEMBLE_COLORS[i], 0.4), label="σ=$(σ_vals[i])")
     end
@@ -156,11 +156,11 @@ function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_pus
             lines!(ax, det_traj[ia, :], det_traj[ib, :];
                 color=(:grey70, 0.35), linewidth=0.6)
             scatter!(ax, cloud[ia, :], cloud[ib, :];
-                color=(:steelblue, 0.35), markersize=4)
+                color=(COLOR_ENSEMBLE, 0.35), markersize=4)
 
             if row == 1
                 scatter!(ax, [u0_push[ia]], [u0_push[ib]];
-                    color=:gold, strokecolor=:black, strokewidth=1.5,
+                    color=COLOR_MARKER, strokecolor=:black, strokewidth=1.5,
                     markersize=12, marker=:star5)
             end
 
@@ -179,13 +179,13 @@ function plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_pus
             color=(:grey60, 0.25), linewidth=0.5)
 
         sc = scatter!(ax3, cloud[1, :], cloud[2, :], cloud[3, :];
-            color=cloud[3, :], colormap=:viridis,
+            color=cloud[3, :], colormap=COLORMAP_PHASE,
             colorrange=(x3_lo, x3_hi),
             markersize=4, alpha=0.5)
 
         if row == 1
             scatter!(ax3, [u0_push[1]], [u0_push[2]], [u0_push[3]];
-                color=:gold, strokecolor=:black, strokewidth=1.5,
+                color=COLOR_MARKER, strokecolor=:black, strokewidth=1.5,
                 markersize=12, marker=:star5)
             Colorbar(fig[1, 5], sc; label="x₃", height=Relative(0.6))
         end
