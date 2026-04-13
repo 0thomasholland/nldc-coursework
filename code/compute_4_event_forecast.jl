@@ -268,6 +268,19 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         lead
     end
 
+    # Coverage horizon: last lead time at which cumulative fraction within 1σ ≥ 68%
+    in_sigma = abs.(mean_x1_forecast .- x1_true_forecast) .<= std_x1_forecast
+    cumulative_coverage = cumsum(in_sigma) ./ (1:length(in_sigma))
+    cov_idx = findlast(cumulative_coverage .>= 0.68)
+    T_coverage = if isnothing(cov_idx)
+        println("    Coverage horizon: never reached 68%.")
+        0.0
+    else
+        lead = t_forecast[cov_idx] - T_start_fc
+        println("    Coverage horizon (68%): $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
+        lead
+    end
+
     results_fc[case_name] = (
         t_obs_all=t_obs_all, t_forecast=t_forecast,
         p_event_assimilation=p_event_assim, p_event_forecast=p_event_forecast,
@@ -277,7 +290,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         mean_x1_forecast=mean_x1_forecast, std_x1_forecast=std_x1_forecast,
         x1_true_assim=x1_true_assim_dense, x1_true_forecast=x1_true_forecast,
         x1f_nodes=collect(x1f_fc), marg_x1_forecast=marg_x1_forecast,
-        T_skill_horizon=T_skill_horizon,
+        T_skill_horizon=T_skill_horizon, T_coverage=T_coverage,
         y_obs_all=y_obs_all, x_true_obs_all=x_true_obs_all,
     )
 end
@@ -300,6 +313,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     ode_mean_x1_forecast=ode_fc.mean_x1_forecast, ode_std_x1_forecast=ode_fc.std_x1_forecast,
     ode_x1_true_assim=ode_fc.x1_true_assim, ode_x1_true_forecast=ode_fc.x1_true_forecast,
     ode_marg_x1_forecast=ode_fc.marg_x1_forecast, ode_T_skill_horizon=ode_fc.T_skill_horizon,
+    ode_T_coverage=ode_fc.T_coverage,
     sde_t_assim_dense=sde_fc.t_assim_dense,
     sde_t_forecast=sde_fc.t_forecast,
     sde_p_event_assim=sde_fc.p_event_assimilation,
@@ -308,6 +322,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_mean_x1_forecast=sde_fc.mean_x1_forecast, sde_std_x1_forecast=sde_fc.std_x1_forecast,
     sde_x1_true_assim=sde_fc.x1_true_assim, sde_x1_true_forecast=sde_fc.x1_true_forecast,
     sde_marg_x1_forecast=sde_fc.marg_x1_forecast, sde_T_skill_horizon=sde_fc.T_skill_horizon,
+    sde_T_coverage=sde_fc.T_coverage,
     sde_x23_t_assim_dense=sde_x23_fc.t_assim_dense,
     sde_x23_t_forecast=sde_x23_fc.t_forecast,
     sde_x23_p_event_assim=sde_x23_fc.p_event_assimilation,
@@ -315,5 +330,6 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_x23_mean_x1_assim=sde_x23_fc.mean_x1_assim, sde_x23_std_x1_assim=sde_x23_fc.std_x1_assim,
     sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
     sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
-    sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon)
+    sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon,
+    sde_x23_T_coverage=sde_x23_fc.T_coverage)
 println("  Saved event_forecast.jld2")

@@ -294,11 +294,11 @@ end
 
 """
     smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
-             abstol=1e-8, reltol=1e-8)
-    -> Vector{Vector{Float64}}
+             abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing)
+    -> Vector{Vector{Float64}} or (Vector{Vector{Float64}}, Vector{Float64})
 """
 function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
-    abstol=1e-8, reltol=1e-8)
+    abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing)
 
     n_steps = length(p_p_history)
     p_s_current = copy(p_f_history[end])
@@ -307,13 +307,31 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     marginals = Vector{Vector{Float64}}(undef, n_steps + 1)
     marginals[end] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
 
+    skill_smooth = nothing
+    if !isnothing(x_true_obs) && !isnothing(n_substeps)
+        skill_smooth = zeros(size(x_true_obs, 2))
+        skill_smooth[end] = true_state_quantile(p_s_current, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, end])
+    end
+
     for i in n_steps:-1:1
         smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol)
         copy!(p_s_current, p_s_prev)
         marginals[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+
+        if !isnothing(skill_smooth)
+            idx = i - 1
+            if idx > 0 && idx % n_substeps == 0
+                obs_idx = idx ÷ n_substeps
+                skill_smooth[obs_idx] = true_state_quantile(p_s_current, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, obs_idx])
+            end
+        end
     end
 
-    return marginals
+    if isnothing(skill_smooth)
+        return marginals
+    else
+        return marginals, skill_smooth
+    end
 end
 
 # ---------------------------------------------------------------------------
@@ -606,8 +624,9 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     # ── RTS smoother ─────────────────────────────────────────────────────
     log_fn("    Computing RTS smoother...")
-    smoother_marginals = smoother_history(p_f_history, p_p_history,
-        x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+    smoother_marginals, skill_smooth = smoother_history(p_f_history, p_p_history,
+        x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8,
+        x_true_obs=x_true_obs, n_substeps=n_substeps)
 
     z_scores_smooth = _compute_smoother_zscores(
         smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
@@ -623,5 +642,6 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         t_prior_dense=t_prior_dense, prior_marg_dense=prior_marg_dense,
         t_post_dense=t_post_dense, post_marg_dense=post_marg_dense,
         smoother_marginals=smoother_marginals,
+        skill_smooth=skill_smooth,
     )
 end

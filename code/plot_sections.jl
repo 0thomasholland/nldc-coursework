@@ -209,9 +209,12 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
     if isfile(det_bayes_file)
         d_det = jldopen(det_bayes_file, "r")
         skill_det = d_det["skill_det"]
+        skill_smooth_det = haskey(d_det, "skill_smooth_det") ? d_det["skill_smooth_det"] : nothing
+        skill_smooth_sde = haskey(d, "skill_smooth_sde") ? d["skill_smooth_sde"] : nothing
 
         # Optional x23 data for comparison plots
         skill_x23 = !isnothing(d_x23) ? d_x23["skill_sde"] : nothing
+        skill_smooth_x23 = !isnothing(d_x23) && haskey(d_x23, "skill_smooth_sde") ? d_x23["skill_smooth_sde"] : nothing
 
         if haskey(d, "z_scores_sde") && haskey(d_det, "z_scores_det")
             z_post_x23 = !isnothing(d_x23) && haskey(d_x23, "z_scores_sde") ? d_x23["z_scores_sde"] : nothing
@@ -230,6 +233,14 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
                 z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
                 outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde_facet.png"))
             println("  Saved fig7_facet")
+            plot_zscore_skill_facet(
+                d_det["z_scores_det"], d["z_scores_sde"],
+                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"],
+                skill_det, skill_sde, skill_smooth_det, skill_smooth_sde;
+                z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+                skill_sde_x23=skill_x23, skill_smooth_sde_x23=skill_smooth_x23,
+                outpath=joinpath(FIGURES_DIR, "fig7_zscore_skill_facet.png"))
+            println("  Saved fig7_skill_facet")
     plot_zscore_sq_kde(
         d_det["z_scores_det"], d["z_scores_sde"],
         d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
@@ -238,6 +249,11 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
     println("  Saved fig7_sq")
 
 end
+
+        plot_tracking_skill(skill_det, skill_sde;
+            skill_sde_x23=skill_x23,
+            outpath=joinpath(FIGURES_DIR, "fig6_tracking_skill.png"))
+        println("  Saved fig6_tracking_skill")
 
         close(d_det)
     end
@@ -274,6 +290,7 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["ode_x1_true_assim"],
         x1_true_forecast=d["ode_x1_true_forecast"],
         T_skill_horizon=d["ode_T_skill_horizon"],
+        T_coverage=get(d, "ode_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[],
         t_obs_all=d["t_obs_all"],
     )
@@ -289,6 +306,7 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["sde_x1_true_assim"],
         x1_true_forecast=d["sde_x1_true_forecast"],
         T_skill_horizon=d["sde_T_skill_horizon"],
+        T_coverage=get(d, "sde_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[],
         t_obs_all=d["t_obs_all"],
     )
@@ -304,6 +322,7 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["sde_x23_x1_true_assim"],
         x1_true_forecast=d["sde_x23_x1_true_forecast"],
         T_skill_horizon=d["sde_x23_T_skill_horizon"],
+        T_coverage=get(d, "sde_x23_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[],
         t_obs_all=d["t_obs_all"],
     ) : nothing
@@ -371,6 +390,18 @@ function plot_section_5_event_forecast()::Bool
         max_lead_time=maximum(all_horizons),
         min_lead_time=-200.0)
     println("  Saved figE_forecast_rmse_comparison")
+
+    cov_datasets = [ode, sde]
+    cov_labels = ["ODE truth", "SDE(x₁) truth"]
+    cov_colors = [COLOR_ODE, COLOR_SDE]
+    if !isnothing(sde_x23)
+        push!(cov_datasets, sde_x23)
+        push!(cov_labels, "SDE(x₂x₃) truth")
+        push!(cov_colors, COLOR_SDE_X23)
+    end
+    plot_coverage_zscore(cov_datasets, cov_labels, cov_colors, lyapunov_time;
+        outpath=joinpath(FIGURES_DIR, "figE_coverage_zscore.png"))
+    println("  Saved figE_coverage_zscore")
 
     close(d)
     return true
