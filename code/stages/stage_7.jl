@@ -1,7 +1,7 @@
 # Stage 7: Observation interval sensitivity — grid filter across intervals.
 # Extracted from compute_7_interval_sensitivity.jl (body only — preamble in compute_all.jl)
 
-println("── Section 8: Interval Sensitivity ──")
+tlog("── Section 8: Interval Sensitivity ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -14,8 +14,8 @@ p = make_params()
 dt_det = t_det[2] - t_det[1]
 τ_L = 1 / λ_sorted[1]
 
-println("  τ_L = $(round(τ_L, digits=2))")
-println("  Δt_obs values: $DT_OBS_VALUES")
+tlog("  τ_L = $(round(τ_L, digits=2))")
+tlog("  Δt_obs values: $DT_OBS_VALUES")
 
 # Slip detection for observation window
 slip_search_is = findfirst(x_det[1, WARMUP_IDX:end] .>= X1_SLIP_THRESHOLD)
@@ -25,14 +25,14 @@ T_START_IDX_IS = if !isnothing(slip_search_is)
 else
     500
 end
-println("  T_START_IDX = $T_START_IDX_IS (t = $(round(t_det[T_START_IDX_IS], digits=1)))")
+tlog("  T_START_IDX = $T_START_IDX_IS (t = $(round(t_det[T_START_IDX_IS], digits=1)))")
 
 max_end_idx = T_START_IDX_IS + largest_stride_is * N_OBS_IS
 @assert max_end_idx <= length(t_det) "Trajectory too short for requested N_OBS × max(DT_OBS)"
 
 # Grid (shared across all intervals)
 x1n_is, x2n_is, x3n_is, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=0.2)
-println("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
+tlog("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
 
 # Common prior
 p_prior_ref_is = gaussian_prior(x1n_is, x2n_is, x3n_is, [0.0, 0.0, 0.0], σ_PRIOR)
@@ -46,7 +46,7 @@ grid_skill = fill(NaN, n_vals_is)
 
 prog_is = Progress(n_vals_is, 1, "  Interval sensitivity: ")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
-    println("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
+    tlog("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
 
     stride_is = round(Int, dt_obs / dt_det)
     dt_sub_is = dt_obs / N_SUBSTEPS
@@ -76,7 +76,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         end
 
         if maximum(p_pred_is) < 1e-30  # density collapsed: all mass left the grid
-            println("    WARNING: grid density collapsed at obs $n")
+            tlog("    WARNING: grid density collapsed at obs $n")
             grid_ok = false
             break
         end
@@ -95,7 +95,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         grid_spread[idt] = mean(g_std_x1)
         grid_zstd[idt] = std(z_grid)
         grid_skill[idt] = mean(g_skill)
-        println("    [Grid] RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))")
+        tlog("    [Grid] RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))")
     end
 
 
@@ -107,13 +107,13 @@ end
 jldsave(joinpath(DATA_DIR, "interval_sensitivity.jld2");
     dt_obs_values=DT_OBS_VALUES, tau_L=τ_L,
     grid_rmse, grid_spread, grid_zstd, grid_skill)
-println("  Saved interval_sensitivity.jld2")
+tlog("  Saved interval_sensitivity.jld2")
 
 # Summary table
-println("\n── Interval Sensitivity Summary ──")
-println("  dt_obs  dt/τL     Grid RMSE")
+tlog("\n── Interval Sensitivity Summary ──")
+tlog("  dt_obs  dt/τL     Grid RMSE")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     ratio = round(dt_obs / τ_L, sigdigits=3)
     gr = isnan(grid_rmse[idt]) ? "  NaN    " : lpad(round(grid_rmse[idt], digits=4), 9)
-    println("  $dt_obs\t$ratio\t$gr")
+    tlog("  $dt_obs\t$ratio\t$gr")
 end

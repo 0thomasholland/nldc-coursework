@@ -1,7 +1,7 @@
 # Stage 2: SDE ensemble analysis — divergence, recurrence, phase-plane push.
 # Extracted from compute_2_sde.jl (body only — preamble in compute_all.jl)
 
-println("── Section 2: SDE Ensemble Analysis ──")
+tlog("── Section 2: SDE Ensemble Analysis ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -17,7 +17,7 @@ N_T_SDE = length(t_sde)
 
 # Helper: run ensemble for a given diffusion function
 function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=σ_VALS)
-    println("  Running $label ensembles (t ∈ [$T_SDE_START, $T_SDE_END], N=$N_ENSEMBLE)...")
+    tlog("  Running $label ensembles (t ∈ [$T_SDE_START, $T_SDE_END], N=$N_ENSEMBLE)...")
     ens_x1 = Vector{Matrix{Float64}}(undef, length(σ_vals))
     ivls_all = Vector{Vector{Float64}}(undef, length(σ_vals))
 
@@ -69,10 +69,10 @@ let local_t_last = NaN
         end
     end
 end
-println("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
+tlog("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
 
 # 2b. 3D divergence trajectories
-println("  Generating 3D divergence trajectories...")
+tlog("  Generating 3D divergence trajectories...")
 tspan_div = (T_SDE_START, T_SDE_START + 100.0)
 p_div = make_params(; σ=σ_SDE, ν=ν_RAD)
 idx_start_det = findfirst(t_det .>= T_SDE_START)
@@ -103,7 +103,7 @@ tspan_push = (T_SDE_START, T_SDE_START + maximum(PUSH_SNAPSHOT_OFFSETS))
 n_save_push = length(PUSH_SNAPSHOT_OFFSETS)
 
 function run_push_clouds(diffusion_fn!, label, seed_base, p_params)
-    println("  Phase-plane push ($label)...")
+    tlog("  Phase-plane push ($label)...")
     clouds = zeros(3, n_save_push, 500)
     prog = Progress(500, 1, "  Pushing clouds ($label): ")
     Threads.@threads for itraj in 1:500
@@ -131,4 +131,4 @@ jldsave(joinpath(DATA_DIR, "sde_ensembles.jld2");
     snapshot_clouds, PUSH_SNAPSHOT_OFFSETS,
     ensemble_x1_x23, intervals_sde_x23,
     trajs_3d_x23, snapshot_clouds_x23)
-println("  Saved sde_ensembles.jld2")
+tlog("  Saved sde_ensembles.jld2")
