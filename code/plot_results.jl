@@ -63,5 +63,6 @@ plot_section_3_bayes_det(; shared_ylims=assim_ylims)
 plot_section_4_bayes_sde(; shared_ylims=assim_ylims)
 plot_section_5_event_forecast()
 plot_section_6_bifurcation()
+plot_section_7_interval_sensitivity()
 
 println("\n=== All figures done! ===")

@@ -68,8 +68,8 @@ end
 # 2a. Run ensembles — noise on x₁
 ensemble_x1, intervals_sde = run_sde_ensemble(sde_diffusion!, "SDE(x₁)", RNG_SEED_SDE_ANALYSIS_BASE)
 
-# 2a′. Run ensembles — noise on x₂, x₃ (scaled to 0.05% level)
-σ_VALS_X23 = σ_VALS .* (σ_SDE_X23 / σ_SDE)   # scale [0.005, 0.01, 0.02] → [0.00025, 0.0005, 0.001]
+# 2a′. Run ensembles — noise on x₂, x₃ (same amplitude ratio as x₁ case; σ_SDE_X23/σ_SDE = 1)
+σ_VALS_X23 = σ_VALS .* (σ_SDE_X23 / σ_SDE)   # currently σ_SDE_X23 == σ_SDE → σ_VALS_X23 == σ_VALS
 ensemble_x1_x23, intervals_sde_x23 = run_sde_ensemble(sde_diffusion_x23!, "SDE(x₂x₃)", RNG_SEED_SDE_ANALYSIS_BASE + 50_000; σ_vals=σ_VALS_X23)
 
 # Deterministic inter-event intervals
@@ -83,6 +83,12 @@ let local_t_last = NaN
     end
 end
 println("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
+
+# Ensemble spread stats (time-mean of cross-ensemble σ(x₁), per noise level)
+for (label, ens, σ_vals_ens) in [("SDE(x₁)", ensemble_x1, σ_VALS), ("SDE(x₂x₃)", ensemble_x1_x23, σ_VALS_X23)]
+    parts = join(["σ=$(σ_vals_ens[iσ]): σ̄(x₁)=$(round(mean(filter(!isnan, std(ens[iσ], dims=2))), digits=3))" for iσ in eachindex(σ_vals_ens)], ",  ")
+    println("  $label spread — $parts")
+end
 
 # 2b. 3D divergence trajectories
 println("  Generating 3D divergence trajectories...")

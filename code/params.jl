@@ -8,7 +8,7 @@ const X1_SLIP_THRESHOLD = 2.0                # threshold defining a stick-slip e
 const WARMUP_IDX = 200                # skip first 200 post-transient steps
 const ν_RAD = 0.001              # radiation damping for SDE runs
 const σ_SDE = 0.01               # SDE noise amplitude on x₁ (Gualandi et al.)
-const σ_SDE_X23 = 0.01           # SDE noise on x₂,x₃ — ϵₜ/(aσₙ₀) ≈ 0.008–0.015 (Gualandi param6, a=0.01)
+const σ_SDE_X23 = 0.01           # SDE noise on x₂,x₃ — matched to σ_SDE for a like-for-like comparison
 const NOISE_RATIO_X23 = 1.0       # dimensional 2/3 ratio (0.004/0.006) → ~1.0 after non-dim (different scales for y,u)
 
 # ── Shared filter settings ──
@@ -22,7 +22,7 @@ const RNG_SEED_SDE_DIVERGENCE_BASE = 20_000
 const RNG_SEED_SDE_PUSH_BASE = 30_000
 const RNG_SEED_BAYES_DET = 42
 const RNG_SEED_BAYES_SDE = 123
-const RNG_SEED_BAYES_SDE_X23 = 456
+const RNG_SEED_BAYES_SDE_X23 = 420
 const RNG_SEED_EVENT_FC = 123
 const RNG_SEED_EVENT_OBS = 42
 const RNG_SEED_INTERVAL_OBS_BASE = 42

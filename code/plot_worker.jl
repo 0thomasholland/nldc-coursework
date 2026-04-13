@@ -103,6 +103,13 @@ function run_plot_worker()
         end
     end
 
+    # Section 7: interval_sensitivity.jld2
+    tasks[:s7] = @async begin
+        if wait_for_file(joinpath(DATA_DIR, "interval_sensitivity.jld2"))
+            plot_section_7_interval_sensitivity()
+        end
+    end
+
     # Wait for all tasks, catching errors per-task
     for (name, task) in tasks
         try
