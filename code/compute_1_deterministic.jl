@@ -44,10 +44,11 @@ T_theiler = theiler_window(x_det[1, :])
 rng_idx = 1:100:size(x_det, 2)
 dists_sample = [norm(x_det[:, i] - x_det[:, j]) for i in rng_idx, j in rng_idx if i != j]
 d_max = maximum(dists_sample)
-ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 0.5), length=30))
+ε_vals = exp10.(range(log10(d_max * 1e-4), log10(d_max * 1.5), length=50))
 
-d₂_tw, logC_tw, logε_tw, slope_region_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
-d₂_no, logC_no, logε_no, slope_region_no = correlation_dimension(traj, ε_vals; theiler=0)
+n_keep = size(traj, 1)
+d₂_tw, logC_tw, logε_tw, slope_region_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=n_keep)
+d₂_no, logC_no, logε_no, slope_region_no = correlation_dimension(traj, ε_vals; theiler=0, n_subsample=n_keep)
 println("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
 # 1d. Save

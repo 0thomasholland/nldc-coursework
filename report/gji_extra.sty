@@ -5,24 +5,24 @@
 % Additions and adjustments for tables and figures.
 
 % Footnotes for tables are to be identified with lower case alphabetics,
-% rather than numeric.  \tablenotemark and \tablenotetext commands are
+% rather than numeric. \tablenotemark and \tablenotetext commands are
 % provided analogous to \footnotemark and \footnotetext, but with the
-% identifier *required*, like \altaffilmark and \altaffiltext.  The
+% identifier *required*, like \altaffilmark and \altaffiltext. The
 % \tablenotetext must be specified before the \end{table}, since
 % \end{table} displays it.
 %
 %     \tablenotemark{TAG LETTER(S)}
 %     \tablenotetext{ALPHA TAG}{TEXT}
 %
-% Note that TAG LETTER == ALPHA TAG for corresponding text.  It is the
+% Note that TAG LETTER == ALPHA TAG for corresponding text. It is the
 % responsibility of the author to get the correspondence correct.
 %
 % The table footnotes are coupled to the table in which they occur, rather
 % than being associated with a particular page, and they are printed with
 % the table (relatively close to the caption) instead of appearing at the
-% extreme bottom of the page.  This is done to ensure that the notes wind
+% extreme bottom of the page. This is done to ensure that the notes wind
 % up on the same page as the table, since tables are floats and can migrate
-% from one page to another.  There is the additional benefit that the notes
+% from one page to another. There is the additional benefit that the notes
 % are unambiguously attached to the proper table, which is what is required
 % in the event that the editorial requirement of one table only per page
 % is ever changed to permit several tables per page.
@@ -32,9 +32,9 @@
 \def\tablenotemark#1{\rlap{$^{\rm #1}$}}
 
 % The \tablenotetext command buffers the table note text and the "proper"
-% tablenote formatting information in a token buffer.  The tablenotes are
+% tablenote formatting information in a token buffer. The tablenotes are
 % dispensed into the vertical page list by \spew@tblnotes, which is
-% executed by \end{table}.  Note that certain "global" tablenote formatting
+% executed by \end{table}. Note that certain "global" tablenote formatting
 % details are handled by \spew@tblnotes, which also clears the tblnote list.
 % Praise and honor are due to Kresten Krab Thorup (krab@iesd.auc.dk) for
 % posting ftn.sty to the Usenet, from which I drew the technique.
@@ -60,14 +60,14 @@
 \def\endtable{\spew@tblnotes\end@float}
 \@namedef{endtable*}{\spew@tblnotes\end@dblfloat}
 
-% Add a \tableline command for use in tabular environments.  This command
+% Add a \tableline command for use in tabular environments. This command
 % produces the horizontal rule(s) between the column headings and the body
-% of the table.  Authors are discouraged from using any \hlines themselves,
+% of the table. Authors are discouraged from using any \hlines themselves,
 % and are typically forbidden from using vertical rules by editors.
 
 \let\tableline=\hline
 
-% \@makecaption determines formatting for figure and table captions.  
+% \@makecaption determines formatting for figure and table captions. 
 % For manuscripts, all captions should be set as flushleft paragraphs.
 
 \long\def\@makecaption#1#2{\vskip 2ex\noindent #1 #2\par}
@@ -95,7 +95,7 @@
 
 % Plano tables are camera-ready pages that are included in a typeset
 % article the same way as line drawings, graphs, and other camera-ready
-% art, i.e., as "planographic" figures.  There are desirable properties
+% art, i.e., as "planographic" figures. There are desirable properties
 % for a formatter to have that are somewhat above and beyond LaTeX'x
 % tabular environment that would facilitate the creation of such tables.
 % Among these are breaking long tables across pages, using footnotes
@@ -103,7 +103,7 @@
 %
 % What follows was inspired by supertab.sty by Theo Jurriens, 1988.
 
-% Commands for identifying table elements in a consistent way.  Observe
+% Commands for identifying table elements in a consistent way. Observe
 % that the formatting is embedded in the macro definitions so that the
 % author doesn't need to be concerned about stylistic nuances.
 %
@@ -129,14 +129,14 @@
 \def\tableheadfrac#1{\gdef\pt@headfrac{#1}} \def\pt@headfrac{.1}
 
 % Calculate the number of tabular rows that will fit in the body of the
-% table.  The height of the table body and the number of lines are
+% table. The height of the table body and the number of lines are
 % calculated thus:
 %
 %     bodyheight = \textheight * (1 - \pt@headfrac)
 %     \pt@nlines = bodyheight / (\arraystretch * \baselineskip)
 %
 % The row height can be seen to be valid algebraically if one examines the
-% definitions for \strutbox, \@setstrut, and \@array.  I could eliminate
+% definitions for \strutbox, \@setstrut, and \@array. I could eliminate
 % this calculation, as well as its attendant parameters, if it were possible
 % to determine the accumulated height of the \halign box as TeX goes along.
 
@@ -147,13 +147,13 @@
     \global\pt@nlines\@tempdimb}
 
 % Define \pt@tabular, a ripoff of \@tabular but with \leavevmode removed
-% so tabular box can be set with \setbox.  I do this so that table notes
-% can be set to natural width of table, if desired.  Also, set \@acol
+% so tabular box can be set with \setbox. I do this so that table notes
+% can be set to natural width of table, if desired. Also, set \@acol
 % to \@ptabacol, which is called when building the preamble for the
 % \halign (assuming the first column format specification is "l", which
 % it should be for ApJ tables) so that \tabskip within the table is set
-% to \fill.  This permits us to toggle between natural and fixed-width
-% tables without requiring the user to change markup.  Note that by
+% to \fill. This permits us to toggle between natural and fixed-width
+% tables without requiring the user to change markup. Note that by
 % forcing \tabskip always to be \fill, I pretty well nullify any
 % @{\hspace} commands the user puts in the template, but this environment
 % is for people who don't want to think about that sort of stuff anyway.
@@ -165,10 +165,10 @@
 \def\@ptabacol{\edef\@preamble{\@preamble \hskip \tabcolsep\tabskip\fill}}
 
 % Permit different identifying strings, one for the first page of the
-% table and one for continuation pages.  LaTeX's \fnum@table is set to
-% one or the other automatically in the environment.  Note that caption
+% table and one for continuation pages. LaTeX's \fnum@table is set to
+% one or the other automatically in the environment. Note that caption
 % handling is not so graceful: you have to edit inside the big macros to
-% adjust this.  Someday, I will be ambitious enough to fix this.
+% adjust this. Someday, I will be ambitious enough to fix this.
 
 \def\fnum@ptable{Table \thetable}
 \def\fnum@ptablecont{Table \thetable---{\rm Continued}}
@@ -192,17 +192,17 @@
     \setbox\pt@box=\pt@tabular{\pt@format}\pt@head}
 
 % A kludgey kind of line delimiter is needed so that the line counter
-% can be checked prior to adding the line to the alignment box.  This
+% can be checked prior to adding the line to the alignment box. This
 % is bad because this form does not permit the addition of vertical
 % space using the [.5ex] construct; this has to be done with an explicit
-% \vskip.  And a disgusting \noalign is required, so I have to create
+% \vskip. And a disgusting \noalign is required, so I have to create
 % another silly piece of markup to accomplish this conveniently.
 %
 % What is desired, of course, is for this line count checking to take
-% place within the syntax of the regular LaTeX \\ command.  I have been
+% place within the syntax of the regular LaTeX \\ command. I have been
 % giving myself apoplexy trying to figure this out for the last 36 hours,
 % and I have decided I will have to wait for the onset of my "lucid
-% period" for a solution.  In the meantime...
+% period" for a solution. In the meantime...
 
 \def\pt@nl{\global\advance\pt@line by\@ne%
   \ifnum\pt@line=\pt@nlines%
@@ -259,10 +259,10 @@
     \gdef\tblnote@list{}
   \fi}
 
-% Special kinds of table footnotes.  Sometimes authors tabulate things
+% Special kinds of table footnotes. Sometimes authors tabulate things
 % which have corresponding references, and it may be desirable to associate
 % these references with the table rather than (or in addition to) the
-% formal reference list.  Occasionally, authors wish to append a short
+% formal reference list. Occasionally, authors wish to append a short
 % paragraph of explanatory notes that pertain to the entire table, but
 % which are different than the caption.
 %

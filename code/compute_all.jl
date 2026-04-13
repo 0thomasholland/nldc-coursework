@@ -9,7 +9,6 @@ Usage:  julia --project --threads=auto compute_all.jl
 """
 
 using DifferentialEquations, StochasticDiffEq
-using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random, Dates
 using ProgressMeter
 
@@ -39,10 +38,10 @@ try
     tlog("\n[2/7] SDE ensemble")
     include("stages/stage_2.jl")
 
-    tlog("\n[3/7] Bayesian DA")
+    tlog("\n[3/7] IEnKF DA")
     include("stages/stage_3.jl")
 
-    tlog("\n[4/7] Event forecasting")
+    tlog("\n[4/7] IEnKF event forecasting")
     include("stages/stage_4.jl")
 
     tlog("\n[5/7] Bifurcation diagram")
@@ -51,7 +50,7 @@ try
     tlog("\n[6/7] Predictability horizon")
     include("stages/stage_6.jl")
 
-    tlog("\n[7/7] Interval sensitivity")
+    tlog("\n[7/7] IEnKF interval sensitivity")
     include("stages/stage_7.jl")
 
     # Signal success to plot worker

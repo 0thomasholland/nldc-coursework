@@ -4,45 +4,43 @@
 
 """
     plot_interval_sensitivity(dt_obs_vals, tau_L,
-                              grid_rmse,
-                              grid_spread,
-                              grid_zstd;
+                              enkf_rmse, enkf_spread, enkf_zstd;
                               outpath=nothing) -> Figure
 
-Three-panel figure showing grid-based filter metrics as a function of Δt_obs / τ_L.
+Three-panel figure showing IEnKF filter metrics as a function of Δt_obs / τ_L.
 """
 function plot_interval_sensitivity(
     dt_obs_vals, tau_L::Real,
-    grid_rmse,
-    grid_spread,
-    grid_zstd;
+    enkf_rmse,
+    enkf_spread,
+    enkf_zstd;
     outpath=nothing)
 
-    x = [dt / tau_L for dt in dt_obs_vals]   # normalised observation intervals
+    x = [dt / tau_L for dt in dt_obs_vals]
 
     fig = Figure(; size=(PDF_COL, round(Int, max(PDF_COL * 480 / 1400, 120))), fontsize=FONT_SIZE)
 
     panel_defs = [
-        (1, "RMSE x₁", grid_rmse, false),
-        (2, "Posterior spread x₁", grid_spread, false),
-        (3, "z-score std", grid_zstd, true),
+        (1, "RMSE x₁", enkf_rmse, false),
+        (2, "Posterior spread x₁", enkf_spread, false),
+        (3, "z-score std", enkf_zstd, true),
     ]
 
-    for (col, ylabel, g_y, add_ref) in panel_defs
+    for (col, ylabel, e_y, add_ref) in panel_defs
         ax = Axis(fig[1, col];
             xlabel="Δtobs / τL",
             ylabel=ylabel,
             xscale=log10,
             xticks=(x, ["$(round(v, sigdigits=2))" for v in x]))
 
-        g_valid = .!isnan.(g_y)
+        e_valid = .!isnan.(e_y)
 
-        if any(g_valid)
-            lines!(ax, x[g_valid], g_y[g_valid];
+        if any(e_valid)
+            lines!(ax, x[e_valid], e_y[e_valid];
                 color=COLOR_ODE, linewidth=2)
-            scatter!(ax, x[g_valid], g_y[g_valid];
+            scatter!(ax, x[e_valid], e_y[e_valid];
                 color=COLOR_ODE, markersize=10, marker=:circle,
-                label="Grid Bayes")
+                label="IEnKF")
         end
 
         if add_ref
@@ -58,7 +56,7 @@ function plot_interval_sensitivity(
     end
 
     Label(fig[0, :];
-        text="Grid-based Bayes: filter skill vs observation interval",
+        text="IEnKF: filter skill vs observation interval",
         fontsize=FONT_SIZE + 1, halign=:center)
 
     isnothing(outpath) || save_figure(fig, outpath)
@@ -556,17 +554,61 @@ end
                          outpath=nothing) -> Figure
 
 Single-panel plot showing, for each case:
-  - Instantaneous z-score: |x_true - μ| / σ  (faint line)
-  - Cumulative mean z-score: (1/N) Σ z(t')   (solid line)
-plus a dashed horizontal reference at z = 1.0 (ideal 1σ calibration).
+  - Instantaneous chi-square score: ((x_true - μ) / σ)²  (faint line)
+  - Cumulative mean chi-square score: (1/N) Σ χ²(t')     (solid line)
+plus a dashed horizontal reference at χ² = 1.0 (ideal calibration: E[χ²(1)] = 1).
 """
 function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
                               outpath=nothing)
-    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 420 / 1000)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 630 / 1000)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
         xlabel="Lead time (t.u.)",
-        ylabel="Z-score (x₁)",
-        title="Forecast z-score and cumulative mean")
+        ylabel="Cumulative mean χ² (x₁)")
+
+    for (ds, label, col) in zip(datasets, labels, colors)
+        t_assim_end = isempty(ds.t_assim_dense) ? 0.0 : ds.t_assim_dense[end]
+        lead_times = ds.t_forecast .- t_assim_end
+        isempty(lead_times) && continue
+
+        z2 = ((ds.mean_x1_forecast .- ds.x1_true_forecast) ./ max.(ds.std_x1_forecast, 1e-6)).^2
+        cumz2 = cumsum(z2) ./ (1:length(z2))
+
+        # Find first crossing of cumulative score above 1
+        cross_idx = findfirst(>(1.0), cumz2)
+
+        if isnothing(cross_idx)
+            lines!(ax, lead_times, cumz2; color=col, linewidth=2.0, label=label)
+        else
+            lines!(ax, lead_times[1:cross_idx], cumz2[1:cross_idx]; color=col, linewidth=2.0, label=label)
+            lines!(ax, lead_times[cross_idx:end], cumz2[cross_idx:end]; color=(col, 0.5), linewidth=2.0)
+            vlines!(ax, [lead_times[cross_idx]]; color=(col, 0.5), linewidth=1.0, linestyle=:dash)
+        end
+    end
+
+    hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
+        label="χ² = 1 (ideal)")
+
+    ylims!(ax, 0, 5)
+    axislegend(ax; position=:lt)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_coverage_zscore_abs(datasets, labels, colors, lyapunov_time;
+                             outpath=nothing) -> Figure
+
+Same as plot_coverage_zscore but uses cumulative mean |z| = |μ - x_true| / σ.
+Reference line at sqrt(2/π) ≈ 0.798 (ideal for half-normal).
+"""
+function plot_coverage_zscore_abs(datasets, labels, colors, lyapunov_time;
+                                  outpath=nothing)
+    ideal = sqrt(2 / π)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 630 / 1000)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1];
+        xlabel="Lead time (t.u.)",
+        ylabel="Cumulative mean |z| (x₁)")
 
     for (ds, label, col) in zip(datasets, labels, colors)
         t_assim_end = isempty(ds.t_assim_dense) ? 0.0 : ds.t_assim_dense[end]
@@ -576,14 +618,21 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
         z = abs.(ds.mean_x1_forecast .- ds.x1_true_forecast) ./ max.(ds.std_x1_forecast, 1e-6)
         cumz = cumsum(z) ./ (1:length(z))
 
-        lines!(ax, lead_times, z; color=(col, 0.3), linewidth=0.8)
-        lines!(ax, lead_times, cumz; color=col, linewidth=2.0, label=label)
+        cross_idx = findfirst(>(ideal), cumz)
+
+        if isnothing(cross_idx)
+            lines!(ax, lead_times, cumz; color=col, linewidth=2.0, label=label)
+        else
+            lines!(ax, lead_times[1:cross_idx], cumz[1:cross_idx]; color=col, linewidth=2.0, label=label)
+            lines!(ax, lead_times[cross_idx:end], cumz[cross_idx:end]; color=(col, 0.5), linewidth=2.0)
+            vlines!(ax, [lead_times[cross_idx]]; color=(col, 0.5), linewidth=1.0, linestyle=:dash)
+        end
     end
 
-    hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
-        label="z = 1 (ideal)")
+    hlines!(ax, [ideal]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
+        label="|z| = √(2/π) ≈ 0.80 (ideal)")
 
-    ylims!(ax, 0, nothing)
+    ylims!(ax, 0, 3)
     axislegend(ax; position=:lt)
 
     isnothing(outpath) || save_figure(fig, outpath)

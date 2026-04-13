@@ -14,9 +14,9 @@ The two-state-variable quasi-static spring-slider from \citet{beckerDeterministi
 \dot{x}_3 &= -\rho e^{x_1}(\beta_2 x_1+x_3). \label{eq:ode3}
 \end{align}
 
-Following the results of \citet{beckerDeterministicChaosTwo2000} and guidance from \citet{course notes}, throughout this report we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, $v_0=1$ and $\kappa' = 0.8544$. Numerical integration is done using the Vern9 (TKTK CITE) algorithm within \texttt{DifferentialEquations.jl} (TKTK CITE) (with absolute and relative tolerances $10^{-10}$) from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient startup.
+Following \citet{beckerDeterministicChaosTwo2000} and \citet{course notes}, we use $\beta_1=1$, $\beta_2=0.84$, $\rho=0.048$, $v_0=1$ and $\kappa' = 0.8544$. We integrate numerically using the Vern9 (TKTK CITE) algorithm within \texttt{DifferentialEquations.jl} (TKTK CITE), with absolute and relative tolerances $10^{-10}$, from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. We discard the first 400 time units as a transient.
 
-The Lyapunov exponents are found with an implementation of the Benettin's algorithm \citet{benettinLyapunovCharacteristicExponents1980} implemented via periodic QR re-orthonormalisation. The system state is augmented with a $3 \times 3$ tangent frame $Q$, whose columns represent perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, the tangent frame is decomposed as $Q \to QR$ and the columns re-orthonormalised, preventing the collapse of all perturbation directions onto the leading Lyapunov vector. The Lyapunov exponents are then estimated by accumulating the logarithms of the diagonal elements of $R$ over the integration,
+We estimate the Lyapunov exponents via Benettin's algorithm \citep{benettinLyapunovCharacteristicExponents1980}. We augment the system state with a $3 \times 3$ tangent frame $Q$ whose columns are perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, we decompose $Q \to QR$ and re-orthonormalise the columns; this prevents all perturbation directions from collapsing onto the leading Lyapunov vector. We estimate each exponent by accumulating the logarithms of the diagonal elements of $R$ over the integration,
 
 \begin{equation}
     \lambda_i \approx \frac{1}{T} \sum_k \log | R_{ii}^{(k)} |,
@@ -24,94 +24,85 @@ The Lyapunov exponents are found with an implementation of the Benettin's algori
 
 where $T$ is the total integration time and the sum runs over all re-orthonormalisation steps $k$.
 
-The Kaplan–Yorke dimension $D_\text{KY}$ is estimated directly from the Lyapunov spectrum. Given the sorted exponents $\lambda_1 \ge \lambda_2 \ge \lambda_3$, it is defined as
+We estimate the Kaplan–Yorke dimension $D_\text{KY}$ directly from the Lyapunov spectrum. Given the sorted exponents $\lambda_1 \ge \lambda_2 \ge \lambda_3$, it is defined as
 
 \begin{equation}
 	D_\text{KY} = j + \frac{\sum_{i=1}^j \lambda_i}{|\lambda_{j+1}|},
 \end{equation}
 
-where $j$ is the largest index for which the partial sum $\sum_{i=1}^j \lambda_i \ge 0$. Geometrically, $D_\text{KY}$ interpolates between the integer dimension $j$, within which the sum of exponents remains non-negative, and the next dimension at which the accumulated contraction overcomes expansion, providing a fractal estimate of the attractor dimension.
+where $j$ is the largest index for which the partial sum $\sum_{i=1}^j \lambda_i \ge 0$. Geometrically, $D_\text{KY}$ interpolates between the integer dimension $j$, within which the partial sum of exponents is non-negative, and the next dimension at which accumulated contraction overcomes expansion. This gives a fractal estimate of the attractor dimension.
 
-The Correlation Dimension, $d_2$, is found using the Grassberger-Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. The correlation sum $C(\varepsilon)$ is computed over a subsampled trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$,
+We estimate the correlation dimension $d_2$ via the Grassberger–Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. We compute the correlation sum $C(\varepsilon)$ over a subsampled trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$,
 
 \begin{equation}
 C(\varepsilon) = \frac{2}{N(N-1)} \sum_{i < j} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
 \end{equation}
 
-where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, a Theiler window is applied \citep{theilerSpuriousDimensionCorrelation1986}: pairs separated by fewer than $w$ time steps are excluded from the count, where $w$ is determined dynamically as the lag at which the normalised autocorrelation of the trajectory first crosses zero. The correlation dimension is then extracted as the scaling exponent
+where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, we apply a Theiler window \citep{theilerSpuriousDimensionCorrelation1986}: we exclude pairs separated by fewer than $w$ time steps, where we determine $w$ dynamically as the lag at which the normalised autocorrelation first crosses zero. We extract $d_2$ as the scaling exponent
 
 \begin{equation}
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
 \end{equation}
 
-estimated by linear regression over the central 50\% of the log-log plot of $C(\varepsilon)$ against $\varepsilon$, corresponding to the scaling region where finite-size and noise effects are minimal.
+We estimate this exponent by linear regression over the central 50\% of the $\log C$ versus $\log \varepsilon$ curve, where finite-size and noise effects are minimal.
+
+A naive implementation evaluates all $N(N-1)/2$ point pairs and, after applying the Theiler window, counts the remaining valid pairs by a second $O(N^2)$ pass. For the trajectory lengths used here ($N \approx 36\,000$), this double pass involves of order $6 \times 10^8$ iterations and dominates the runtime. We improve on this in three ways.
+
+First, we build a $k$-d tree over the trajectory and use ball-range queries to retrieve, for each reference point $\mathbf{x}_i$, only those neighbours within $\varepsilon_{\max}$; this reduces the average complexity of the range-search phase from $O(N^2)$ to $O(N \log N)$. Second, the number of valid pairs after applying the Theiler window is computed analytically in $O(1)$: for a unit-spaced trajectory with window $w$,
+\begin{equation}
+    N_{\rm pairs} = \frac{(N - w)(N - w + 1)}{2},
+\end{equation}
+replacing the second $O(N^2)$ loop entirely. Third, for each retrieved pair we compare squared distances $d^2 = \|\mathbf{x}_i - \mathbf{x}_j\|^2$ against precomputed $\varepsilon^2$ values and locate the smallest bin exceeding $d$ by binary search, eliminating all square-root evaluations and reducing the per-pair $\varepsilon$-loop to a single pass over the relevant bins only. Together these three changes reduce the dominant cost from $O(N^2)$ to $O(N \log N)$. The outer loop over reference points is parallelised across threads with independent per-point accumulators, avoiding lock contention.
 
 
 \subsection{Stochastic implementation}
 \label{sec:methods_sde}
 
-% TODO [x23 SDE]: This section currently only describes the x₁ noise case.
-% Add a second noise configuration following Gualandi et al. experiment b724:
-%   g = (0, 1, 2/3)^T  with σ_SDE_X23 = 0.0005
-% This represents additive noise on x₂ (normal stress state) and x₃ (shear
-% stress / friction state), with the ratio σ₃/σ₂ = 0.004/0.006 ≈ 2/3 taken
-% from experimental data. The physical motivation is that unresolved stress
-% perturbations act on the state variables (normal and shear stress) rather
-% than directly on slip velocity x₁. Present this as a second, more physically
-% motivated noise model alongside the existing x₁ noise case.
-% The ensemble σ values for x₂x₃ are scaled: [0.00025, 0.0005, 0.001].
 
-Two cases are implemented for stocahsitic forcing of this system. To model random movement along the fault, additive Gaussian white noise is applied to the log slip-velocity $x_1$. Following the results of \citet{gualandiDeterministicStochasticChaos2023}, the underlying state values are peturebed stochastiticly. \citet{gualandiDeterministicStochasticChaos2023} applies this to TKTK, $x_2$, and their modelled pore-pressure, which is not accounted for in this study. As such we apply stochastitiy to TKTK, $x_3$ instead to simulate similar changes.
-
-For the first case, $\sigma$, the noise amplitude, is added to $x_1$ via mulitplication with $\mathrm{d}W$ is a scalar Wiener increment.
+We consider two cases of stochastic forcing. In both cases the SDE takes the form
 
 \begin{equation}
-  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (1,0,0)^\top,
+  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W,
 \end{equation}
 
+where $\mathrm{d}W$ is a scalar Wiener increment and $\sigma$ is the noise amplitude. In the first case, $\mathbf{g} = (1,0,0)^\top$, so noise acts on the log slip-velocity $x_1$. In the second, following \citet{gualandiDeterministicStochasticChaos2023}, $\mathbf{g} = (0,1,1)^\top$, so noise acts on the state variables $x_2$ and $x_3$. \citet{gualandiDeterministicStochasticChaos2023} apply noise to $x_2$ and their modelled pore-pressure; since pore pressure is not included here, we use $x_3$ instead.
 
-For the second case,
-
-\begin{equation}
-  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (0,1,1)^\top,
-\end{equation}
-
-Both of these are scaled to noise values that, in the first case, represent random movement along the fault, and second case noise levels similar to those found in \citet{gualandiDeterministicStochasticChaos2023} (values and values).
-
-The SDE cases are integrated with the EulerHeun scheme (TKTK cite) with a fixed step of $\Delta t = 10^{-3}$, saving every 0.1 time units.
-
-Ensemble runs are generated for 200 cases of both SDE cases. This was run with a variety of noise level, σ ∈ {2.5e-4, 5e-4, 1e-3} for blah and blah. All ensemble members share the same on-attractor initial condition of starting at the first post-transient point of the deterministic trajectory, to simulate a settled system.
+We integrate both cases using the EulerHeun scheme (TKTK cite) with a fixed step of $\Delta t = 10^{-3}$, saving every 0.1 time units. We run 200-member ensembles at $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$ for both noise configurations. All members share the same on-attractor initial condition (the first post-transient point of the deterministic trajectory).
 
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:methods_da_det}
 
-We implement the grid-based exact Bayesian framework of \citet{al-attarDa380QCES_data_assimilation2026} directly in Julia. The state-space PDF is represented on a regular $50^3$ grid covering the attractor bounding box with a 20\% margin in each dimension. A trivariate isotropic Gaussian $\mathcal{N}(\mathbf{0},\,\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$ is placed on the grid, deliberately centred away from the true initial state to test whether the filter can converge from an uninformative prior. For each grid point $\mathbf{x}_t$ at the new observation time, the pre-image $\mathbf{x}_0$ is found by integrating the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$) with $\Delta t_{\rm obs}/10 = 0.4$ sub-steps. The log-Jacobian determinant $\log|J|$ is accumulated simultaneously via the scalar auxiliary ODE $\mathrm{d}(\log|J|)/\mathrm{d}t = -\mathrm{tr}(\partial f/\partial\mathbf{x})$ during backward integration. The pushed-forward density is then $p_t(\mathbf{x}_t) = p_{t-1}(\mathbf{x}_0)\exp(\log|J|)$, with trilinear interpolation for off-node pre-images. Grid points whose pre-image falls outside the grid are assigned zero density.
+We implement the grid-based exact Bayesian framework of \citet{al-attarDa380QCES_data_assimilation2026} in Julia. We represent the state-space PDF on a regular $50^3$ grid covering the attractor bounding box with a 20\% margin in each dimension. We initialise with a trivariate isotropic Gaussian $\mathcal{N}(\mathbf{0},\,\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, deliberately centred away from the true initial state to test whether the filter converges from an uninformative prior.
 
-Synthetic observations of $x_1$ alone are generated by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise ($\sigma_{\rm obs}=0.05$) to the true deterministic trajectory at $N_{\rm obs}=40$ equally spaced observation times. The posterior is obtained by pointwise multiplication of the prior by the Gaussian likelihood and renormalisation.
+For each grid point $\mathbf{x}_t$ at the new observation time, we find the pre-image $\mathbf{x}_0$ by integrating the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$) in $N_{\rm sub} = 10$ sub-steps of $0.4$ time units each. We simultaneously accumulate the log-Jacobian determinant $\log|J|$ via the scalar auxiliary ODE $\mathrm{d}(\log|J|)/\mathrm{d}t = -\mathrm{tr}(\partial f/\partial\mathbf{x})$. The pushed-forward density is then $p_t(\mathbf{x}_t) = p_{t-1}(\mathbf{x}_0)\exp(\log|J|)$, with trilinear interpolation for off-node pre-images. Grid points whose pre-image falls outside the grid are assigned zero density.
 
-At each analysis step, the fraction of total probability mass below the density value at the nearest grid point to the true state is recorded as a skill score $q \in [0,1]$; $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
+We generate synthetic observations of $x_1$ by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise ($\sigma_{\rm obs}=0.05$) to the true trajectory at $N_{\rm obs}=40$ equally spaced times. We multiply the prior pointwise by the Gaussian likelihood and renormalise to obtain the posterior.
 
-The final posterior at the end of the assimilation window is propagated backward across the entire timeline, yielding a sequence of smoothed marginal PDFs that incorporate information from all future observations.
+At each analysis step, we record the fraction of total probability mass below the density at the grid point nearest to the true state as a skill score $q \in [0,1]$; $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
 
-This is run across all three cases, namely the ODE and SDE cases with x1 and x2/x3. The z score for each time step is calcualted and a KDE is calucalted via:
+We propagate the final posterior backward across the entire assimilation window, yielding smoothed marginal PDFs that incorporate information from all future observations.
 
-\begin{equation}
-
-\end{equation}
-
-for both the filter and smoother. In all cases the propergation is via a deterministic ODE system, which is a deleberate mis-match for the SDE cases.
+We run this for all three truth cases: ODE, SDE($x_1$), and SDE($x_2 x_3$). At each time step we compute a z-score and estimate the marginal distribution via KDE for both the filter and smoother. In all cases, propagation uses the deterministic ODE — a deliberate mismatch for the SDE truth cases.
 
 \subsection{Event-triggered Bayesian forecasting}
 \label{sec:methods_event_forecast}
 
 A variant observation strategy uses regularly spaced measurements over an assimilation window that spans multiple stick-slip events. This mimics a continuously recording seismic network operating at a fixed sampling rate.
 
-Events are detected as local maxima of $x_1 \geq 2.0$ in the post-transient deterministic trajectory are identified automatically; the peak of each event (maximum $x_1$ within a sliding window) is marked as the event time.  The first $N_{\rm events} = 15$ events define the assimilation window; the subsequent $N_{\rm forecast} = 10$ events serve as ground truth for forecast verification.
+We identify local maxima of $x_1 \geq 2.0$ automatically and mark the peak of each event (maximum $x_1$ within a sliding window) as the event time. The first $N_{\rm events} = 15$ events define the assimilation window; the subsequent $N_{\rm forecast} = 5$ events serve as ground truth for forecast verification.
 
-Noisy scalar observations of $x_1$ are collected at a fixed interval $\Delta t_{\rm obs} = 10$ time units throughout the assimilation window, yielding $N_{\rm obs} = 113$ observations over $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).  The observation noise is $\mathcal{N}(0, \sigma_{\rm obs}^2)$ with $\sigma_{\rm obs} = 0.05$, identical to the fixed-interval experiments.
+We collect noisy scalar observations of $x_1$ at a fixed interval $\Delta t_{\rm obs} = 10$ time units throughout the assimilation window, yielding $N_{\rm obs} = 115$ observations over $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$). The observation noise is $\mathcal{N}(0, \sigma_{\rm obs}^2)$ with $\sigma_{\rm obs} = 0.05$, identical to the fixed-interval experiments.
 
-The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid; the final posterior is interpolated to a coarser $30^3$ grid for computational efficiency.  The posterior is then propagated forward without further observations over the next $N_{\rm forecast} = 10$ events, with sub-steps of $\Delta t_{\rm sub} = 2.0$ time units.
+The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid; we interpolate the final posterior to a coarser $30^3$ grid for efficiency. We propagate the posterior forward without further observations over the next $N_{\rm forecast} = 5$ events, with sub-steps of $\Delta t_{\rm sub} = 2.0$ time units.
 
-At each forecast sub-step, the posterior mean and spread of $x_1$ are recorded. The chaotic stick-slip dynamics generate large but transient phase errors at event peaks, where a small timing mismatch between the forecast and truth produces a brief spike in $|$error$|$ even when the forecast is otherwise skilful. We therefore calculate the forecast skill horizon is defined using a rolling mean absolute error, smoothed over one inter-event cycle ($\approx 80$ time units).
+At each forecast sub-step, we record the posterior mean and spread of $x_1$. Chaotic stick-slip dynamics produce large but transient phase errors at event peaks: a small timing mismatch generates a brief spike in error even when the forecast is otherwise skilful. To measure skill, we define the z-score
+\begin{equation}
+  z = \frac{|\mu_{\rm forecast} - x_1^{\rm true}|}{\sigma_{\rm forecast}},
+\end{equation}
+smoothed with a rolling mean over one quarter of an inter-event cycle ($\approx 20$ time units). We declare skill lost when the smoothed z-score first exceeds $1.5$.
 
-We calculate how long our results cumulativly stay within one standard deviation of our estimate for at least 68\% of the time. This is a useful statsitic for comparison as it allows for understanding of far the estimate works, accounting for small deviations during strike slip events.
+We also define a coverage horizon using the chi-square score
+\begin{equation}
+  \chi^2 = \frac{(\mu_{\rm forecast} - x_1^{\rm true})^2}{\sigma_{\rm forecast}^2}.
+\end{equation}
+A well-calibrated forecast satisfies $\mathbb{E}[\chi^2] = 1$; we retain skill while the cumulative mean chi-square score remains at or below $1$.

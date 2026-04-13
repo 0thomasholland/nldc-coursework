@@ -1,5 +1,7 @@
 
 
+using NearestNeighbors
+
 # ---------------------------------------------------------------------------
 # Correlation dimension (Grassberger-Procaccia 1983)
 # ---------------------------------------------------------------------------
@@ -55,48 +57,114 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
         idx = round.(Int, LinRange(1, n, n_subsample))
         traj = traj[idx, :]
         n = n_subsample
+    else
+        idx = 1:n
     end
 
     n_ε = length(ε_vals)
-    C = zeros(n_ε)
-    n_pairs = 0
+    ε_max = maximum(ε_vals)
+
+    # KDTree expects points as columns
+    tree = KDTree(traj')
+
+    # Per-point accumulators (thread-safe: each iteration writes only to C_all[i])
+    C_all = [zeros(Int, n_ε) for _ in 1:n]
 
     prog_dim = Progress(n, 1, "  Correlation dim: ")
-    # Count pairs within each radius (upper triangle only)
-    @inbounds for i in 1:n
-        for j in (i+1):n
-            abs(i - j) < theiler && continue
-            # Euclidean distance
-            d = 0.0
-            for k in axes(traj, 2)
-                d += (traj[i, k] - traj[j, k])^2
-            end
-            d = sqrt(d)
-            n_pairs += 1
-            for iε in 1:n_ε
-                d < ε_vals[iε] && (C[iε] += 1.0)
+    Threads.@threads for i in 1:n
+        neighbors = inrange(tree, traj[i, :], ε_max)
+
+        @inbounds for j in neighbors
+            # Count pairs only once (i < j) and apply Theiler window
+            if j > i && abs(idx[i] - idx[j]) >= theiler
+                d = 0.0
+                for k in axes(traj, 2)
+                    d += (traj[i, k] - traj[j, k])^2
+                end
+                d = sqrt(d)
+
+                for iε in 1:n_ε
+                    if d < ε_vals[iε]
+                        C_all[i][iε] += 1
+                    end
+                end
             end
         end
         next!(prog_dim)
     end
 
+    C = Float64.(sum(C_all))
+
+    # O(1) or O(n log n) pair count — replaces the O(N²) double loop
+    n_pairs = _count_theiler_pairs(n, idx, theiler)
+
     C ./= n_pairs   # normalise to [0,1]
 
     # Log-log
-    mask = C .> 0
+    # Filter out sparse noisy pairs at tiny epsilons
+    mask = C .* n_pairs .> 100
     logε = log10.(ε_vals[mask])
     logC = log10.(C[mask])
 
-    # Identify scaling region: middle 50% of log-log range, trim flat ends
+    # Identify scaling region: max slope window, avoiding the very sparse bottom tail
     n_good = length(logε)
-    i1 = max(1, n_good ÷ 4)
-    i2 = min(n_good, 3 * n_good ÷ 4)
-    slope_region = i1:i2
+    window = max(8, n_good ÷ 3)
+    max_slope = -Inf
+    slope_region = 1:min(window, n_good)
 
-    # Linear fit in scaling region
-    d₂ = _linfit_slope(logε[slope_region], logC[slope_region])
+    # Skip the first 15% of points to avoid small-number statistics noise
+    i_start = max(1, n_good ÷ 6)
+
+    for i in i_start:(n_good - window + 1)
+        rng = i:(i + window - 1)
+        slope = _linfit_slope(logε[rng], logC[rng])
+        if slope > max_slope
+            max_slope = slope
+            slope_region = rng
+        end
+    end
+
+    # Takens estimator in scaling region
+    # MLE: d = -1 / mean(ln(d / ε_max)) for distances < ε_max
+    # We approximate it from the cumulative distribution C(ε)
+    # E[ln(d/R)] ≈ ∫ ln(ε/R) dC(ε) / C(R)
+
+    # Pick the upper bound of the slope region as our R
+    i_R = slope_region[end]
+    R = ε_vals[mask][i_R]
+
+    # Approximate Takens estimator using the histogram of distances
+    sum_log_dist = C[mask][1] * (logε[1] * log(10))
+    for i in 2:i_R
+        count_diff = C[mask][i] - C[mask][i-1]
+        if count_diff > 0
+            # Midpoint log distance
+            mid_log_ε = (logε[i] + logε[i-1]) / 2.0
+            sum_log_dist += count_diff * (mid_log_ε * log(10))
+        end
+    end
+
+    n_R = C[mask][i_R]
+    if n_R > 0
+        mean_log_d = sum_log_dist / n_R
+        d₂ = -1.0 / (mean_log_d - log(R))
+    else
+        d₂ = _linfit_slope(logε[slope_region], logC[slope_region])
+    end
 
     return d₂, logC, logε, slope_region
+end
+
+function _count_theiler_pairs(n::Int, idx, theiler::Int)
+    theiler == 0 && return n * (n - 1) ÷ 2
+    isa(idx, AbstractUnitRange) && return max(0, n - theiler) * max(0, n - theiler + 1) ÷ 2
+    # Subsampled: O(n log n) via binary search per row
+    cnt = 0
+    for i in 1:n
+        j0 = searchsortedfirst(idx, idx[i] + theiler)
+        cnt += max(0, n - j0 + 1)
+    end
+    return cnt
 end
 
 function _linfit_slope(x, y)
