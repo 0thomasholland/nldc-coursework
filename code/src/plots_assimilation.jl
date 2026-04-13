@@ -226,7 +226,7 @@ end
     plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
                           z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
 
-Facet KDE plot: 2 cols (filter | smoother) × 3 rows (det / SDE(x₁) / SDE(x₂x₃) truth).
+Facet KDE plot: 3 cols (det / SDE(x₁) / SDE(x₂x₃) truth) × 2 rows (filter | smoother).
 Each panel shows the z-score KDE and N(0,1) reference. No legends. Shared x-axis.
 """
 function plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
@@ -240,25 +240,25 @@ function plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sd
         return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
     end
 
-    n_rows = isnothing(z_post_sde_x23) ? 2 : 3
+    n_cols = isnothing(z_post_sde_x23) ? 2 : 3
     xs = range(-6, 6; length=400)
     normal_ref = exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π)
 
-    rows_data = [
+    cols_data = [
         (z_post_det,     z_smooth_det,     COLOR_ODE,     "det. truth"),
         (z_post_sde,     z_smooth_sde,     COLOR_SDE,     "SDE(x₁) truth"),
     ]
     if !isnothing(z_post_sde_x23)
-        push!(rows_data, (z_post_sde_x23, z_smooth_sde_x23, COLOR_SDE_X23, "SDE(x₂x₃) truth"))
+        push!(cols_data, (z_post_sde_x23, z_smooth_sde_x23, COLOR_SDE_X23, "SDE(x₂x₃) truth"))
     end
 
-    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * n_rows * 0.32)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 0.64)), fontsize=FONT_SIZE)
 
     all_axes = Axis[]
-    for (row, (z_filt, z_smooth, col, label)) in enumerate(rows_data)
-        for (colidx, (z, side)) in enumerate([(z_filt, "Filter"), (z_smooth, "Smoother")])
-            is_bottom = row == n_rows
-            ax = Axis(fig[row, colidx];
+    for (colidx, (z_filt, z_smooth, col, label)) in enumerate(cols_data)
+        for (rowidx, (z, side)) in enumerate([(z_filt, "Filter"), (z_smooth, "Smoother")])
+            is_bottom = rowidx == 2
+            ax = Axis(fig[rowidx, colidx];
                 title="$side — $label",
                 xlabel=is_bottom ? "z-score" : "",
                 xticks=LinearTicks(5))
