@@ -1,6 +1,6 @@
 === Unified Compute Pipeline ===
 
-Started: 2026-04-13 19:03:56
+Started: 2026-04-13 19:26:35
 Threads: 8
 
 [1/7] Deterministic analysis
@@ -11,7 +11,7 @@ Threads: 8
   λ = [0.00501, -0.00028, -0.08107],  sum = -0.076343
   D_KY = 2.0583,  τ_L = 199.477
   Computing correlation dimension...
-  d₂ = 1.7554 (Theiler=92), 1.7696 (no Theiler)
+  d₂ = 1.5218 (Theiler=92), 1.517 (no Theiler)
   Saved deterministic.jld2
 
 [2/7] SDE ensemble
@@ -38,24 +38,24 @@ Threads: 8
   Saved enkf_det.jld2  (mean skill = 0.45)
 
   ── Section 4: SDE truth (x₁ noise) ──
-  step 10/40  z=-1.44  skill=0.04
-  step 20/40  z=2.55  skill=1.0
-  step 30/40  z=1.16  skill=0.88
-  step 40/40  z=0.77  skill=0.78
-  mean skill = 0.504
-  Saved enkf_sde.jld2  (mean skill = 0.504)
+  step 10/40  z=-1.51  skill=0.06
+  step 20/40  z=2.65  skill=1.0
+  step 30/40  z=1.03  skill=0.86
+  step 40/40  z=-2.22  skill=0.0
+  mean skill = 0.487
+  Saved enkf_sde.jld2  (mean skill = 0.487)
 
   ── Section 4b: SDE truth (x₂x₃ noise) ──
-  step 10/40  z=-0.87  skill=0.16
-  step 20/40  z=0.05  skill=0.5
-  step 30/40  z=-0.79  skill=0.2
-  step 40/40  z=-15.98  skill=0.0
-  mean skill = 0.406
-  Saved enkf_sde_x23.jld2  (mean skill = 0.406)
+  step 10/40  z=-0.79  skill=0.2
+  step 20/40  z=0.19  skill=0.57
+  step 30/40  z=-1.67  skill=0.06
+  step 40/40  z=-15.06  skill=0.0
+  mean skill = 0.375
+  Saved enkf_sde_x23.jld2  (mean skill = 0.375)
 
 ── Summary ──
-  Mean skill — det: 0.45,  SDE(x₁): 0.504,  SDE(x₂x₃): 0.406
-  Mean z-std — det: 1.212,  SDE(x₁): 1.966,  SDE(x₂x₃): 4.437
+  Mean skill — det: 0.45,  SDE(x₁): 0.487,  SDE(x₂x₃): 0.375
+  Mean z-std — det: 1.212,  SDE(x₁): 1.421,  SDE(x₂x₃): 6.731
 
 [4/7] IEnKF event forecasting
 ── Section 5: IEnKF Event Forecasting ──
@@ -75,81 +75,6 @@ Threads: 8
   ── Case: SDE truth ──
     SDE solved: 15415 steps
     Sequential IEnKF assimilation (115 obs)...
-    Assimilation complete. Final mean x₁ = -0.724
-    Free forecast phase...
-    Forecast complete: 198 steps.
-    Skill horizon: 2.0 t.u. (0.01 τ_L)
-    Coverage horizon: never reached 68%.
 
-  ── Case: SDE_x23 truth ──
-    SDE(x₂x₃) solved: 15415 steps
-    Sequential IEnKF assimilation (115 obs)...
-    Assimilation complete. Final mean x₁ = 0.08
-    Free forecast phase...
-    Forecast complete: 198 steps.
-    Skill horizon: 2.0 t.u. (0.01 τ_L)
-    Coverage horizon: never reached 68%.
-  Saved enkf_event_forecast.jld2
-
-  ODE T★ = 394.4 t.u. (1.98 τ_L)
-  SDE T★ = 2.0 t.u. (0.01 τ_L)
-  SDE_x23 T★ = 2.0 t.u. (0.01 τ_L)
-
-[5/7] Bifurcation diagram
-── Section 6: Bifurcation Diagram ──
-  κ′ sweep: 0.2 → 1.1, N = 1000
-  Running sweep (threaded)...
-  Sweep complete. κ′ values with ≥1 maximum: 277
-  Saved bifurcation.jld2
-
-[6/7] Predictability horizon
-── Section 7: Predictability Horizon ──
-  λ₁ = 0.005013,  τ_L = 199.5
-  H_∞ = 1.2629 nats
-  H₀ = -4.7304,  μ_init = [-1.1192, -0.2099, -0.248]
-  Ensemble push-forward: DT=5.0, T_MAX=797.9, N=160, ens=200
-  T★ = 15.0,  τ_L = 199.5
-  Measured dH/dt (early) = NaN  vs  λ₁ = 0.005013
-  Saved predictability.jld2
-
-[7/7] IEnKF interval sensitivity
-── Section 8: IEnKF Interval Sensitivity ──
-  τ_L = 199.48
-  Δt_obs values: [1, 2, 4, 8, 16, 32, 64]
-  Ensemble size: 200  iterations: 3  inflation: 1.05
-  T_START_IDX = 1 (t = 400.0)
-
-  ━━━ dt_obs = 1  (0.00501 τ_L) ━━━
-    [IEnKF] RMSE=0.0429  spread=0.037  z-std=1.2083
-
-  ━━━ dt_obs = 2  (0.01 τ_L) ━━━
-    [IEnKF] RMSE=0.0635  spread=0.0451  z-std=1.5286
-
-  ━━━ dt_obs = 4  (0.0201 τ_L) ━━━
-    [IEnKF] RMSE=0.0408  spread=0.0414  z-std=0.9709
-
-  ━━━ dt_obs = 8  (0.0401 τ_L) ━━━
-    [IEnKF] RMSE=0.0388  spread=0.0473  z-std=0.7947
-
-  ━━━ dt_obs = 16  (0.0802 τ_L) ━━━
-    [IEnKF] RMSE=0.0472  spread=0.0483  z-std=1.0199
-
-  ━━━ dt_obs = 32  (0.16 τ_L) ━━━
-    [IEnKF] RMSE=0.0574  spread=0.0493  z-std=1.1712
-
-  ━━━ dt_obs = 64  (0.321 τ_L) ━━━
-    [IEnKF] RMSE=0.0508  spread=0.0486  z-std=1.0489
-  Saved enkf_interval_sensitivity.jld2
-
-── Interval Sensitivity Summary ──
-  dt_obs  dt/τL     IEnKF RMSE   IEnKF spread  IEnKF z-std
-  1	0.00501	   0.0429	    0.037	   1.2083
-  2	0.01	   0.0635	   0.0451	   1.5286
-  4	0.0201	   0.0408	   0.0414	   0.9709
-  8	0.0401	   0.0388	   0.0473	   0.7947
-  16	0.0802	   0.0472	   0.0483	   1.0199
-  32	0.16	   0.0574	   0.0493	   1.1712
-  64	0.321	   0.0508	   0.0486	   1.0489
-
-=== All compute stages complete ===
-Finished: 2026-04-13 19:04:52
+=== Compute failed ===
+Error: LoadError("/Users/thomasholland/Documents/nldc-coursework/code/stages/stage_4.jl", 66, ArgumentError("matrix contains Infs or NaNs"))

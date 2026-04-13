@@ -45,6 +45,47 @@ function enkf_predict!(ens_new::Matrix{Float64}, ens::Matrix{Float64},
 end
 
 # ---------------------------------------------------------------------------
+# SDE predict step: forward-propagate each member as an SDE trajectory
+# ---------------------------------------------------------------------------
+
+"""
+    enkf_predict_sde!(ens_new, ens, p_sys, dt_obs, diffusion_fn; dt_inner, rng)
+
+Forward-propagate each column of `ens` (3×N) through the SDE for `dt_obs` time
+units. `diffusion_fn` is the in-place diffusion coefficient function
+(e.g. `sde_diffusion!` or `sde_diffusion_x23!`). Each member gets its own RNG
+to allow safe Threads.@threads parallelism. Solver: EulerHeun.
+"""
+function enkf_predict_sde!(ens_new::Matrix{Float64}, ens::Matrix{Float64},
+                           p_sys::SpringSliderParams, dt_obs::Float64,
+                           diffusion_fn;
+                           dt_inner::Float64=0.0005,
+                           rng=Random.GLOBAL_RNG)
+    N = size(ens, 2)
+    rngs = [Random.MersenneTwister(rand(rng, UInt32)) for _ in 1:N]
+    prob0 = SDEProblem(ode!, diffusion_fn, ens[:, 1], (0.0, dt_obs), p_sys;
+                       noise_rate_prototype=zeros(3))
+    prob_ode = ODEProblem(ode!, ens[:, 1], (0.0, dt_obs), p_sys)
+    Threads.@threads for i in 1:N
+        prob_i = remake(prob0; u0=ens[:, i])
+        sol = solve(prob_i, EulerHeun(); dt=dt_inner,
+                    save_everystep=false, verbose=false, rng=rngs[i])
+        u_end = sol.u[end]
+        if any(!isfinite, u_end)
+            # SDE member diverged — fall back to ODE propagation for this member
+            prob_ode_i = remake(prob_ode; u0=ens[:, i])
+            sol_ode = solve(prob_ode_i, Vern9();
+                            abstol=1e-8, reltol=1e-8,
+                            save_everystep=false, verbose=false)
+            ens_new[:, i] = sol_ode.u[end]
+        else
+            ens_new[:, i] = u_end
+        end
+    end
+    return nothing
+end
+
+# ---------------------------------------------------------------------------
 # Analysis step: perturbed-observations EnKF
 # ---------------------------------------------------------------------------
 
@@ -263,7 +304,9 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
                   N::Int=200, DT_OBS::Float64=4.0,
                   σ_obs::Float64=0.05, σ_prior::Float64=1.5,
                   n_iter::Int=3, inflation::Float64=1.0,
-                  rng_seed::Int=42, log_fn=println)
+                  rng_seed::Int=42, log_fn=println,
+                  p_model::Union{SpringSliderParams,Nothing}=nothing,
+                  diffusion_fn=nothing)
     N_OBS = length(t_obs)
     rng = Random.MersenneTwister(rng_seed)
 
@@ -297,8 +340,13 @@ function run_enkf(t_obs::Vector{Float64}, y_obs::Vector{Float64},
         dt_n = t_obs[n] - t_prev
         ens_prior0 = copy(ens_prev)   # save starting ensemble for IEnKF
 
-        # Predict
-        enkf_predict!(ens_prior_step, ens_prev, p_sys, dt_n)
+        # Predict (ODE or SDE depending on kwargs)
+        if diffusion_fn !== nothing
+            p_m = p_model !== nothing ? p_model : p_sys
+            enkf_predict_sde!(ens_prior_step, ens_prev, p_m, dt_n, diffusion_fn; rng=rng)
+        else
+            enkf_predict!(ens_prior_step, ens_prev, p_sys, dt_n)
+        end
 
         # Prior diagnostics
         μ_pr, σ²_pr = ensemble_mean_var(ens_prior_step)
