@@ -227,16 +227,17 @@ function sde_diffusion!(du, u, p::SpringSliderParams, t)
 end
 
 """
-    sde_diffusion_x23!(du, u, p, t; noise_ratio=2/3)
+    sde_diffusion_x23!(du, u, p, t)
 
-Additive noise on x₂ (normal stress) and x₃ (shear stress / friction state).
-Experimental noise ratio σ₃/σ₂ = 0.004/0.006 ≈ 2/3 (Gualandi et al., experiment b724).
-    du = [0, σ, (2/3)σ]
+Additive noise on x₂ and x₃, following Gualandi et al. (2023).
+Gualandi adds noise to y (≡ x₂) and u with ϵ₂ = ϵₜ/(aσₙ₀), ϵ₄ = (μ₀/a)ϵₛ/σₙ₀.
+After non-dimensionalization both are ≈ 0.015 (ratio ≈ 1.0), so equal noise here.
+    du = [0, σ, σ]
 """
 function sde_diffusion_x23!(du, u, p::SpringSliderParams, t)
     du[1] = 0.0
     du[2] = p.σ
-    du[3] = p.σ * (2/3)
+    du[3] = p.σ
     return nothing
 end
 

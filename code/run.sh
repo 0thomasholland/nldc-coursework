@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+cd "$(dirname "$0")"
+
 echo "Moving data to old"
 mkdir -p "./data/old"
 find ./data/ -maxdepth 1 -type f -exec mv {} ./data/old/ \;
@@ -11,33 +13,26 @@ find ../report/figures/ -maxdepth 1 -type f -exec mv {} ../report/figures/old/ \
 mkdir -p "../figures/old"
 find ../figures/ -maxdepth 1 -type f -exec mv {} ../figures/old/ \;
 
+echo "=== Starting plot worker (background) ==="
+julia --project --threads=auto plot_worker.jl &
+PLOT_PID=$!
+
 echo "=== Running computations ==="
+julia --project --threads=auto compute_all.jl
+COMPUTE_EXIT=$?
 
-echo "[1/7] Deterministic analysis"
-julia --project --threads=auto compute_1_deterministic.jl
+if [ $COMPUTE_EXIT -ne 0 ]; then
+    echo "Compute failed (exit $COMPUTE_EXIT)"
+    wait $PLOT_PID 2>/dev/null
+    exit $COMPUTE_EXIT
+fi
 
-echo "[2/7] SDE ensemble"
-julia --project --threads=auto compute_2_sde.jl
-
-echo "[3/7] Bayesian DA"
-julia --project --threads=auto compute_3_bayes.jl
-
-echo "[4/7] Event forecasting"
-julia --project --threads=auto compute_4_event_forecast.jl
-
-echo "[5/7] Bifurcation diagram"
-julia --project --threads=auto compute_5_bifurcation.jl
-
-echo "[6/7] Predictability horizon"
-julia --project --threads=auto compute_6_predictability.jl
-
-echo "[7/7] Interval sensitivity"
-julia --project --threads=auto compute_7_interval_sensitivity.jl
+echo "=== Waiting for plot worker ==="
+wait $PLOT_PID
+PLOT_EXIT=$?
 
 echo "=== Running video generation ==="
 julia --project --threads=auto compute_push_video.jl
 
-echo "=== Running plot generation ==="
-julia --project --threads=auto plot_results.jl
-
-echo "Done"
+echo "Done (compute=$COMPUTE_EXIT, plot=$PLOT_EXIT)"
+exit $((COMPUTE_EXIT + PLOT_EXIT))

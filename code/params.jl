@@ -8,8 +8,8 @@ const X1_SLIP_THRESHOLD = 2.0                # threshold defining a stick-slip e
 const WARMUP_IDX = 200                # skip first 200 post-transient steps
 const ν_RAD = 0.001              # radiation damping for SDE runs
 const σ_SDE = 0.01               # SDE noise amplitude on x₁ (Gualandi et al.)
-const σ_SDE_X23 = 0.0005         # SDE noise amplitude on x₂,x₃ — half of 0.05% (Gualandi et al.)
-const NOISE_RATIO_X23 = 2 / 3      # σ₃/σ₂ ratio: shear(0.004)/normal(0.006) from experiment b724
+const σ_SDE_X23 = 0.01           # SDE noise on x₂,x₃ — ϵₜ/(aσₙ₀) ≈ 0.008–0.015 (Gualandi param6, a=0.01)
+const NOISE_RATIO_X23 = 1.0       # dimensional 2/3 ratio (0.004/0.006) → ~1.0 after non-dim (different scales for y,u)
 
 # ── Shared filter settings ──
 const σ_OBS = 0.05               # observation noise std
@@ -32,6 +32,7 @@ const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
 const N_GRID_COARSE = 30                 # coarse grid (sections 5 forecast, 7, 8)
 
 # ── Section 2: SDE ensemble ──
+const N_ENSEMBLE = 200
 const T_SDE_START = 400.0
 const T_SDE_END = 800.0
 
