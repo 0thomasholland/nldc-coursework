@@ -283,6 +283,95 @@ function plot_zscore_kde_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sd
 end
 
 """
+    plot_zscore_skill_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde,
+                            skill_det, skill_sde, skill_smooth_det, skill_smooth_sde; ...) -> Figure
+
+Extended facet: 3 cols (det / SDE(x₁) / SDE(x₂x₃)) × 4 rows (filter KDE | smoother KDE | filter skill | smoother skill).
+Bottom rows show posterior quantile histograms with uniform reference line.
+"""
+function plot_zscore_skill_facet(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde,
+    skill_det, skill_sde, skill_smooth_det, skill_smooth_sde;
+    z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, skill_sde_x23=nothing, skill_smooth_sde_x23=nothing, outpath=nothing)
+
+    function kde_curve(z, xs)
+        n = length(z)
+        iqr = quantile(z, 0.75) - quantile(z, 0.25)
+        sigma = min(std(z), iqr / 1.34)
+        h = max(1.06 * sigma * n^(-0.2), 0.15)
+        return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
+    end
+
+    n_cols = isnothing(z_post_sde_x23) ? 2 : 3
+    xs = range(-6, 6; length=400)
+    normal_ref = exp.(.-0.5 .* xs .^ 2) ./ sqrt(2π)
+    skill_edges = 0:0.1:1
+
+    cols_data = [
+        (z_post_det,    z_smooth_det,    skill_det,    skill_smooth_det,    COLOR_ODE,     "det. truth"),
+        (z_post_sde,    z_smooth_sde,    skill_sde,    skill_smooth_sde,    COLOR_SDE,     "SDE(x₁) truth"),
+    ]
+    if !isnothing(z_post_sde_x23)
+        push!(cols_data, (z_post_sde_x23, z_smooth_sde_x23, skill_sde_x23, skill_smooth_sde_x23, COLOR_SDE_X23, "SDE(x₂x₃) truth"))
+    end
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 1.2)), fontsize=FONT_SIZE)
+
+    all_kde_axes = Axis[]
+    for (colidx, (z_filt, z_smooth, skill, skill_smooth, col, label)) in enumerate(cols_data)
+        # Row 1: filter KDE
+        ax1 = Axis(fig[1, colidx]; title="Filter — $label", xticks=LinearTicks(5))
+        hideydecorations!(ax1; grid=false)
+        hidexdecorations!(ax1; grid=false, ticks=false, ticklabels=true)
+        lines!(ax1, xs, kde_curve(z_filt, xs); color=col, linewidth=2.0)
+        lines!(ax1, xs, normal_ref; color=(:black, 0.4), linewidth=1.5, linestyle=:dot)
+        vlines!(ax1, [0.0]; color=(:black, 0.2), linewidth=1)
+        push!(all_kde_axes, ax1)
+
+        # Row 2: smoother KDE
+        ax2 = Axis(fig[2, colidx]; title="Smoother — $label", xticks=LinearTicks(5))
+        hideydecorations!(ax2; grid=false)
+        hidexdecorations!(ax2; grid=false, ticks=false, ticklabels=true)
+        lines!(ax2, xs, kde_curve(z_smooth, xs); color=col, linewidth=2.0)
+        lines!(ax2, xs, normal_ref; color=(:black, 0.4), linewidth=1.5, linestyle=:dot)
+        vlines!(ax2, [0.0]; color=(:black, 0.2), linewidth=1)
+        push!(all_kde_axes, ax2)
+
+        # Row 3: filter skill histogram
+        n_obs = length(skill)
+        expected = n_obs / 10
+        ax3 = Axis(fig[3, colidx];
+            xlabel="posterior quantile", ylabel=colidx == 1 ? "Count" : "",
+            title="PIT (Filter) — $label")
+        hideydecorations!(ax3; grid=false, label=colidx != 1, ticklabels=colidx != 1, ticks=colidx != 1)
+        hist!(ax3, skill; bins=skill_edges, color=(col, 0.6))
+        hlines!(ax3, [expected]; color=:black, linewidth=1.5, linestyle=:dash)
+        xlims!(ax3, 0, 1)
+
+        # Row 4: smoother skill histogram
+        ax4 = Axis(fig[4, colidx];
+            xlabel="posterior quantile", ylabel=colidx == 1 ? "Count" : "",
+            title="PIT (Smoother) — $label")
+        hideydecorations!(ax4; grid=false, label=colidx != 1, ticklabels=colidx != 1, ticks=colidx != 1)
+        if !isnothing(skill_smooth)
+            n_obs_smooth = length(skill_smooth)
+            expected_smooth = n_obs_smooth / 10
+            hist!(ax4, skill_smooth; bins=skill_edges, color=(col, 0.6))
+            hlines!(ax4, [expected_smooth]; color=:black, linewidth=1.5, linestyle=:dash)
+        end
+        xlims!(ax4, 0, 1)
+    end
+
+    linkxaxes!(all_kde_axes...)
+    xlims!(all_kde_axes[1], -6, 6)
+    Label(fig[1:2, 0], "density"; rotation=π/2, tellheight=false)
+    colgap!(fig.layout, 8)
+    rowgap!(fig.layout, 8)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
     plot_zscore_sq_kde(z_post_det, z_post_sde, z_smooth_det, z_smooth_sde;
                        z_post_sde_x23=nothing, z_smooth_sde_x23=nothing, outpath=nothing) -> Figure
 
@@ -376,25 +465,30 @@ function plot_zscore_timeseries(t_obs, z_post_det, z_post_sde, z_pred_det, z_pre
 end
 
 """
-    plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing) -> Figure
+    plot_tracking_skill(skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing) -> Figure
 
-Histogram of true-state quantiles: a well-calibrated filter produces uniform quantiles.
+Histogram of true-state posterior quantiles (probability integral transform).
+A well-calibrated filter produces a uniform distribution; the dashed line marks
+the expected count under uniformity.
 """
-function plot_tracking_skill(t_obs, skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing)
+function plot_tracking_skill(skill_det, skill_sde; skill_sde_x23=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 450/900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="True-state posterior quantile",
         ylabel="Count",
         title="Posterior calibration: deterministic vs SDE truth")
 
     edges = 0:0.1:1
-    hist!(ax, skill_det; bins=edges, color=(COLOR_ODE, 0.6), label="det. truth", alpha=0.7)
-    hist!(ax, skill_sde; bins=edges, color=(COLOR_SDE, 0.6), label="SDE(x₁) truth", alpha=0.7)
-    if !isnothing(skill_sde_x23)
-        hist!(ax, skill_sde_x23; bins=edges, color=(COLOR_SDE_X23, 0.6), label="SDE(x₂x₃) truth", alpha=0.7)
-    end
+    n_obs = length(skill_det)
+    expected = n_obs / 10   # uniform expectation per bin
 
-    ylims!(ax, 0, 0.8)
-    xlims!(ax, 0, 10)
+    hist!(ax, skill_det; bins=edges, color=(COLOR_ODE, 0.6), label="det. truth")
+    hist!(ax, skill_sde; bins=edges, color=(COLOR_SDE, 0.6), label="SDE(x₁) truth")
+    if !isnothing(skill_sde_x23)
+        hist!(ax, skill_sde_x23; bins=edges, color=(COLOR_SDE_X23, 0.6), label="SDE(x₂x₃) truth")
+    end
+    hlines!(ax, [expected]; color=:black, linewidth=1.5, linestyle=:dash, label="uniform")
+
+    xlims!(ax, 0, 1)
     axislegend(ax; position=:rt)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig

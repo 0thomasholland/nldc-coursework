@@ -335,6 +335,13 @@ function plot_event_forecast_comparison(
                 linestyle=:dash, label="true x₁")
         end
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+
+        # True x₁ event lines on ax2
+        ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads1)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads1)
+        isempty(ev_leads1) || vlines!(ax2, ev_leads1; color=(:black, 0.15), linewidth=0.8)
+
         row == 1 && axislegend(ax2; position=:lt)
 
         # Column 2: Z-score vs lead time
@@ -357,6 +364,12 @@ function plot_event_forecast_comparison(
                     for i in eachindex(z_all)]
             lines!(ax4, lead_all, sm_z; color=ccol, linewidth=2.0)
         end
+
+        # True x₁ event lines on ax4
+        ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads2)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
+        isempty(ev_leads2) || vlines!(ax4, ev_leads2; color=(:black, 0.15), linewidth=0.8)
     end
 
     Label(fig[0, :];
@@ -533,6 +546,45 @@ function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; sde_x23_T=nothing, outp
 
     ylims!(ax, 0, max(maximum(vals), τ_L) * 1.25)
     axislegend(ax; position=:rt)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
+                         outpath=nothing) -> Figure
+
+Single-panel plot showing, for each case:
+  - Instantaneous z-score: |x_true - μ| / σ  (faint line)
+  - Cumulative mean z-score: (1/N) Σ z(t')   (solid line)
+plus a dashed horizontal reference at z = 1.0 (ideal 1σ calibration).
+"""
+function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
+                              outpath=nothing)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 420 / 1000)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1];
+        xlabel="Lead time (t.u.)",
+        ylabel="Z-score (x₁)",
+        title="Forecast z-score and cumulative mean")
+
+    for (ds, label, col) in zip(datasets, labels, colors)
+        t_assim_end = isempty(ds.t_assim_dense) ? 0.0 : ds.t_assim_dense[end]
+        lead_times = ds.t_forecast .- t_assim_end
+        isempty(lead_times) && continue
+
+        z = abs.(ds.mean_x1_forecast .- ds.x1_true_forecast) ./ max.(ds.std_x1_forecast, 1e-6)
+        cumz = cumsum(z) ./ (1:length(z))
+
+        lines!(ax, lead_times, z; color=(col, 0.3), linewidth=0.8)
+        lines!(ax, lead_times, cumz; color=col, linewidth=2.0, label=label)
+    end
+
+    hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
+        label="z = 1 (ideal)")
+
+    ylims!(ax, 0, nothing)
+    axislegend(ax; position=:lt)
 
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
