@@ -106,10 +106,11 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     logε = log10.(ε_vals[mask])
     logC = log10.(C[mask])
 
-    # Identify scaling region: max slope window, avoiding the very sparse bottom tail
+    # Identify scaling region: flattest window (minimum residual variance around a line)
+    # A true power law has constant slope; flattest region = best scaling region.
     n_good = length(logε)
     window = max(8, n_good ÷ 3)
-    max_slope = -Inf
+    min_var = Inf
     slope_region = 1:min(window, n_good)
 
     # Skip the first 15% of points to avoid small-number statistics noise
@@ -117,9 +118,12 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 
     for i in i_start:(n_good - window + 1)
         rng = i:(i + window - 1)
-        slope = _linfit_slope(logε[rng], logC[rng])
-        if slope > max_slope
-            max_slope = slope
+        x = logε[rng]; y = logC[rng]
+        slope = _linfit_slope(x, y)
+        x̄ = mean(x)
+        residual_var = sum((y[k] - (mean(y) + slope * (x[k] - x̄)))^2 for k in eachindex(x))
+        if residual_var < min_var
+            min_var = residual_var
             slope_region = rng
         end
     end
