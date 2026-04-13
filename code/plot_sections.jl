@@ -66,6 +66,7 @@ function plot_section_2_sde()::Bool
 
     if haskey(d, "trajs_3d")
         plot_sde_divergence_3d(d["trajs_3d"], d["det_traj_3d"];
+            ensemble_color=COLOR_SDE,
             outpath=joinpath(FIGURES_DIR, "fig3c_divergence_3d.png"))
         println("  Saved fig3c")
     end
@@ -82,6 +83,7 @@ function plot_section_2_sde()::Bool
 
         if haskey(d, "trajs_3d_x23")
             plot_sde_divergence_3d(d["trajs_3d_x23"], d["det_traj_3d"];
+                ensemble_color=COLOR_SDE_X23,
                 outpath=joinpath(FIGURES_DIR, "fig3c_divergence_3d_x23.png"))
             println("  Saved fig3c_divergence_3d_x23")
         end
@@ -91,7 +93,7 @@ function plot_section_2_sde()::Bool
     return true
 end
 
-function plot_section_3_bayes_det()::Bool
+function plot_section_3_bayes_det(; shared_ylims=nothing)::Bool
     data_file = joinpath(DATA_DIR, "bayes_det.jld2")
     if !isfile(data_file)
         println("Skipping Section 3: bayes_det.jld2 not found")
@@ -121,6 +123,7 @@ function plot_section_3_bayes_det()::Bool
             det_line=(d["det_window_t"], d["det_window_x1"]),
             truth_color=COLOR_ODE,
             truth_label="ODE truth",
+            shared_ylims=shared_ylims,
             outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation.png"))
         println("  Saved fig4")
     end
@@ -129,7 +132,7 @@ function plot_section_3_bayes_det()::Bool
     return true
 end
 
-function plot_section_4_bayes_sde()::Bool
+function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
     data_file = joinpath(DATA_DIR, "bayes_sde.jld2")
     det_bayes_file = joinpath(DATA_DIR, "bayes_det.jld2")
     x23_file = joinpath(DATA_DIR, "bayes_sde_x23.jld2")
@@ -164,6 +167,7 @@ function plot_section_4_bayes_sde()::Bool
             sde_line=sde_line,
             truth_color=COLOR_SDE,
             truth_label="SDE(x₁) truth",
+            shared_ylims=shared_ylims,
             outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation.png"))
         println("  Saved fig5")
     end
@@ -189,6 +193,7 @@ function plot_section_4_bayes_sde()::Bool
                 sde_line=x23_sde_line,
                 truth_color=COLOR_SDE_X23,
                 truth_label="SDE(x₂x₃) truth",
+                shared_ylims=shared_ylims,
                 outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation.png"))
             println("  Saved fig5_bayes_sde_x23_assimilation")
         end
@@ -346,6 +351,14 @@ function plot_section_5_event_forecast()::Bool
         outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
         max_lead_time=maximum(all_horizons))
     println("  Saved figE_forecast_comparison")
+
+    plot_event_forecast_rmse_comparison(
+        ode, sde, event_times, future_event_times, σ_climate;
+        sde_x23_data=sde_x23,
+        outpath=joinpath(FIGURES_DIR, "figE_forecast_rmse_comparison.png"),
+        max_lead_time=maximum(all_horizons),
+        min_lead_time=-200.0)
+    println("  Saved figE_forecast_rmse_comparison")
 
     close(d)
     return true
