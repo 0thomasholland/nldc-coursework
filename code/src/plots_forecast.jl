@@ -265,9 +265,9 @@ function plot_event_forecast_comparison(
     end
     n_cases = length(datasets)
 
-    fig = Figure(; size=(round(Int, PDF_FULL * 0.625 * n_cases), round(Int, PDF_FULL * 0.85)), fontsize=FONT_SIZE)
+    fig = Figure(; size=(round(Int, PDF_FULL * 1.1), round(Int, PDF_FULL * 0.42 * n_cases)), fontsize=FONT_SIZE)
 
-    for (col, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
+    for (row, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
         t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
         t_assim_end = isempty(t_pev) ? 0.0 : t_pev[end]
         lead_times = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
@@ -294,10 +294,10 @@ function plot_event_forecast_comparison(
             end
         end
 
-        # Panel 2: mean ± std
-        ax2 = Axis(fig[1, col];
-            xlabel="Lead time", ylabel=col == 1 ? "x₁" : "",
-            title="$label\nPosterior mean ± std x₁")
+        # Column 1: mean ± std
+        ax2 = Axis(fig[row, 1];
+            xlabel="Lead time", ylabel="x₁",
+            title="$label — Posterior mean ± std x₁")
         t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
         t_all = vcat(t_assim_plot, t_forecast_plot)
         lead_all = t_all .- t_assim_end
@@ -323,12 +323,12 @@ function plot_event_forecast_comparison(
                 linestyle=:dash, label="true x₁")
         end
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
-        col == 1 && axislegend(ax2; position=:lt)
+        row == 1 && axislegend(ax2; position=:lt)
 
-        # Panel 3: Z-score vs lead time
-        ax4 = Axis(fig[2, col];
-            xlabel="Lead time", ylabel=col == 1 ? "Z-score x₁" : "",
-            title="Forecast Error (Z-score)")
+        # Column 2: Z-score vs lead time
+        ax4 = Axis(fig[row, 2];
+            xlabel="Lead time", ylabel="Z-score x₁",
+            title="$label — Forecast Error (Z-score)")
         if !isempty(lead_times_plot)
             z_score = abs.(mean_x1_forecast_plot .- x1_true_forecast_plot) ./ max.(std_x1_forecast_plot, 1e-6)
             lines!(ax4, lead_times_plot, z_score; color=ccol, linewidth=0.8, alpha=0.4)
