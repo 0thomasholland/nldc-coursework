@@ -74,7 +74,7 @@ function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpat
     if !isnothing(slope_region)
         lines!(ax, logε[slope_region], logC[slope_region]; color=COLOR_SDE, linewidth=2,
             label="slope = $(round(d₂, digits=3))")
-        axislegend(ax)
+        axislegend(ax; position=:lt)
     end
     isnothing(outpath) || save_figure(fig, outpath)
     return fig

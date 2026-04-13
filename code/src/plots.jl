@@ -63,4 +63,5 @@ end
 include("plots_deterministic.jl")
 include("plots_sde.jl")
 include("plots_assimilation.jl")
+include("plots_enkf.jl")
 include("plots_forecast.jl")

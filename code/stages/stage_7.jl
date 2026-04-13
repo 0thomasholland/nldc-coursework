@@ -1,7 +1,7 @@
-# Stage 7: Observation interval sensitivity — grid filter across intervals.
-# Extracted from compute_7_interval_sensitivity.jl (body only — preamble in compute_all.jl)
+# Stage 7: IEnKF observation interval sensitivity.
+# Extracted from compute_7_enkf_sensitivity.jl (body only — preamble in compute_all.jl)
 
-tlog("── Section 8: Interval Sensitivity ──")
+tlog("── Section 8: IEnKF Interval Sensitivity ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -12,108 +12,99 @@ close(d)
 
 p = make_params()
 dt_det = t_det[2] - t_det[1]
-τ_L = 1 / λ_sorted[1]
+τ_L    = 1 / λ_sorted[1]
 
 tlog("  τ_L = $(round(τ_L, digits=2))")
 tlog("  Δt_obs values: $DT_OBS_VALUES")
+tlog("  Ensemble size: $N_ENKF  iterations: $N_ITER_IENKF  inflation: $ENKF_INFLATION")
 
 # Slip detection for observation window
-slip_search_is = findfirst(x_det[1, WARMUP_IDX:end] .>= X1_SLIP_THRESHOLD)
-largest_stride_is = round(Int, maximum(DT_OBS_VALUES) / dt_det)
-T_START_IDX_IS = if !isnothing(slip_search_is)
-    max(1, slip_search_is + WARMUP_IDX - 1 - 3 * largest_stride_is)
+slip_search_is   = findfirst(x_det[1, WARMUP_IDX:end] .>= X1_SLIP_THRESHOLD)
+largest_stride   = round(Int, maximum(DT_OBS_VALUES) / dt_det)
+T_START_IDX_IS   = if !isnothing(slip_search_is)
+    max(1, slip_search_is + WARMUP_IDX - 1 - 3 * largest_stride)
 else
     500
 end
 tlog("  T_START_IDX = $T_START_IDX_IS (t = $(round(t_det[T_START_IDX_IS], digits=1)))")
 
-max_end_idx = T_START_IDX_IS + largest_stride_is * N_OBS_IS
+max_end_idx = T_START_IDX_IS + largest_stride * N_OBS_IS
 @assert max_end_idx <= length(t_det) "Trajectory too short for requested N_OBS × max(DT_OBS)"
 
-# Grid (shared across all intervals)
-x1n_is, x2n_is, x3n_is, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=0.2)
-tlog("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
-
-# Common prior
-p_prior_ref_is = gaussian_prior(x1n_is, x2n_is, x3n_is, [0.0, 0.0, 0.0], σ_PRIOR)
-
 # Result containers
-n_vals_is = length(DT_OBS_VALUES)
-grid_rmse = fill(NaN, n_vals_is)
-grid_spread = fill(NaN, n_vals_is)
-grid_zstd = fill(NaN, n_vals_is)
-grid_skill = fill(NaN, n_vals_is)
+n_vals = length(DT_OBS_VALUES)
+enkf_rmse  = fill(NaN, n_vals)
+enkf_spread = fill(NaN, n_vals)
+enkf_zstd  = fill(NaN, n_vals)
+enkf_skill = fill(NaN, n_vals)
 
-prog_is = Progress(n_vals_is, 1, "  Interval sensitivity: ")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     tlog("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
 
-    stride_is = round(Int, dt_obs / dt_det)
-    dt_sub_is = dt_obs / N_SUBSTEPS
-    obs_indices_is = T_START_IDX_IS .+ stride_is .* (0:N_OBS_IS)
-    x_true_obs_is = x_det[:, obs_indices_is[2:end]]
+    stride_is    = round(Int, dt_obs / dt_det)
+    obs_indices  = T_START_IDX_IS .+ stride_is .* (0:N_OBS_IS)
+    x_true_obs   = x_det[:, obs_indices[2:end]]
+    t_obs        = t_det[obs_indices[2:end]]
+    t_start      = t_det[obs_indices[1]]
 
-    rng_obs_is = Random.MersenneTwister(RNG_SEED_INTERVAL_OBS_BASE + idt)
-    y_obs_is = x_true_obs_is[1, :] .+ σ_OBS .* randn(rng_obs_is, N_OBS_IS)
+    rng_obs = Random.MersenneTwister(RNG_SEED_INTERVAL_OBS_BASE + idt)
+    y_obs   = x_true_obs[1, :] .+ σ_OBS .* randn(rng_obs, N_OBS_IS)
 
-    # ── Grid-based Bayesian filter ──
-    p_current_is = copy(p_prior_ref_is)
-    p_pred_is = similar(p_current_is)
-    p_sub_is = similar(p_current_is)
-    p_post_is = similar(p_current_is)
+    # IEnKF filter
+    rng_ens  = Random.MersenneTwister(RNG_SEED_INTERVAL_OBS_BASE + idt + 1000)
+    ens      = init_ensemble([0.0, 0.0, 0.0], σ_PRIOR, N_ENKF; rng=rng_ens)
+    ens_prev = copy(ens)
+    ens_prior_step = similar(ens)
+    ens_post = similar(ens)
 
-    g_mean_x1 = Float64[]
-    g_std_x1 = Float64[]
-    g_skill = Float64[]
-    grid_ok = true
+    e_mean_x1 = Float64[]
+    e_std_x1  = Float64[]
+    e_skill   = Float64[]
+    e_z       = Float64[]
+
+    t_prev = t_start
 
     for n in 1:N_OBS_IS
-        copy!(p_sub_is, p_current_is)
-        for _ in 1:N_SUBSTEPS
-            predict_step!(p_pred_is, p_sub_is, x1n_is, x2n_is, x3n_is,
-                p, dt_sub_is; abstol=1e-8, reltol=1e-8)
-            copy!(p_sub_is, p_pred_is)
-        end
+        dt_n     = t_obs[n] - t_prev
+        ens_b0   = copy(ens_prev)
 
-        if maximum(p_pred_is) < 1e-30  # density collapsed: all mass left the grid
-            tlog("    WARNING: grid density collapsed at obs $n")
-            grid_ok = false
-            break
-        end
+        enkf_predict!(ens_prior_step, ens_prev, p, dt_n)
 
-        analysis_step!(p_post_is, p_pred_is, x1n_is, x2n_is, x3n_is, y_obs_is[n], σ_OBS)
-        μ_po, σ²_po = posterior_mean_var(p_post_is, x1n_is, x2n_is, x3n_is)
-        push!(g_mean_x1, μ_po[1])
-        push!(g_std_x1, sqrt(max(σ²_po[1], 1e-30)))  # floor prevents sqrt(negative) from numerics
-        push!(g_skill, true_state_quantile(p_post_is, x1n_is, x2n_is, x3n_is, x_true_obs_is[:, n]))
-        copy!(p_current_is, p_post_is)
+        ienkf_analysis!(ens_post, ens_prior_step, ens_b0,
+                        y_obs[n], σ_OBS, p, dt_n;
+                        n_iter=N_ITER_IENKF,
+                        rng=rng_ens,
+                        inflation=ENKF_INFLATION)
+
+        μ_po, σ²_po = ensemble_mean_var(ens_post)
+        push!(e_mean_x1, μ_po[1])
+        push!(e_std_x1,  sqrt(max(σ²_po[1], 1e-30)))
+        push!(e_skill,   ensemble_quantile_skill(x_true_obs[:, n], ens_post))
+        push!(e_z,       ensemble_zscore(x_true_obs[:, n], ens_post))
+
+        copy!(ens_prev, ens_post)
+        t_prev = t_obs[n]
     end
 
-    if grid_ok && length(g_mean_x1) == N_OBS_IS
-        z_grid = (x_true_obs_is[1, :] .- g_mean_x1) ./ g_std_x1
-        grid_rmse[idt] = sqrt(mean((g_mean_x1 .- x_true_obs_is[1, :]) .^ 2))
-        grid_spread[idt] = mean(g_std_x1)
-        grid_zstd[idt] = std(z_grid)
-        grid_skill[idt] = mean(g_skill)
-        tlog("    [Grid] RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))")
-    end
-
-
-
-    # No EnKF computation in this configuration; we only compute grid-based metrics.
-    next!(prog_is)
+    z_vec = (x_true_obs[1, :] .- e_mean_x1) ./ e_std_x1
+    enkf_rmse[idt]  = sqrt(mean((e_mean_x1 .- x_true_obs[1, :]) .^ 2))
+    enkf_spread[idt] = mean(e_std_x1)
+    enkf_zstd[idt]  = std(z_vec)
+    enkf_skill[idt] = mean(e_skill)
+    tlog("    [IEnKF] RMSE=$(round(enkf_rmse[idt],digits=4))  spread=$(round(enkf_spread[idt],digits=4))  z-std=$(round(enkf_zstd[idt],digits=4))")
 end
 
-jldsave(joinpath(DATA_DIR, "interval_sensitivity.jld2");
+jldsave(joinpath(DATA_DIR, "enkf_interval_sensitivity.jld2");
     dt_obs_values=DT_OBS_VALUES, tau_L=τ_L,
-    grid_rmse, grid_spread, grid_zstd, grid_skill)
-tlog("  Saved interval_sensitivity.jld2")
+    enkf_rmse, enkf_spread, enkf_zstd, enkf_skill)
+tlog("  Saved enkf_interval_sensitivity.jld2")
 
-# Summary table
 tlog("\n── Interval Sensitivity Summary ──")
-tlog("  dt_obs  dt/τL     Grid RMSE")
+tlog("  dt_obs  dt/τL     IEnKF RMSE   IEnKF spread  IEnKF z-std")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     ratio = round(dt_obs / τ_L, sigdigits=3)
-    gr = isnan(grid_rmse[idt]) ? "  NaN    " : lpad(round(grid_rmse[idt], digits=4), 9)
-    tlog("  $dt_obs\t$ratio\t$gr")
+    rm = isnan(enkf_rmse[idt])   ? "  NaN    " : lpad(round(enkf_rmse[idt],   digits=4), 9)
+    sp = isnan(enkf_spread[idt]) ? "  NaN    " : lpad(round(enkf_spread[idt], digits=4), 9)
+    zs = isnan(enkf_zstd[idt])   ? "  NaN    " : lpad(round(enkf_zstd[idt],   digits=4), 9)
+    tlog("  $dt_obs\t$ratio\t$rm\t$sp\t$zs")
 end

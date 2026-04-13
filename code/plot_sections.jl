@@ -1,6 +1,5 @@
 """
 Plot functions for each pipeline section, callable independently.
-Refactored from plot_results.jl — each let...end block becomes a function.
 
 Assumes: JLD2, Statistics, LinearAlgebra, CairoMakie, and SpringSlider are loaded.
 Assumes: DATA_DIR, FIGURES_DIR, PDF_DIR are defined and set_pdf_dir() has been called.
@@ -38,7 +37,7 @@ end
 
 function plot_section_2_sde()::Bool
     data_file = joinpath(DATA_DIR, "sde_ensembles.jld2")
-    det_file = joinpath(DATA_DIR, "deterministic.jld2")
+    det_file  = joinpath(DATA_DIR, "deterministic.jld2")
     if !isfile(data_file)
         println("Skipping Section 2: sde_ensembles.jld2 not found")
         return false
@@ -46,23 +45,14 @@ function plot_section_2_sde()::Bool
     println("Plotting Section 2 — SDE analysis...")
     d = jldopen(data_file, "r")
 
-    t_sde = d["t_sde"]
-    σ_VALS = d["σ_vals"]
+    t_sde       = d["t_sde"]
+    σ_VALS      = d["σ_vals"]
     ensemble_x1 = d["ensemble_x1"]
-    intervals_det = d["intervals_det"]
-    intervals_sde = d["intervals_sde"]
-    u0_sde = d["u0_sde"]
 
-    # Deterministic reference for SDE window
-    x_det = jldopen(det_file, "r") do f
-        f["x"]
-    end
-    T_SDE_START = 400.0
-    t_det = jldopen(det_file, "r") do f
-        f["t"]
-    end
+    x_det = jldopen(det_file, "r") do f; f["x"]; end
+    t_det = jldopen(det_file, "r") do f; f["t"]; end
     idx_start = findfirst(t_det .>= T_SDE_START)
-    N_T_SDE = length(t_sde)
+    N_T_SDE   = length(t_sde)
     x_det_sde_window = x_det[1, idx_start:idx_start+N_T_SDE-1]
 
     plot_sde_ensemble(t_sde, x_det_sde_window, ensemble_x1, σ_VALS;
@@ -77,12 +67,8 @@ function plot_section_2_sde()::Bool
         println("  Saved fig3c")
     end
 
-    # SDE(x₂x₃) ensemble plots
     if haskey(d, "ensemble_x1_x23")
-        ensemble_x1_x23 = d["ensemble_x1_x23"]
-        intervals_sde_x23 = d["intervals_sde_x23"]
-
-        plot_sde_ensemble(t_sde, x_det_sde_window, ensemble_x1_x23, σ_VALS;
+        plot_sde_ensemble(t_sde, x_det_sde_window, d["ensemble_x1_x23"], σ_VALS;
             ensemble_color=COLOR_SDE_X23,
             outpath=joinpath(FIGURES_DIR, "fig3_sde_ensemble_x23.png"))
         println("  Saved fig3_sde_ensemble_x23")
@@ -99,156 +85,152 @@ function plot_section_2_sde()::Bool
     return true
 end
 
-function plot_section_3_bayes_det(; shared_ylims=nothing)::Bool
-    data_file = joinpath(DATA_DIR, "bayes_det.jld2")
+# ---------------------------------------------------------------------------
+# Section 3: IEnKF — deterministic truth
+# ---------------------------------------------------------------------------
+
+function plot_section_3_enkf_det()::Bool
+    data_file = joinpath(DATA_DIR, "enkf_det.jld2")
     if !isfile(data_file)
-        println("Skipping Section 3: bayes_det.jld2 not found")
+        println("Skipping Section 3: enkf_det.jld2 not found")
         return false
     end
-    println("Plotting Section 3 — Bayesian DA (deterministic truth)...")
+    println("Plotting Section 3 — IEnKF DA (deterministic truth)...")
     d = jldopen(data_file, "r")
 
-    t_obs = d["t_obs"]
-    x1_nodes = d["x1_nodes"]
-    x_true_obs = d["x_true_obs"]
-    marg_prior0 = d["marg_prior0"]
-    marg_reana = d["marg_reana"]
-    μ₀ = d["μ₀"]
-    kl_hist = d["kl_hist"]
-    y_obs = d["y_obs"]
-    prior_marg_hist = d["prior_marg_hist"]
-    post_marg_hist = d["post_marg_hist"]
+    t_obs              = d["t_obs"]
+    x_true_obs         = d["x_true_obs"]
+    ens_mean_x1        = d["ens_mean_x1_dense"]
+    ens_std_x1         = d["ens_std_x1_dense"]
 
-    # Assimilation heatmap + smoother
-    if haskey(d, "post_marg_dense") && haskey(d, "smoother_marginals")
-        plot_assimilation(t_obs, d["post_marg_dense"], d["smoother_marginals"], x1_nodes,
-            x_true_obs[1, :];
-            title="Deterministic truth",
-            t_prior=d["t_prior_dense"],
-            t_post=d["t_post_dense"],
-            det_line=(d["det_window_t"], d["det_window_x1"]),
-            truth_color=COLOR_ODE,
-            truth_label="ODE truth",
-            shared_ylims=shared_ylims,
-            outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation.png"))
-        println("  Saved fig4")
-    end
+    # Smoother mean/std from ens_s_hist
+    ens_s_hist         = d["ens_s_hist"]
+    smooth_mean = [mean(ens_s_hist[n][1, :]) for n in eachindex(ens_s_hist)]
+    smooth_std  = [std(ens_s_hist[n][1, :])  for n in eachindex(ens_s_hist)]
+
+    plot_enkf_assimilation(t_obs, ens_mean_x1, ens_std_x1,
+        smooth_mean, smooth_std,
+        x_true_obs[1, :];
+        title="Deterministic truth",
+        det_line=(d["det_window_t"], d["det_window_x1"]),
+        truth_color=COLOR_ODE,
+        truth_label="ODE truth",
+        y_obs=d["y_obs"],
+        outpath=joinpath(FIGURES_DIR, "fig4_enkf_det_assimilation.png"))
+    println("  Saved fig4_enkf_det_assimilation")
+
+    plot_enkf_smoother_comparison(t_obs,
+        ens_mean_x1, ens_std_x1,
+        smooth_mean, smooth_std,
+        x_true_obs[1, :];
+        outpath=joinpath(FIGURES_DIR, "fig4_enkf_det_smoother.png"))
+    println("  Saved fig4_enkf_det_smoother")
 
     close(d)
     return true
 end
 
-function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
-    data_file = joinpath(DATA_DIR, "bayes_sde.jld2")
-    det_bayes_file = joinpath(DATA_DIR, "bayes_det.jld2")
-    x23_file = joinpath(DATA_DIR, "bayes_sde_x23.jld2")
+# ---------------------------------------------------------------------------
+# Section 4: IEnKF — SDE truth
+# ---------------------------------------------------------------------------
+
+function plot_section_4_enkf_sde()::Bool
+    data_file     = joinpath(DATA_DIR, "enkf_sde.jld2")
+    det_data_file = joinpath(DATA_DIR, "enkf_det.jld2")
+    x23_file      = joinpath(DATA_DIR, "enkf_sde_x23.jld2")
     if !isfile(data_file)
-        println("Skipping Section 4: bayes_sde.jld2 not found")
+        println("Skipping Section 4: enkf_sde.jld2 not found")
         return false
     end
-    println("Plotting Section 4 — Bayesian DA (SDE truth)...")
-    d = jldopen(data_file, "r")
+    println("Plotting Section 4 — IEnKF DA (SDE truth)...")
+    d     = jldopen(data_file, "r")
+    d_det = isfile(det_data_file) ? jldopen(det_data_file, "r") : nothing
+    d_x23 = isfile(x23_file)      ? jldopen(x23_file, "r")      : nothing
 
-    t_obs_abs = d["t_obs_abs"]
-    x1_nodes = d["x1_nodes"]
+    t_obs        = d["t_obs_abs"]
     x_sde_at_obs = d["x_sde_at_obs"]
-    x_sde_initial = d["x_sde_initial"]
-    marg_prior0 = d["marg_prior0"]
-    marg_reana = d["marg_reana"]
-    kl_hist = d["kl_hist"]
-    prior_marg_hist = d["prior_marg_hist"]
-    post_marg_hist = d["post_marg_hist"]
-    y_obs_sde = d["y_obs_sde"]
-    skill_sde = d["skill_sde"]
+    ens_mean_sde = d["ens_mean_x1_dense"]
+    ens_std_sde  = d["ens_std_x1_dense"]
 
-    # Assimilation heatmap + smoother
-    if haskey(d, "post_marg_dense") && haskey(d, "smoother_marginals")
-        sde_line = haskey(d, "t_sde_dense") ? (d["t_sde_dense"], d["x1_sde_dense"]) : nothing
-        plot_assimilation(t_obs_abs, d["post_marg_dense"], d["smoother_marginals"], x1_nodes,
-            x_sde_at_obs[1, :];
-            title="SDE(x₁) truth, det. model",
-            t_prior=d["t_prior_dense"],
-            t_post=d["t_post_dense"],
-            det_line=(d["det_window_t"], d["det_window_x1"]),
-            sde_line=sde_line,
-            truth_color=COLOR_SDE,
-            truth_label="SDE(x₁) truth",
-            shared_ylims=shared_ylims,
-            outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation.png"))
-        println("  Saved fig5")
-    end
+    ens_s_hist_sde = d["ens_s_hist"]
+    smooth_mean_sde = [mean(ens_s_hist_sde[n][1, :]) for n in eachindex(ens_s_hist_sde)]
+    smooth_std_sde  = [std(ens_s_hist_sde[n][1, :])  for n in eachindex(ens_s_hist_sde)]
 
-    SNAP_OBS = [1, 4, 7, 10]
+    sde_line = haskey(d, "t_sde_dense") ? (d["t_sde_dense"], d["x1_sde_dense"]) : nothing
 
-    # ── SDE(x₂x₃) truth per-case plots ──
-    d_x23 = isfile(x23_file) ? jldopen(x23_file, "r") : nothing
+    plot_enkf_assimilation(t_obs, ens_mean_sde, ens_std_sde,
+        smooth_mean_sde, smooth_std_sde,
+        x_sde_at_obs[1, :];
+        title="SDE(x₁) truth, det. model",
+        det_line=(d["det_window_t"], d["det_window_x1"]),
+        sde_line=sde_line,
+        truth_color=COLOR_SDE,
+        truth_label="SDE(x₁) truth",
+        outpath=joinpath(FIGURES_DIR, "fig5_enkf_sde_assimilation.png"))
+    println("  Saved fig5_enkf_sde_assimilation")
+
+    # SDE(x₂x₃) assimilation plot
     if !isnothing(d_x23)
-        println("  Plotting Section 4b — Bayesian DA (SDE x₂x₃ truth)...")
-        x23_x1_nodes = d_x23["x1_nodes"]
-        x23_at_obs = d_x23["x_sde_at_obs"]
-        x23_initial = d_x23["x_sde_initial"]
+        ens_mean_x23 = d_x23["ens_mean_x1_dense"]
+        ens_std_x23  = d_x23["ens_std_x1_dense"]
+        ens_s_hist_x23 = d_x23["ens_s_hist"]
+        smooth_mean_x23 = [mean(ens_s_hist_x23[n][1, :]) for n in eachindex(ens_s_hist_x23)]
+        smooth_std_x23  = [std(ens_s_hist_x23[n][1, :])  for n in eachindex(ens_s_hist_x23)]
+        x23_sde_line = haskey(d_x23, "t_sde_dense") ? (d_x23["t_sde_dense"], d_x23["x1_sde_dense"]) : nothing
 
-        if haskey(d_x23, "post_marg_dense") && haskey(d_x23, "smoother_marginals")
-            x23_sde_line = haskey(d_x23, "t_sde_dense") ? (d_x23["t_sde_dense"], d_x23["x1_sde_dense"]) : nothing
-            plot_assimilation(d_x23["t_obs_abs"], d_x23["post_marg_dense"], d_x23["smoother_marginals"],
-                x23_x1_nodes, x23_at_obs[1, :];
-                title="SDE(x₂x₃) truth, det. model",
-                t_prior=d_x23["t_prior_dense"],
-                t_post=d_x23["t_post_dense"],
-                det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
-                sde_line=x23_sde_line,
-                truth_color=COLOR_SDE_X23,
-                truth_label="SDE(x₂x₃) truth",
-                shared_ylims=shared_ylims,
-                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation.png"))
-            println("  Saved fig5_bayes_sde_x23_assimilation")
-        end
+        plot_enkf_assimilation(d_x23["t_obs_abs"], ens_mean_x23, ens_std_x23,
+            smooth_mean_x23, smooth_std_x23,
+            d_x23["x_sde_at_obs"][1, :];
+            title="SDE(x₂x₃) truth, det. model",
+            det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
+            sde_line=x23_sde_line,
+            truth_color=COLOR_SDE_X23,
+            truth_label="SDE(x₂x₃) truth",
+            outpath=joinpath(FIGURES_DIR, "fig5_enkf_sde_x23_assimilation.png"))
+        println("  Saved fig5_enkf_sde_x23_assimilation")
     end
 
-    # Cross-section comparison plots (need Section 3 data too)
-    if isfile(det_bayes_file)
-        d_det = jldopen(det_bayes_file, "r")
-        skill_det = d_det["skill_det"]
-        skill_smooth_det = haskey(d_det, "skill_smooth_det") ? d_det["skill_smooth_det"] : nothing
-        skill_smooth_sde = haskey(d, "skill_smooth_sde") ? d["skill_smooth_sde"] : nothing
+    # Cross-section comparison plots
+    if !isnothing(d_det)
+        skill_det       = d_det["skill_det"]
+        skill_smooth_det = get(d_det, "skill_smooth_det", nothing)
+        skill_sde        = d["skill_sde"]
+        skill_smooth_sde = get(d, "skill_smooth_sde", nothing)
+        skill_x23        = !isnothing(d_x23) ? d_x23["skill_sde"]        : nothing
+        skill_smooth_x23 = !isnothing(d_x23) ? get(d_x23, "skill_smooth_sde", nothing) : nothing
 
-        # Optional x23 data for comparison plots
-        skill_x23 = !isnothing(d_x23) ? d_x23["skill_sde"] : nothing
-        skill_smooth_x23 = !isnothing(d_x23) && haskey(d_x23, "skill_smooth_sde") ? d_x23["skill_smooth_sde"] : nothing
+        z_post_x23   = !isnothing(d_x23) ? d_x23["z_scores_sde"]        : nothing
+        z_smooth_x23 = !isnothing(d_x23) ? get(d_x23, "z_scores_smooth_sde", nothing) : nothing
 
-        if haskey(d, "z_scores_sde") && haskey(d_det, "z_scores_det")
-            z_post_x23 = !isnothing(d_x23) && haskey(d_x23, "z_scores_sde") ? d_x23["z_scores_sde"] : nothing
-            z_smooth_x23 = !isnothing(d_x23) && haskey(d_x23, "z_scores_smooth_sde") ? d_x23["z_scores_smooth_sde"] : nothing
-            z_prior_x23 = !isnothing(d_x23) && haskey(d_x23, "z_scores_prior_sde") ? d_x23["z_scores_prior_sde"] : nothing
+        plot_zscore_kde(
+            d_det["z_scores_det"], d["z_scores_sde"],
+            d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
+            z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+            outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
+        println("  Saved fig7_zscore_kde")
 
-            plot_zscore_kde(
-                d_det["z_scores_det"], d["z_scores_sde"],
-                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
-                z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
-                outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde.png"))
-            println("  Saved fig7")
-            plot_zscore_kde_facet(
-                d_det["z_scores_det"], d["z_scores_sde"],
-                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
-                z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
-                outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde_facet.png"))
-            println("  Saved fig7_facet")
-            plot_zscore_skill_facet(
-                d_det["z_scores_det"], d["z_scores_sde"],
-                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"],
-                skill_det, skill_sde, skill_smooth_det, skill_smooth_sde;
-                z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
-                skill_sde_x23=skill_x23, skill_smooth_sde_x23=skill_smooth_x23,
-                outpath=joinpath(FIGURES_DIR, "fig7_zscore_skill_facet.png"))
-            println("  Saved fig7_skill_facet")
-    plot_zscore_sq_kde(
-        d_det["z_scores_det"], d["z_scores_sde"],
-        d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
-        z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
-        outpath=joinpath(FIGURES_DIR, "fig7_zscore_sq_kde.png"))
-    println("  Saved fig7_sq")
+        plot_zscore_kde_facet(
+            d_det["z_scores_det"], d["z_scores_sde"],
+            d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
+            z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+            outpath=joinpath(FIGURES_DIR, "fig7_zscore_kde_facet.png"))
+        println("  Saved fig7_zscore_kde_facet")
 
-end
+        plot_zscore_skill_facet(
+            d_det["z_scores_det"], d["z_scores_sde"],
+            d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"],
+            skill_det, skill_sde, skill_smooth_det, skill_smooth_sde;
+            z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+            skill_sde_x23=skill_x23, skill_smooth_sde_x23=skill_smooth_x23,
+            outpath=joinpath(FIGURES_DIR, "fig7_zscore_skill_facet.png"))
+        println("  Saved fig7_zscore_skill_facet")
+
+        plot_zscore_sq_kde(
+            d_det["z_scores_det"], d["z_scores_sde"],
+            d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"];
+            z_post_sde_x23=z_post_x23, z_smooth_sde_x23=z_smooth_x23,
+            outpath=joinpath(FIGURES_DIR, "fig7_zscore_sq_kde.png"))
+        println("  Saved fig7_zscore_sq_kde")
 
         plot_tracking_skill(skill_det, skill_sde;
             skill_sde_x23=skill_x23,
@@ -263,21 +245,24 @@ end
     return true
 end
 
-function plot_section_5_event_forecast()::Bool
-    data_file = joinpath(DATA_DIR, "event_forecast.jld2")
+# ---------------------------------------------------------------------------
+# Section 5: IEnKF event forecasting (ES-MDA)
+# ---------------------------------------------------------------------------
+
+function plot_section_5_enkf_forecast()::Bool
+    data_file = joinpath(DATA_DIR, "enkf_event_forecast.jld2")
     if !isfile(data_file)
-        println("Skipping Event Forecasting: event_forecast.jld2 not found")
+        println("Skipping Event Forecasting: enkf_event_forecast.jld2 not found")
         return false
     end
-    println("Plotting Extension — Event forecasting...")
+    println("Plotting Extension — IEnKF Event Forecasting...")
     d = jldopen(data_file, "r")
 
-    event_times = d["event_times"]
+    event_times        = d["event_times"]
     future_event_times = d["future_event_times"]
-    σ_climate = d["σ_climate"]
-    lyapunov_time = d["lyapunov_time"]
+    σ_climate          = d["σ_climate"]
+    lyapunov_time      = d["lyapunov_time"]
 
-    # Reconstruct named tuples for the plot functions
     ode = (
         t_assim_dense=d["ode_t_assim_dense"],
         t_forecast=d["ode_t_forecast"],
@@ -338,10 +323,10 @@ function plot_section_5_event_forecast()::Bool
         ode.x1_true_assim, ode.x1_true_forecast,
         σ_climate, ode.T_skill_horizon;
         t_assim=ode.t_assim_dense,
-        title="ODE truth (matched)",
-        outpath=joinpath(FIGURES_DIR, "figE_forecast_ode.png"),
+        title="ODE truth (IEnKF)",
+        outpath=joinpath(FIGURES_DIR, "figE_enkf_forecast_ode.png"),
         max_lead_time=max_lt)
-    println("  Saved figE_forecast_ode")
+    println("  Saved figE_enkf_forecast_ode")
 
     plot_event_forecast_heatmap(
         sde.t_assim_dense, sde.t_forecast,
@@ -352,10 +337,10 @@ function plot_section_5_event_forecast()::Bool
         sde.x1_true_assim, sde.x1_true_forecast,
         σ_climate, sde.T_skill_horizon;
         t_assim=sde.t_assim_dense,
-        title="SDE(x₁) truth",
-        outpath=joinpath(FIGURES_DIR, "figE_forecast_sde.png"),
+        title="SDE(x₁) truth (IEnKF)",
+        outpath=joinpath(FIGURES_DIR, "figE_enkf_forecast_sde.png"),
         max_lead_time=max_lt)
-    println("  Saved figE_forecast_sde")
+    println("  Saved figE_enkf_forecast_sde")
 
     if !isnothing(sde_x23)
         plot_event_forecast_heatmap(
@@ -367,45 +352,42 @@ function plot_section_5_event_forecast()::Bool
             sde_x23.x1_true_assim, sde_x23.x1_true_forecast,
             σ_climate, sde_x23.T_skill_horizon;
             t_assim=sde_x23.t_assim_dense,
-            title="SDE(x₂x₃) truth",
-            outpath=joinpath(FIGURES_DIR, "figE_forecast_sde_x23.png"),
+            title="SDE(x₂x₃) truth (IEnKF)",
+            outpath=joinpath(FIGURES_DIR, "figE_enkf_forecast_sde_x23.png"),
             max_lead_time=max_lt)
-        println("  Saved figE_forecast_sde_x23")
+        println("  Saved figE_enkf_forecast_sde_x23")
     end
 
     all_horizons = [ode.T_skill_horizon, sde.T_skill_horizon]
     !isnothing(sde_x23) && push!(all_horizons, sde_x23.T_skill_horizon)
 
-    plot_event_forecast_comparison(
-        ode, sde, event_times, future_event_times, σ_climate;
-        sde_x23_data=sde_x23,
-        outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
-        max_lead_time=maximum(all_horizons))
-    println("  Saved figE_forecast_comparison")
-
     plot_event_forecast_rmse_comparison(
         ode, sde, event_times, future_event_times, σ_climate;
         sde_x23_data=sde_x23,
-        outpath=joinpath(FIGURES_DIR, "figE_forecast_rmse_comparison.png"),
+        outpath=joinpath(FIGURES_DIR, "figE_enkf_forecast_rmse_comparison.png"),
         max_lead_time=maximum(all_horizons),
         min_lead_time=-200.0)
-    println("  Saved figE_forecast_rmse_comparison")
+    println("  Saved figE_enkf_forecast_rmse_comparison")
 
     cov_datasets = [ode, sde]
-    cov_labels = ["ODE truth", "SDE(x₁) truth"]
-    cov_colors = [COLOR_ODE, COLOR_SDE]
+    cov_labels   = ["ODE truth", "SDE(x₁) truth"]
+    cov_colors   = [COLOR_ODE, COLOR_SDE]
     if !isnothing(sde_x23)
         push!(cov_datasets, sde_x23)
-        push!(cov_labels, "SDE(x₂x₃) truth")
-        push!(cov_colors, COLOR_SDE_X23)
+        push!(cov_labels,   "SDE(x₂x₃) truth")
+        push!(cov_colors,   COLOR_SDE_X23)
     end
     plot_coverage_zscore(cov_datasets, cov_labels, cov_colors, lyapunov_time;
-        outpath=joinpath(FIGURES_DIR, "figE_coverage_zscore.png"))
-    println("  Saved figE_coverage_zscore")
+        outpath=joinpath(FIGURES_DIR, "figE_enkf_coverage_zscore.png"))
+    println("  Saved figE_enkf_coverage_zscore")
 
     close(d)
     return true
 end
+
+# ---------------------------------------------------------------------------
+# Section 6: Bifurcation (unchanged)
+# ---------------------------------------------------------------------------
 
 function plot_section_6_bifurcation()::Bool
     data_file = joinpath(DATA_DIR, "bifurcation.jld2")
@@ -423,18 +405,22 @@ function plot_section_6_bifurcation()::Bool
     return true
 end
 
-function plot_section_7_interval_sensitivity()::Bool
-    data_file = joinpath(DATA_DIR, "interval_sensitivity.jld2")
+# ---------------------------------------------------------------------------
+# Section 7: IEnKF interval sensitivity
+# ---------------------------------------------------------------------------
+
+function plot_section_7_enkf_sensitivity()::Bool
+    data_file = joinpath(DATA_DIR, "enkf_interval_sensitivity.jld2")
     if !isfile(data_file)
-        println("Skipping Interval Sensitivity: interval_sensitivity.jld2 not found")
+        println("Skipping Interval Sensitivity: enkf_interval_sensitivity.jld2 not found")
         return false
     end
-    println("Plotting Extension — Interval Sensitivity...")
+    println("Plotting Extension — IEnKF Interval Sensitivity...")
     d = jldopen(data_file, "r")
     plot_interval_sensitivity(d["dt_obs_values"], d["tau_L"],
-        d["grid_rmse"], d["grid_spread"], d["grid_zstd"];
-        outpath=joinpath(FIGURES_DIR, "figE_interval_sensitivity.png"))
-    println("  Saved figE_interval_sensitivity")
+        d["enkf_rmse"], d["enkf_spread"], d["enkf_zstd"];
+        outpath=joinpath(FIGURES_DIR, "figE_enkf_interval_sensitivity.png"))
+    println("  Saved figE_enkf_interval_sensitivity")
     close(d)
     return true
 end

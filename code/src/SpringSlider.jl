@@ -2,7 +2,6 @@ module SpringSlider
 
 using CairoMakie
 using DifferentialEquations
-using Interpolations
 using LinearAlgebra
 using Random
 using StaticArrays
@@ -13,7 +12,7 @@ include("../params.jl")
 include("system.jl")
 include("lyapunov.jl")
 include("dimension.jl")
-include("bayesian.jl")
+include("enkf.jl")
 include("plots.jl")
 
 export
@@ -27,24 +26,23 @@ export
     lyapunov_spectrum, kaplan_yorke_dim,
     # dimension.jl
     autocorr_zero, theiler_window, correlation_dimension,
-    # bayesian.jl
-    make_grid, gaussian_prior, grid_volume, normalise_pdf!,
-    predict_step!, analysis_step!, reanalysis,
-    _aug_forward!, smooth_step_rts!, smoother_history,
-    marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
-    run_assimilation,
+    # enkf.jl
+    init_ensemble, enkf_predict!, enkf_analysis!, ienkf_analysis!,
+    ensemble_mean_var, ensemble_zscore, ensemble_quantile_skill,
+    ensemble_rmse, ensemble_spread,
+    ensemble_smoother, run_enkf,
     # plots.jl — infrastructure
     set_pdf_dir, save_figure,
     PDF_FULL, PDF_COL, PDF_HALF, PDF_THIRD,
     # plots.jl — figures
     plot_timeseries, plot_attractor, plot_lyapunov, plot_correlation_dim,
     plot_sde_ensemble, plot_sde_divergence_3d, plot_sde_spread, plot_recurrence_hist,
-    plot_assimilation, plot_da_snapshots, plot_reanalysis,
+    plot_enkf_assimilation, plot_enkf_snapshots, plot_enkf_smoother_comparison,
     plot_zscore_kde, plot_zscore_sq_kde, plot_zscore_kde_facet, plot_zscore_skill_facet, plot_zscore_timeseries, plot_tracking_skill,
     plot_phase_plane_push, plot_interval_sensitivity, plot_bifurcation,
-    kl_divergence, plot_kl_divergence, plot_predictability,
+    plot_predictability,
     plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_event_forecast_rmse_comparison,
-    plot_forecast_skill_horizon, plot_coverage_zscore,
+    plot_forecast_skill_horizon, plot_coverage_zscore, plot_coverage_zscore_abs,
     attractor_entropy, differential_entropy
 
 end

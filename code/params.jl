@@ -13,8 +13,13 @@ const NOISE_RATIO_X23 = 1.0       # dimensional 2/3 ratio (0.004/0.006) → ~1.0
 
 # ── Shared filter settings ──
 const σ_OBS = 0.05               # observation noise std
-const σ_PRIOR = 1.5                # prior std
-const N_SUBSTEPS = 10                 # prediction sub-steps per observation interval
+const σ_PRIOR = 1.5              # prior std
+
+# ── IEnKF settings ──
+const N_ENKF = 200               # ensemble size
+const N_ITER_IENKF = 3           # Gauss-Newton iterations per analysis step
+const ENKF_INFLATION = 1.05      # multiplicative covariance inflation
+const N_ITER_ESMDA = 4           # ES-MDA passes for event forecasting
 
 # ── Shared RNG seeds ──
 const RNG_SEED_SDE_ANALYSIS_BASE = 10_000
@@ -47,9 +52,6 @@ const COLORMAP_PHASE = :viridis      # 3D phase-plane depth
 const STATE_COLORS = [COLOR_SDE, COLOR_ODE, COLOR_SDE_X23]
 const ENSEMBLE_ALPHAS = [0.4, 0.65, 0.9]   # light→dark for increasing σ
 
-# ── Grid resolutions ──
-const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
-const N_GRID_COARSE = 30                 # coarse grid (sections 5 forecast, 7, 8)
 
 # ── Section 2: SDE ensemble ──
 const N_ENSEMBLE = 200

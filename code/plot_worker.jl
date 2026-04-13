@@ -49,9 +49,6 @@ function run_plot_worker()
 
     println("=== Plot worker started (polling every $(POLL_INTERVAL)s) ===")
 
-    # Channel for cross-section dependency: Section 4 needs bayes_det.jld2 too
-    bayes_det_ready = Channel{Bool}(1)
-
     tasks = Dict{Symbol, Task}()
 
     # Section 1: deterministic.jld2
@@ -61,38 +58,34 @@ function run_plot_worker()
         end
     end
 
-    # Section 2: sde_ensembles.jld2 + deterministic.jld2
+    # Section 2: sde_ensembles.jld2
     tasks[:s2] = @async begin
         if wait_for_file(joinpath(DATA_DIR, "sde_ensembles.jld2"))
             plot_section_2_sde()
         end
     end
 
-    # Section 3: bayes_det.jld2 — also signals readiness for Section 4
+    # Section 3: enkf_det.jld2
     tasks[:s3] = @async begin
-        if wait_for_file(joinpath(DATA_DIR, "bayes_det.jld2"))
-            plot_section_3_bayes_det()
-            put!(bayes_det_ready, true)
-        else
-            put!(bayes_det_ready, false)
+        if wait_for_file(joinpath(DATA_DIR, "enkf_det.jld2"))
+            plot_section_3_enkf_det()
         end
     end
 
-    # Section 4: bayes_sde.jld2 + bayes_det.jld2 (cross-section comparison)
+    # Section 4: enkf_sde.jld2 (+ enkf_det.jld2 + enkf_sde_x23.jld2 for comparison)
     tasks[:s4] = @async begin
-        sde_ok = wait_for_file(joinpath(DATA_DIR, "bayes_sde.jld2"))
-        det_ok = take!(bayes_det_ready)  # wait for Section 3's file too
+        sde_ok  = wait_for_file(joinpath(DATA_DIR, "enkf_sde.jld2"))
+        det_ok  = wait_for_file(joinpath(DATA_DIR, "enkf_det.jld2"))
         if sde_ok && det_ok
-            # Also wait briefly for optional bayes_sde_x23.jld2
-            sleep(2.0)
-            plot_section_4_bayes_sde()
+            sleep(2.0)  # allow optional enkf_sde_x23.jld2 to appear
+            plot_section_4_enkf_sde()
         end
     end
 
-    # Section 5: event_forecast.jld2
+    # Section 5: enkf_event_forecast.jld2
     tasks[:s5] = @async begin
-        if wait_for_file(joinpath(DATA_DIR, "event_forecast.jld2"))
-            plot_section_5_event_forecast()
+        if wait_for_file(joinpath(DATA_DIR, "enkf_event_forecast.jld2"))
+            plot_section_5_enkf_forecast()
         end
     end
 
@@ -103,10 +96,10 @@ function run_plot_worker()
         end
     end
 
-    # Section 7: interval_sensitivity.jld2
+    # Section 7: enkf_interval_sensitivity.jld2
     tasks[:s7] = @async begin
-        if wait_for_file(joinpath(DATA_DIR, "interval_sensitivity.jld2"))
-            plot_section_7_interval_sensitivity()
+        if wait_for_file(joinpath(DATA_DIR, "enkf_interval_sensitivity.jld2"))
+            plot_section_7_enkf_sensitivity()
         end
     end
 
