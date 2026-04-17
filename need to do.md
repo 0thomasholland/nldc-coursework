@@ -1,0 +1,4 @@
+- I have just updated a bunch of code, swapping out a grid filter baysian assimilation to a new algorithm. Go through my report and swap out the methods and results sections for this change. I don't want to talk about the old method anymore. The figures will need updating. Check the code and check the outputs.
+- remove smoother
+- between observation interpolation with the filter to increase resolution
+-
