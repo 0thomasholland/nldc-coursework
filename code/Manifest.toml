@@ -2,7 +2,7 @@
 
 julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "cec04db44b166ca4a9760a7853592e93b274a88c"
+project_hash = "8bf39055eeae00f1fb93e2a5489667cc076ad35d"
 
 [[deps.ADTypes]]
 git-tree-sha1 = "f7304359109c768cf32dc5fa2d371565bb63b68a"
@@ -2587,16 +2587,16 @@ version = "0.4.26"
 
 [[deps.SpecialFunctions]]
 deps = ["IrrationalConstants", "LogExpFunctions", "OpenLibm_jll", "OpenSpecFun_jll"]
-git-tree-sha1 = "5acc6a41b3082920f79ca3c759acbcecf18a8d78"
+git-tree-sha1 = "2700b235561b0335d5bef7097a111dc513b8655e"
 uuid = "276daf66-3868-5448-9aa4-cd146d93841b"
-version = "2.7.1"
+version = "2.7.2"
 weakdeps = ["ChainRulesCore"]
 
     [deps.SpecialFunctions.extensions]
     SpecialFunctionsChainRulesCoreExt = "ChainRulesCore"
 
 [[deps.SpringSlider]]
-deps = ["CairoMakie", "DifferentialEquations", "Interpolations", "JLD2", "LinearAlgebra", "ProgressMeter", "Random", "StaticArrays", "Statistics", "StochasticDiffEq"]
+deps = ["CairoMakie", "DifferentialEquations", "JLD2", "LinearAlgebra", "NearestNeighbors", "ProgressMeter", "Random", "SpecialFunctions", "StaticArrays", "Statistics", "StochasticDiffEq"]
 path = "."
 uuid = "b5c4d2e1-0001-0000-0000-000000000001"
 version = "0.0.0"

@@ -1,21 +1,8 @@
-"""
-Section 5: IEnKF event forecasting — sequential IEnKF assimilation + free forecast.
+if abspath(PROGRAM_FILE) == @__FILE__
+    include("compute_preamble.jl")
+end
 
-Requires: data/deterministic.jld2
-Produces: data/enkf_event_forecast.jld2
-"""
-
-using DifferentialEquations, StochasticDiffEq
-using JLD2, Statistics, LinearAlgebra, Random
-using ProgressMeter
-
-include("src/SpringSlider.jl");
-using .SpringSlider;
-include("params.jl")
-
-const DATA_DIR = joinpath(@__DIR__, "data")
-
-println("── Section 5: IEnKF Event Forecasting ──")
+tlog("── Section 5: IEnKF Event Forecasting ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -31,7 +18,7 @@ dt_det   = t_det[2] - t_det[1]
 # ---------------------------------------------------------------------------
 # Event detection
 # ---------------------------------------------------------------------------
-println("  Detecting stick-slip events...")
+tlog("  Detecting stick-slip events...")
 event_peak_indices = let
     peaks  = Int[]
     in_ev  = false
@@ -59,18 +46,18 @@ event_peak_indices = event_peak_indices[first_usable:first_usable+N_EVENTS+N_FOR
 
 event_times        = t_det[event_peak_indices[1:N_EVENTS]]
 future_event_times = t_det[event_peak_indices[N_EVENTS+1:end]]
-println("  Assimilation events: $N_EVENTS,  forecast events: $N_FORECAST")
+tlog("  Assimilation events: $N_EVENTS,  forecast events: $N_FORECAST")
 
 # Observation times: regularly spaced
 t_assim_start = event_times[1] - DT_BURST
 t_assim_end   = event_times[end] + 15.0
 t_obs_all     = collect(t_assim_start:DT_OBS_REGULAR:t_assim_end)
 n_obs_total   = length(t_obs_all)
-println("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
+tlog("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
 
 σ_climate    = std(x_det[1, WARMUP_IDX:end])
 lyapunov_time = τ_L
-println("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov_time, digits=3))")
+tlog("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov_time, digits=3))")
 
 # ---------------------------------------------------------------------------
 # Main loop over truth cases
@@ -78,7 +65,7 @@ println("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov
 results_fc = Dict{String,Any}()
 
 for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x23)]
-    println("\n  ── Case: $case_name truth ──")
+    tlog("\n  ── Case: $case_name truth ──")
 
     t_start_sim    = t_obs_all[1] - DT_BURST
     T_forecast_end = future_event_times[end] + 5.0
@@ -107,7 +94,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             saveat=0.1, verbose=false, rng=rng_sde_fc)
         t_sde_fc  = sol_sde_fc.t
         x_sde_fc  = hcat(sol_sde_fc.u...)
-        println("    SDE solved: $(length(t_sde_fc)) steps")
+        tlog("    SDE solved: $(length(t_sde_fc)) steps")
         x_true_at_time  = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
         x1_true_at_time = t -> x_sde_fc[1, nearest_idx(t_sde_fc, t)]
     else  # :sde_x23
@@ -126,7 +113,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             saveat=0.1, verbose=false, rng=rng_sde_x23_fc)
         t_sde_fc  = sol_sde_x23_fc.t
         x_sde_fc  = hcat(sol_sde_x23_fc.u...)
-        println("    SDE(x₂x₃) solved: $(length(t_sde_fc)) steps")
+        tlog("    SDE(x₂x₃) solved: $(length(t_sde_fc)) steps")
         x_true_at_time  = t -> x_sde_fc[:, nearest_idx(t_sde_fc, t)]
         x1_true_at_time = t -> x_sde_fc[1, nearest_idx(t_sde_fc, t)]
     end
@@ -144,12 +131,14 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     y_obs_all      = x_true_obs_all[1, :] .+ σ_OBS .* randn(rng_obs, n_obs_total)
 
     # ── Sequential IEnKF assimilation ──
-    println("    Sequential IEnKF assimilation ($n_obs_total obs)...")
+    tlog("    Sequential IEnKF assimilation ($n_obs_total obs)...")
 
     rng_enkf = Random.MersenneTwister(RNG_SEED_EVENT_FC + (truth_mode == :sde ? 10 : truth_mode == :sde_x23 ? 20 : 0))
     ens_prev = init_ensemble([0.0, 0.0, 0.0], σ_PRIOR, N_ENKF; rng=rng_enkf)
+
     ens_prior_step = similar(ens_prev)
     ens_post_step  = similar(ens_prev)
+    ens_smooth_step = similar(ens_prev)
 
     t_assim_dense       = Float64[]
     mean_x1_assim_dense = Float64[]
@@ -159,11 +148,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
 
     t_prev = t_obs_all[1] - DT_BURST
 
-    @showprogress 1 "    Assimilating: " for n in 1:n_obs_total
+    for n in 1:n_obs_total
         dt_n   = t_obs_all[n] - t_prev
         ens_b0 = copy(ens_prev)
 
-        # ODE predict for prior diagnostics (IEnKF-Q handles noise analytically)
+        # ODE predict for prior diagnostics
         predict_assim_ens!(ens_prior_step, ens_prev, dt_n)
 
         μ_pr, σ²_pr = ensemble_mean_var(ens_prior_step)
@@ -174,18 +163,34 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         push!(p_event_assim,       mean(ens_prior_step[1, :] .>= X1_SLIP_THRESHOLD))
 
         if truth_mode == :det
-            ienkf_analysis!(ens_post_step, ens_prior_step, ens_b0,
-                            y_obs_all[n], σ_OBS, p_det_fc, dt_n;
-                            n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+            q_diag_det = [1e-8, 1e-8, 1e-8]
+            try
+                ienkf_q_analysis!(ens_post_step, ens_smooth_step, ens_b0,
+                                   y_obs_all[n], σ_OBS, p_det_fc, dt_n, q_diag_det;
+                                   n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+            catch e
+                println("    [error] step $n: IEnKF-Q failed: $e")
+                fill!(ens_post_step, NaN)
+            end
         else
             # Effective Q: SDE noise σ²dt is amplified by Lyapunov dynamics over dt_n.
-            # Q_eff = σ²_noise · (e^{2λ dt} − 1) / (2λ)  accounts for chaotic spreading.
             λ_max = 1.0 / τ_L
             Q_amp  = (exp(2 * λ_max * dt_n) - 1) / (2 * λ_max)
             Q_diag_n = Q_diag_per_unit_time .* Q_amp
-            ienkf_q_analysis!(ens_post_step, ens_b0, y_obs_all[n], σ_OBS,
-                               p_det_fc, dt_n, Q_diag_n;
-                               n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+            try
+                ienkf_q_analysis!(ens_post_step, ens_smooth_step, ens_b0, y_obs_all[n], σ_OBS,
+                                   p_det_fc, dt_n, Q_diag_n;
+                                   n_iter=N_ITER_IENKF, rng=rng_enkf, inflation=ENKF_INFLATION)
+            catch e
+                println("    [error] step $n: IEnKF-Q failed: $e")
+                fill!(ens_post_step, NaN)
+            end
+        end
+
+        if !all(isfinite, ens_post_step)
+            println("    [warn] step $n: IEnKF-Q diverged, falling back to EnKF")
+            enkf_analysis!(ens_post_step, ens_prior_step, y_obs_all[n], σ_OBS; 
+                           rng=rng_enkf, inflation=ENKF_INFLATION)
         end
 
         μ_po, σ²_po = ensemble_mean_var(ens_post_step)
@@ -196,7 +201,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         copy!(ens_prev, ens_post_step)
         t_prev = t_obs_all[n]
     end
-    println("    Assimilation complete. Final mean x₁ = $(round(mean(ens_post_step[1,:]), digits=3))")
+    tlog("    Assimilation complete. Final mean x₁ = $(round(mean(ens_post_step[1,:]), digits=3))")
 
     # Rolling max P(event) over T_EVENT_WINDOW
     dt_dense = length(t_assim_dense) > 1 ?
@@ -206,7 +211,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
                       for n in eachindex(p_event_assim)]
 
     # ── Free forecast phase ──
-    println("    Free forecast phase...")
+    tlog("    Free forecast phase...")
     T_start_fc = t_obs_all[end]
     T_end_fc   = future_event_times[end] + 5.0
 
@@ -221,7 +226,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     t_fc_cur    = T_start_fc
     n_steps_fc  = ceil(Int, (T_end_fc - T_start_fc) / DT_FORECAST_SUB)
 
-    @showprogress 1 "    Forecasting: " for _ in 1:n_steps_fc
+    for _ in 1:n_steps_fc
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_cur)
         dt_step <= 0 && break
 
@@ -237,7 +242,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
 
         copy!(ens_fc_prev, ens_fc_next)
     end
-    println("    Forecast complete: $(length(t_forecast)) steps.")
+    tlog("    Forecast complete: $(length(t_forecast)) steps.")
 
     # Rolling max P(event)
     if !isempty(p_event_forecast)
@@ -254,11 +259,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
                    for i in eachindex(z_score)]
     skill_idx   = findfirst(smoothed_z .>= 1.5)
     T_skill_horizon = if isnothing(skill_idx)
-        println("    Skill never lost.")
+        tlog("    Skill never lost.")
         T_end_fc - T_start_fc
     else
         lead = t_forecast[skill_idx] - T_start_fc
-        println("    Skill horizon: $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
+        tlog("    Skill horizon: $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
         lead
     end
 
@@ -267,11 +272,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     cumulative_cover  = cumsum(in_sigma) ./ (1:length(in_sigma))
     cov_idx           = findlast(cumulative_cover .>= 0.68)
     T_coverage        = if isnothing(cov_idx)
-        println("    Coverage horizon: never reached 68%.")
+        tlog("    Coverage horizon: never reached 68%.")
         0.0
     else
         lead = t_forecast[cov_idx] - T_start_fc
-        println("    Coverage horizon (68%): $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
+        tlog("    Coverage horizon (68%): $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
         lead
     end
 
@@ -322,7 +327,7 @@ jldsave(joinpath(DATA_DIR, "enkf_event_forecast.jld2");
     sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
     sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
     sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon, sde_x23_T_coverage=sde_x23_fc.T_coverage)
-println("  Saved enkf_event_forecast.jld2")
-println("\n  ODE T★ = $(round(ode_fc.T_skill_horizon, digits=1)) t.u. ($(round(ode_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")
-println("  SDE T★ = $(round(sde_fc.T_skill_horizon, digits=1)) t.u. ($(round(sde_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")
-println("  SDE_x23 T★ = $(round(sde_x23_fc.T_skill_horizon, digits=1)) t.u. ($(round(sde_x23_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")
+tlog("  Saved enkf_event_forecast.jld2")
+tlog("\n  ODE T★ = $(round(ode_fc.T_skill_horizon, digits=1)) t.u. ($(round(ode_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")
+tlog("  SDE T★ = $(round(sde_fc.T_skill_horizon, digits=1)) t.u. ($(round(sde_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")
+tlog("  SDE_x23 T★ = $(round(sde_x23_fc.T_skill_horizon, digits=1)) t.u. ($(round(sde_x23_fc.T_skill_horizon/lyapunov_time, digits=2)) τ_L)")

@@ -42,28 +42,6 @@ function plot_attractor(sol; outpath=nothing)
 end
 
 """
-    plot_lyapunov(λ_history; outpath=nothing) -> Figure
-
-Convergence of the three Lyapunov exponents over time.
-`λ_history`: (n_steps × 3) matrix.
-"""
-function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=nothing)
-    n = size(λ_history, 1)
-    t = transient .+ dt_reortho .* (1:n)
-    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 500 / 900)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="t", ylabel="λᵢ",
-        title="Lyapunov Exponent Convergence")
-    for i in 1:3
-        lines!(ax, t, λ_history[:, i]; color=STATE_COLORS[i], linewidth=1.5,
-            label="λ$i = $(round(λ_history[end,i], digits=4))")
-    end
-    hlines!(ax, [0.0]; color=:black, linestyle=:dash, linewidth=1)
-    axislegend(ax; position=:rt)
-    isnothing(outpath) || save_figure(fig, outpath)
-    return fig
-end
-
-"""
     plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing) -> Figure
 """
 function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing)

@@ -5,7 +5,10 @@
 # ── Shared physics ──
 const u0 = [0.05, 0.0, 0.0]   # initial condition (also used for bifurcation)
 const X1_SLIP_THRESHOLD = 2.0                # threshold defining a stick-slip event
-const WARMUP_IDX = 200                # skip first 200 post-transient steps
+const WARMUP_IDX = 200                # skip first 200 post-transient steps (deprecated)
+const WARMUP_T = 400.0                # skip first 400 t.u. as transient
+const T_MAX = 4000.0                  # default integration time
+const DT_SAVE = 0.1                   # default save interval
 const ν_RAD = 0.001              # radiation damping for SDE runs
 const σ_SDE = 0.01               # SDE noise amplitude on x₁ (Gualandi et al.)
 const σ_SDE_X23 = 0.01           # SDE noise on x₂,x₃ — matched to σ_SDE for a like-for-like comparison
@@ -13,12 +16,15 @@ const NOISE_RATIO_X23 = 1.0       # dimensional 2/3 ratio (0.004/0.006) → ~1.0
 
 # ── Shared filter settings ──
 const σ_OBS = 0.05               # observation noise std
-const σ_PRIOR = 1.5              # prior std
+const σ_PRIOR = 0.2              # prior std for deterministic truth
+const σ_PRIOR_SDE = 0.1          # prior std for SDE truth
 
 # ── IEnKF settings ──
-const N_ENKF = 200               # ensemble size
-const N_ITER_IENKF = 3           # Gauss-Newton iterations per analysis step
+const N_ENKF = 400               # ensemble size
+const N_ITER_IENKF = 6           # Gauss-Newton iterations per analysis step
 const ENKF_INFLATION = 1.05      # multiplicative covariance inflation
+const N_SUBSTEPS = 10            # global ODE sub-steps for dense output
+const N_SUBSTEPS_INTERNAL = 60    # ODE sub-steps inside ienkf_q_analysis! (stability)
 const N_ITER_ESMDA = 4           # ES-MDA passes for event forecasting
 
 # ── Shared RNG seeds ──
@@ -57,10 +63,15 @@ const ENSEMBLE_ALPHAS = [0.4, 0.65, 0.9]   # light→dark for increasing σ
 const N_ENSEMBLE = 200
 const T_SDE_START = 400.0
 const T_SDE_END = 800.0
+const σ_VALS = [0.005, 0.01, 0.02]
+const SDE_DT = 0.001
+const N_PUSH_ENSEMBLE = 500
+const PUSH_SNAPSHOT_OFFSETS = [1.0, 20.0, 40.0, 60.0, 90.0]
 
 # ── Sections 3+4: Bayesian DA ──
-const N_OBS_BAYES = 40                 # number of observations
+const N_OBS_BAYES = 50                 # total observations including spin-up
 const DT_OBS_BAYES = 4                  # observation interval (time units)
+const SPINUP_FRAC = 0.20               # fraction of obs discarded as filter spin-up
 
 # ── Section 5: Event forecasting ──
 const N_EVENTS = 15                 # events to assimilate
