@@ -1,28 +1,15 @@
-"""
-Section 6: Bifurcation diagram — κ′ sweep with local maxima detection.
+if abspath(PROGRAM_FILE) == @__FILE__
+    include("compute_preamble.jl")
+end
 
-Produces: data/bifurcation.jld2
-"""
-
-using DifferentialEquations
-using JLD2
-using ProgressMeter
-
-include("src/SpringSlider.jl");
-using .SpringSlider;
-include("params.jl")
-
-const DATA_DIR = joinpath(@__DIR__, "data")
-mkpath(DATA_DIR)
-
-println("── Section 6: Bifurcation Diagram ──")
+tlog("── Section 6: Bifurcation Diagram ──")
 
 kappa_prime_vals = LinRange(KAPPA_LO, KAPPA_HI, N_KAPPA)
-println("  κ′ sweep: $KAPPA_LO → $KAPPA_HI, N = $N_KAPPA")
+tlog("  κ′ sweep: $KAPPA_LO → $KAPPA_HI, N = $N_KAPPA")
 
 maxima_by_kappa = Vector{Vector{Float64}}(undef, N_KAPPA)
 
-println("  Running sweep (threaded)...")
+tlog("  Running sweep (threaded)...")
 prog_bif = Progress(N_KAPPA, 1, "  Bifurcation: ")
 Threads.@threads for idx in 1:N_KAPPA
     κp = kappa_prime_vals[idx]
@@ -38,8 +25,8 @@ Threads.@threads for idx in 1:N_KAPPA
     end
     next!(prog_bif)
 end
-println("  Sweep complete. κ′ values with ≥1 maximum: $(count(m -> !isempty(m), maxima_by_kappa))")
+tlog("  Sweep complete. κ′ values with ≥1 maximum: $(count(m -> !isempty(m), maxima_by_kappa))")
 
 jldsave(joinpath(DATA_DIR, "bifurcation.jld2");
     kappa_prime_vals=collect(kappa_prime_vals), maxima_by_kappa)
-println("  Saved bifurcation.jld2")
+tlog("  Saved bifurcation.jld2")

@@ -69,19 +69,6 @@ function ode!(du, u, p::SpringSliderParams, t)
     return nothing
 end
 
-"""
-    ode_neg!(du, u, p, t)
-
-Negated RHS for backward integration: `du = -f(u)`.
-"""
-function ode_neg!(du, u, p::SpringSliderParams, t)
-    ode!(du, u, p, t)
-    du[1] = -du[1]
-    du[2] = -du[2]
-    du[3] = -du[3]
-    return nothing
-end
-
 # ---------------------------------------------------------------------------
 # Jacobian  ∂f/∂x  (analytical)
 # ---------------------------------------------------------------------------
@@ -122,91 +109,6 @@ function jacobian_f(u, p::SpringSliderParams)
     return @SMatrix [J11 J12 J13;
         J21 J22 J23;
         J31 0.0 J33]
-end
-
-"""
-    trace_jac(u, p) -> Float64
-
-Scalar trace of the Jacobian: tr(∂f/∂x) = J₁₁ + J₂₂ + J₃₃.
-Used for Jacobian determinant tracking in the DA prediction step.
-
-With radiation damping D = 1 + νeˣ¹:
-    J₁₁ = (J₁₁⁰ - νeˣ¹ẋ₁) / D
-    J₂₂ = -νe²ˣ¹ / D
-    J₃₃ = -ρeˣ¹
-"""
-function trace_jac(u, p::SpringSliderParams)
-    x₁, x₂, x₃ = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ, v₀, ν) = p
-    ex = exp(x₁)
-    J11_qs = ex * (-κ + (1 + x₁) * (β₁ - 1) + x₂ - x₃ + ρ * β₂ * (1 + x₁) + ρ * x₃)
-    D = 1 + ν * ex
-    A = -κ * (ex - v₀) + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
-    dx1 = A / D
-    J11 = (J11_qs - ν * ex * dx1) / D
-    J22 = -ν * ex * ex / D
-    J33 = -ρ * ex
-    return J11 + J22 + J33
-end
-
-# ---------------------------------------------------------------------------
-# Out-of-place static ODE functions for SVector (zero-allocation solves)
-# ---------------------------------------------------------------------------
-
-"""
-    ode_static(u::SVector{3,Float64}, p, t) -> SVector{3,Float64}
-
-Out-of-place ODE for use with StaticArrays. Identical physics to `ode!`.
-"""
-function ode_static(u::SVector{3,Float64}, p::SpringSliderParams, t)
-    x₁, x₂, x₃ = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ, v₀, ν) = p
-    ex = exp(x₁)
-    spring = κ * (ex - v₀)
-    A = -spring + ex * (x₁ * (β₁ - 1) + x₂ - x₃) + ρ * ex * (β₂ * x₁ + x₃)
-    D = 1 + ν * ex
-    du1 = A / D
-    du2 = -spring - ν * ex * du1
-    du3 = -ρ * ex * (β₂ * x₁ + x₃)
-    return SVector(du1, du2, du3)
-end
-
-"""
-    aug_backward_static(u::SVector{4,Float64}, p, t) -> SVector{4,Float64}
-
-Out-of-place backward augmented ODE (state + logJ) for static solver path.
-"""
-function aug_backward_static(u::SVector{4,Float64}, p_sys::SpringSliderParams, t)
-    x1, x2, x3 = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ, v₀) = p_sys
-    ex = exp(x1)
-    spring = κ * (ex - v₀)
-    du1 = spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
-    du2 = spring
-    du3 = ρ * ex * (β₂ * x1 + x3)
-    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
-    J33 = -ρ * ex
-    du4 = -(J11 + J33)
-    return SVector(du1, du2, du3, du4)
-end
-
-"""
-    aug_forward_static(u::SVector{4,Float64}, p, t) -> SVector{4,Float64}
-
-Out-of-place forward augmented ODE (state + logJ) for static solver path.
-"""
-function aug_forward_static(u::SVector{4,Float64}, p_sys::SpringSliderParams, t)
-    x1, x2, x3 = u[1], u[2], u[3]
-    (; β₁, β₂, ρ, κ, v₀) = p_sys
-    ex = exp(x1)
-    spring = κ * (ex - v₀)
-    du1 = -spring + ex * (x1 * (β₁ - 1) + x2 - x3) + ρ * ex * (β₂ * x1 + x3)
-    du2 = -spring
-    du3 = -ρ * ex * (β₂ * x1 + x3)
-    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
-    J33 = -ρ * ex
-    du4 = J11 + J33
-    return SVector(du1, du2, du3, du4)
 end
 
 # ---------------------------------------------------------------------------

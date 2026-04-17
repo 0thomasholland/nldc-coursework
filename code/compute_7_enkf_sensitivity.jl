@@ -1,20 +1,8 @@
-"""
-Section 8: Observation interval sensitivity — IEnKF across 7 intervals.
+if abspath(PROGRAM_FILE) == @__FILE__
+    include("compute_preamble.jl")
+end
 
-Requires: data/deterministic.jld2
-Produces: data/enkf_interval_sensitivity.jld2
-"""
-
-using DifferentialEquations
-using JLD2, Statistics, Random, ProgressMeter
-
-include("src/SpringSlider.jl");
-using .SpringSlider;
-include("params.jl")
-
-const DATA_DIR = joinpath(@__DIR__, "data")
-
-println("── Section 8: IEnKF Interval Sensitivity ──")
+tlog("── Section 8: IEnKF Interval Sensitivity ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -27,9 +15,9 @@ p = make_params()
 dt_det = t_det[2] - t_det[1]
 τ_L    = 1 / λ_sorted[1]
 
-println("  τ_L = $(round(τ_L, digits=2))")
-println("  Δt_obs values: $DT_OBS_VALUES")
-println("  Ensemble size: $N_ENKF  iterations: $N_ITER_IENKF  inflation: $ENKF_INFLATION")
+tlog("  τ_L = $(round(τ_L, digits=2))")
+tlog("  Δt_obs values: $DT_OBS_VALUES")
+tlog("  Ensemble size: $N_ENKF  iterations: $N_ITER_IENKF  inflation: $ENKF_INFLATION")
 
 # Slip detection for observation window
 slip_search_is   = findfirst(x_det[1, WARMUP_IDX:end] .>= X1_SLIP_THRESHOLD)
@@ -39,7 +27,7 @@ T_START_IDX_IS   = if !isnothing(slip_search_is)
 else
     500
 end
-println("  T_START_IDX = $T_START_IDX_IS (t = $(round(t_det[T_START_IDX_IS], digits=1)))")
+tlog("  T_START_IDX = $T_START_IDX_IS (t = $(round(t_det[T_START_IDX_IS], digits=1)))")
 
 max_end_idx = T_START_IDX_IS + largest_stride * N_OBS_IS
 @assert max_end_idx <= length(t_det) "Trajectory too short for requested N_OBS × max(DT_OBS)"
@@ -51,10 +39,8 @@ enkf_spread = fill(NaN, n_vals)
 enkf_zstd  = fill(NaN, n_vals)
 enkf_skill = fill(NaN, n_vals)
 
-prog = Progress(n_vals, 1, "  Interval sensitivity: ")
-
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
-    println("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
+    tlog("\n  ━━━ dt_obs = $dt_obs  ($(round(dt_obs/τ_L, sigdigits=3)) τ_L) ━━━")
 
     stride_is    = round(Int, dt_obs / dt_det)
     obs_indices  = T_START_IDX_IS .+ stride_is .* (0:N_OBS_IS)
@@ -71,6 +57,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     ens_prev = copy(ens)
     ens_prior_step = similar(ens)
     ens_post = similar(ens)
+    ens_smooth = similar(ens)
 
     e_mean_x1 = Float64[]
     e_std_x1  = Float64[]
@@ -78,6 +65,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     e_z       = Float64[]
 
     t_prev = t_start
+    q_diag_det = [1e-8, 1e-8, 1e-8]
 
     for n in 1:N_OBS_IS
         dt_n     = t_obs[n] - t_prev
@@ -85,11 +73,20 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
 
         enkf_predict!(ens_prior_step, ens_prev, p, dt_n)
 
-        ienkf_analysis!(ens_post, ens_prior_step, ens_b0,
-                        y_obs[n], σ_OBS, p, dt_n;
-                        n_iter=N_ITER_IENKF,
-                        rng=rng_ens,
-                        inflation=ENKF_INFLATION)
+        try
+            ienkf_q_analysis!(ens_post, ens_smooth, ens_prior_step, y_obs[n], σ_OBS,
+                               p, dt_n, q_diag_det;
+                               n_iter=N_ITER_IENKF, rng=rng_ens, inflation=ENKF_INFLATION)
+        catch e
+            tlog("    [error] step $n: IEnKF-Q failed: $e")
+            fill!(ens_post, NaN)
+        end
+
+        if !all(isfinite, ens_post)
+            tlog("    [warn] step $n: IEnKF-Q diverged, falling back to EnKF")
+            enkf_analysis!(ens_post, ens_prior_step, y_obs[n], σ_OBS; 
+                           rng=rng_ens, inflation=ENKF_INFLATION)
+        end
 
         μ_po, σ²_po = ensemble_mean_var(ens_post)
         push!(e_mean_x1, μ_po[1])
@@ -106,22 +103,20 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     enkf_spread[idt] = mean(e_std_x1)
     enkf_zstd[idt]  = std(z_vec)
     enkf_skill[idt] = mean(e_skill)
-    println("    [IEnKF] RMSE=$(round(enkf_rmse[idt],digits=4))  spread=$(round(enkf_spread[idt],digits=4))  z-std=$(round(enkf_zstd[idt],digits=4))")
-
-    next!(prog)
+    tlog("    [IEnKF] RMSE=$(round(enkf_rmse[idt],digits=4))  spread=$(round(enkf_spread[idt],digits=4))  z-std=$(round(enkf_zstd[idt],digits=4))")
 end
 
 jldsave(joinpath(DATA_DIR, "enkf_interval_sensitivity.jld2");
     dt_obs_values=DT_OBS_VALUES, tau_L=τ_L,
     enkf_rmse, enkf_spread, enkf_zstd, enkf_skill)
-println("  Saved enkf_interval_sensitivity.jld2")
+tlog("  Saved enkf_interval_sensitivity.jld2")
 
-println("\n── Interval Sensitivity Summary ──")
-println("  dt_obs  dt/τL     IEnKF RMSE   IEnKF spread  IEnKF z-std")
+tlog("\n── Interval Sensitivity Summary ──")
+tlog("  dt_obs  dt/τL     IEnKF RMSE   IEnKF spread  IEnKF z-std")
 for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     ratio = round(dt_obs / τ_L, sigdigits=3)
     rm = isnan(enkf_rmse[idt])   ? "  NaN    " : lpad(round(enkf_rmse[idt],   digits=4), 9)
     sp = isnan(enkf_spread[idt]) ? "  NaN    " : lpad(round(enkf_spread[idt], digits=4), 9)
     zs = isnan(enkf_zstd[idt])   ? "  NaN    " : lpad(round(enkf_zstd[idt],   digits=4), 9)
-    println("  $dt_obs\t$ratio\t$rm\t$sp\t$zs")
+    tlog("  $dt_obs\t$ratio\t$rm\t$sp\t$zs")
 end

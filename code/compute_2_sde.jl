@@ -1,20 +1,8 @@
-"""
-Section 2: SDE ensemble analysis — divergence, recurrence, phase-plane push.
+if abspath(PROGRAM_FILE) == @__FILE__
+    include("compute_preamble.jl")
+end
 
-Requires: data/deterministic.jld2
-Produces: data/sde_ensembles.jld2
-"""
-
-using DifferentialEquations, StochasticDiffEq
-using JLD2, Statistics, ProgressMeter, Random
-
-include("src/SpringSlider.jl");
-using .SpringSlider;
-include("params.jl")
-
-const DATA_DIR = joinpath(@__DIR__, "data")
-
-println("── Section 2: SDE Ensemble Analysis ──")
+tlog("── Section 2: SDE Ensemble Analysis ──")
 
 # Load deterministic trajectory
 d = jldopen(joinpath(DATA_DIR, "deterministic.jld2"), "r")
@@ -22,15 +10,14 @@ t_det = d["t"];
 x_det = d["x"];
 close(d)
 
-σ_VALS = [0.005, 0.01, 0.02]
-u0_sde = x_det[:, 1]   # attractor point at t=400
+u0_sde = x_det[:, 1]   # attractor point at t=WARMUP_T
 
-t_sde = collect(range(T_SDE_START, T_SDE_END; step=0.1))
+t_sde = collect(range(T_SDE_START, T_SDE_END; step=DT_SAVE))
 N_T_SDE = length(t_sde)
 
 # Helper: run ensemble for a given diffusion function
 function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=σ_VALS)
-    println("  Running $label ensembles (t ∈ [$T_SDE_START, $T_SDE_END], N=$N_ENSEMBLE)...")
+    tlog("  Running $label ensembles (t ∈ [$T_SDE_START, $T_SDE_END], N=$N_ENSEMBLE)...")
     ens_x1 = Vector{Matrix{Float64}}(undef, length(σ_vals))
     ivls_all = Vector{Vector{Float64}}(undef, length(σ_vals))
 
@@ -42,7 +29,7 @@ function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=σ_VALS)
         Threads.@threads for itraj in 1:N_ENSEMBLE
             rng_sde = Random.MersenneTwister(seed_base * iσ + itraj)
             prob = SDEProblem(ode!, diffusion_fn!, u0_sde, (T_SDE_START, T_SDE_END), p_sde)
-            sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false, rng=rng_sde)
+            sol_e = solve(prob, EulerHeun(); dt=SDE_DT, saveat=DT_SAVE, verbose=false, rng=rng_sde)
             n = min(length(sol_e.t), N_T_SDE)
             x1_mat[1:n, itraj] = sol_e[1, 1:n]
             next!(prog_sde)
@@ -68,8 +55,8 @@ end
 # 2a. Run ensembles — noise on x₁
 ensemble_x1, intervals_sde = run_sde_ensemble(sde_diffusion!, "SDE(x₁)", RNG_SEED_SDE_ANALYSIS_BASE)
 
-# 2a′. Run ensembles — noise on x₂, x₃ (same amplitude ratio as x₁ case; σ_SDE_X23/σ_SDE = 1)
-σ_VALS_X23 = σ_VALS .* (σ_SDE_X23 / σ_SDE)   # currently σ_SDE_X23 == σ_SDE → σ_VALS_X23 == σ_VALS
+# 2a′. Run ensembles — noise on x₂, x₃ (scaled to matching level)
+σ_VALS_X23 = σ_VALS .* (σ_SDE_X23 / σ_SDE) 
 ensemble_x1_x23, intervals_sde_x23 = run_sde_ensemble(sde_diffusion_x23!, "SDE(x₂x₃)", RNG_SEED_SDE_ANALYSIS_BASE + 50_000; σ_vals=σ_VALS_X23)
 
 # Deterministic inter-event intervals
@@ -82,16 +69,10 @@ let local_t_last = NaN
         end
     end
 end
-println("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
-
-# Ensemble spread stats (time-mean of cross-ensemble σ(x₁), per noise level)
-for (label, ens, σ_vals_ens) in [("SDE(x₁)", ensemble_x1, σ_VALS), ("SDE(x₂x₃)", ensemble_x1_x23, σ_VALS_X23)]
-    parts = join(["σ=$(σ_vals_ens[iσ]): σ̄(x₁)=$(round(mean(filter(!isnan, std(ens[iσ], dims=2))), digits=3))" for iσ in eachindex(σ_vals_ens)], ",  ")
-    println("  $label spread — $parts")
-end
+tlog("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
 
 # 2b. 3D divergence trajectories
-println("  Generating 3D divergence trajectories...")
+tlog("  Generating 3D divergence trajectories...")
 tspan_div = (T_SDE_START, T_SDE_START + 100.0)
 p_div = make_params(; σ=σ_SDE, ν=ν_RAD)
 idx_start_det = findfirst(t_det .>= T_SDE_START)
@@ -102,7 +83,7 @@ trajs_3d = []
 for i in 1:3
     rng_div = Random.MersenneTwister(RNG_SEED_SDE_DIVERGENCE_BASE + i)
     prob_div = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_div, p_div)
-    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false, rng=rng_div)
+    sol_div = solve(prob_div, EulerHeun(); dt=DT_SAVE, saveat=DT_SAVE, verbose=false, rng=rng_div)
     push!(trajs_3d, Array(sol_div))
 end
 
@@ -111,25 +92,24 @@ trajs_3d_x23 = []
 for i in 1:3
     rng_div = Random.MersenneTwister(RNG_SEED_SDE_DIVERGENCE_BASE + 1000 + i)
     prob_div = SDEProblem(ode!, sde_diffusion_x23!, u0_sde, tspan_div, p_div_x23)
-    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false, rng=rng_div)
+    sol_div = solve(prob_div, EulerHeun(); dt=DT_SAVE, saveat=DT_SAVE, verbose=false, rng=rng_div)
     push!(trajs_3d_x23, Array(sol_div))
 end
 
 # 2c. Phase-plane push
-PUSH_SNAPSHOT_OFFSETS = [1.0, 20.0, 40.0, 60.0, 90.0]
 p_push = make_params(; σ=σ_SDE, ν=ν_RAD)
 tspan_push = (T_SDE_START, T_SDE_START + maximum(PUSH_SNAPSHOT_OFFSETS))
 n_save_push = length(PUSH_SNAPSHOT_OFFSETS)
 
 function run_push_clouds(diffusion_fn!, label, seed_base, p_params)
-    println("  Phase-plane push ($label)...")
-    clouds = zeros(3, n_save_push, 500)
-    prog = Progress(500, 1, "  Pushing clouds ($label): ")
-    Threads.@threads for itraj in 1:500
+    tlog("  Phase-plane push ($label)...")
+    clouds = zeros(3, n_save_push, N_PUSH_ENSEMBLE)
+    prog = Progress(N_PUSH_ENSEMBLE, 1, "  Pushing clouds ($label): ")
+    Threads.@threads for itraj in 1:N_PUSH_ENSEMBLE
         rng_push = Random.MersenneTwister(seed_base + itraj)
         prob_push = SDEProblem(ode!, diffusion_fn!, u0_sde, tspan_push, p_params)
         sol_push = solve(prob_push, EulerHeun();
-            dt=0.001, saveat=T_SDE_START .+ PUSH_SNAPSHOT_OFFSETS,
+            dt=SDE_DT, saveat=T_SDE_START .+ PUSH_SNAPSHOT_OFFSETS,
             save_start=false, verbose=false, rng=rng_push)
         n = min(size(sol_push, 2), n_save_push)
         clouds[:, 1:n, itraj] = Array(sol_push)[:, 1:n]
@@ -150,4 +130,4 @@ jldsave(joinpath(DATA_DIR, "sde_ensembles.jld2");
     snapshot_clouds, PUSH_SNAPSHOT_OFFSETS,
     ensemble_x1_x23, intervals_sde_x23,
     trajs_3d_x23, snapshot_clouds_x23)
-println("  Saved sde_ensembles.jld2")
+tlog("  Saved sde_ensembles.jld2")

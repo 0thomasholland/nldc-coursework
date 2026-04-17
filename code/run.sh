@@ -13,22 +13,17 @@ find ../report/figures/ -maxdepth 1 -type f -exec mv {} ../report/figures/old/ \
 mkdir -p "../figures/old"
 find ../figures/ -maxdepth 1 -type f -exec mv {} ../figures/old/ \;
 
-echo "=== Starting plot worker (background) ==="
-julia --project --threads=auto plot_worker.jl &
-PLOT_PID=$!
-
 echo "=== Running computations ==="
 julia --project --threads=auto compute_all.jl
 COMPUTE_EXIT=$?
 
 if [ $COMPUTE_EXIT -ne 0 ]; then
     echo "Compute failed (exit $COMPUTE_EXIT)"
-    wait $PLOT_PID 2>/dev/null
     exit $COMPUTE_EXIT
 fi
 
-echo "=== Waiting for plot worker ==="
-wait $PLOT_PID
+echo "=== Generating Figures ==="
+julia --project --threads=auto plot_results.jl
 PLOT_EXIT=$?
 
 echo "=== Running video generation ==="
