@@ -83,6 +83,7 @@ def make_sde_integrator(params, noise_case, sigma, dt_inner=0.001):
             dt0=dt_inner,
             y0=x0,
             saveat=diffrax.SaveAt(t1=True),
+            max_steps=500_000,
         )
         return sol.ys[0]
 
