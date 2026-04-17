@@ -24,6 +24,7 @@ function plot_enkf_assimilation(t_obs::Vector{Float64},
                                 truth_color=COLOR_SDE,
                                 truth_label::String="truth",
                                 y_obs::Union{Vector{Float64},Nothing}=nothing,
+                                t_dense::Union{Vector{Float64},Nothing}=nothing,
                                 outpath=nothing)
     title_suffix = isempty(title) ? "" : " — $title"
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2 / 3)), fontsize=FONT_SIZE)
@@ -49,9 +50,10 @@ function plot_enkf_assimilation(t_obs::Vector{Float64},
                    color=(truth_color, 0.7), linewidth=1.0, label="SDE truth")
         end
 
-        # Ensemble ±1σ band
-        band!(ax, t_obs, μ .- σ, μ .+ σ; color=(COLOR_POSTERIOR, 0.3))
-        lines!(ax, t_obs, μ; color=COLOR_POSTERIOR, linewidth=1.5, label="ensemble mean")
+        # Ensemble ±1σ band (filter uses t_dense when available; smoother uses t_obs)
+        t_band = (row == 1 && !isnothing(t_dense)) ? t_dense : t_obs
+        band!(ax, t_band, μ .- σ, μ .+ σ; color=(COLOR_POSTERIOR, 0.3))
+        lines!(ax, t_band, μ; color=COLOR_POSTERIOR, linewidth=1.5, label="ensemble mean")
 
         # True trajectory
         lines!(ax, t_obs, x_true_x1;
@@ -64,54 +66,6 @@ function plot_enkf_assimilation(t_obs::Vector{Float64},
         end
 
         axislegend(ax; position=:lt, labelsize=8, framevisible=false)
-    end
-
-    !isnothing(outpath) && save_figure(fig, outpath)
-    return fig
-end
-
-# ---------------------------------------------------------------------------
-
-"""
-    plot_enkf_snapshots(ens_post_hist, snap_idx, snap_yobs, snap_true, snap_t;
-                        σ_obs, outpath) -> Figure
-
-For each selected step in snap_idx: histogram of ens[1,:] (x₁ distribution),
-Gaussian observation likelihood, true x₁ marker.
-"""
-function plot_enkf_snapshots(ens_post_hist::Vector{Matrix{Float64}},
-                              snap_idx::Vector{Int},
-                              snap_yobs::Vector{Float64},
-                              snap_true::Vector{Float64},
-                              snap_t::Vector{Float64};
-                              σ_obs::Float64=0.05,
-                              outpath=nothing)
-    n_snap = length(snap_idx)
-    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * n_snap / 3.5)), fontsize=FONT_SIZE)
-
-    for (col, idx) in enumerate(snap_idx)
-        ens_x1 = ens_post_hist[idx][1, :]
-        y_ob   = snap_yobs[idx]
-        x_tr   = snap_true[idx]
-        t_n    = snap_t[idx]
-
-        ax = Axis(fig[1, col];
-                  xlabel="x₁", title="t = $(round(t_n, digits=1))",
-                  yticksvisible=false, yticklabelsvisible=false)
-
-        # Ensemble histogram
-        hist!(ax, ens_x1; normalization=:pdf, bins=20,
-              color=(COLOR_POSTERIOR, 0.7), label="ensemble")
-
-        # Gaussian observation likelihood
-        x_range = range(minimum(ens_x1) - 3σ_obs, maximum(ens_x1) + 3σ_obs, 200)
-        like = exp.(-(x_range .- y_ob) .^ 2 ./ (2σ_obs^2)) ./ (σ_obs * sqrt(2π))
-        lines!(ax, x_range, like; color=COLOR_OBS, linewidth=1.5, label="obs likelihood")
-
-        # True state
-        vlines!(ax, [x_tr]; color=COLOR_TRUTH, linewidth=2, label="truth")
-
-        col == 1 && axislegend(ax; position=:lt, labelsize=7, framevisible=false)
     end
 
     !isnothing(outpath) && save_figure(fig, outpath)
@@ -134,15 +88,17 @@ function plot_enkf_smoother_comparison(t_obs::Vector{Float64},
                                         smooth_mean::Vector{Float64},
                                         smooth_std::Vector{Float64},
                                         x_true::Vector{Float64};
+                                        t_dense::Union{Vector{Float64},Nothing}=nothing,
                                         outpath=nothing)
     fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 0.45)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1]; xlabel="t", ylabel="x₁",
               title="Filter vs smoother", xautolimitmargin=(0, 0))
 
-    # Filter band
-    band!(ax, t_obs, filter_mean .- filter_std, filter_mean .+ filter_std;
+    # Filter band (use t_dense when available for smooth inter-obs curve)
+    t_f = isnothing(t_dense) ? t_obs : t_dense
+    band!(ax, t_f, filter_mean .- filter_std, filter_mean .+ filter_std;
           color=(COLOR_POSTERIOR, 0.25))
-    lines!(ax, t_obs, filter_mean; color=COLOR_POSTERIOR, linewidth=1.5,
+    lines!(ax, t_f, filter_mean; color=COLOR_POSTERIOR, linewidth=1.5,
            label="filter mean", linestyle=:dash)
 
     # Smoother band

@@ -61,51 +61,6 @@ function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; ensemble_color
 end
 
 """
-    plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing) -> Figure
-
-Plot the ensemble spread (std of x₁ across members) vs time for each noise level.
-Log-scale y-axis shows the exponential divergence phase and saturation.
-"""
-function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
-    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 450/900)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="t", ylabel="std(x₁) over ensemble",
-        title="Ensemble spread vs time (log scale)",
-        yscale=log10)
-    for (iσ, σ) in enumerate(σ_vals)
-        mat = ensemble_x1[iσ]
-        spread = [
-            let col = mat[i, :]
-                any(isnan.(col)) ? NaN : std(col)
-            end
-            for i in 1:size(mat, 1)
-        ]
-        valid = .!isnan.(spread) .& (spread .> 0)
-        lines!(ax, t[valid], spread[valid]; color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[iσ]), linewidth=1.5,
-            label="σ=$σ")
-    end
-    axislegend(ax; position=:lt)
-    isnothing(outpath) || save_figure(fig, outpath)
-    return fig
-end
-
-"""
-    plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpath=nothing) -> Figure
-"""
-function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpath=nothing)
-    fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 400/1200)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="Inter-event interval", ylabel="Count",
-        title="Stick-slip recurrence statistics")
-    edges = range(0, maximum(intervals_det) * 1.5; length=40)
-    hist!(ax, intervals_det; bins=edges, color=(COLOR_ODE, 0.7), label="deterministic")
-    for (i, ivls) in enumerate(intervals_sde_list)
-        hist!(ax, ivls; bins=edges, color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[i]), label="σ=$(σ_vals[i])")
-    end
-    axislegend(ax)
-    isnothing(outpath) || save_figure(fig, outpath)
-    return fig
-end
-
-"""
     plot_phase_plane_push(snapshot_clouds, snapshot_times, det_traj, u0_push;
                           outpath=nothing) -> Figure
 
