@@ -417,6 +417,7 @@ function plot_event_forecast_rmse_comparison(
         std_x1_forecast_plot = ds.std_x1_forecast
         x1_true_forecast_plot = ds.x1_true_forecast
         lead_times_plot = lead_times
+        marg_x1_forecast_plot = hasproperty(ds, :marg_x1_forecast) ? ds.marg_x1_forecast : Vector{Float64}[]
 
         if !isnothing(max_lead_time) && !isempty(lead_times)
             actual_max = isnan(ds.T_skill_horizon) ? max_lead_time : max(max_lead_time, ds.T_skill_horizon + 10.0)
@@ -428,6 +429,7 @@ function plot_event_forecast_rmse_comparison(
                 std_x1_forecast_plot = std_x1_forecast_plot[1:idx_trim]
                 x1_true_forecast_plot = x1_true_forecast_plot[1:idx_trim]
                 lead_times_plot = lead_times_plot[1:idx_trim]
+                !isempty(marg_x1_forecast_plot) && (marg_x1_forecast_plot = marg_x1_forecast_plot[1:idx_trim])
             end
         end
 
@@ -510,6 +512,151 @@ function plot_event_forecast_rmse_comparison(
 
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth (RMSE)",
+        fontsize=FONT_SIZE + 2, halign=:center)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_event_forecast_pdf_comparison(ode_data, sde_data, event_times, future_event_times,
+                                       σ_climate; sde_x23_data=nothing,
+                                       outpath=nothing, max_lead_time=nothing,
+                                       min_lead_time=nothing) -> Figure
+
+Same layout as plot_event_forecast_rmse_comparison but col 1 shows the full marginal PDF
+as a heatmap (from marg_x1_forecast) instead of mean ± std lines.
+"""
+function plot_event_forecast_pdf_comparison(
+    ode_data, sde_data, event_times, future_event_times, σ_climate;
+    sde_x23_data=nothing, outpath=nothing, max_lead_time=nothing,
+    min_lead_time=nothing, clip_quantile=0.97)
+
+    case_labels = ["ODE truth (matched)", "SDE(x₁) truth"]
+    datasets = [ode_data, sde_data]
+    col_colors = [COLOR_ODE, COLOR_SDE]
+    if !isnothing(sde_x23_data)
+        push!(case_labels, "SDE(x₂x₃) truth")
+        push!(datasets, sde_x23_data)
+        push!(col_colors, COLOR_SDE_X23)
+    end
+    n_cases = length(datasets)
+
+    fig = Figure(; size=(round(Int, PDF_FULL * 1.1), round(Int, PDF_FULL * 0.42 * n_cases)), fontsize=FONT_SIZE)
+
+    for (row, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
+        t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
+        t_assim_end = isempty(t_pev) ? 0.0 : t_pev[end]
+        lead_times = isempty(ds.t_forecast) ? Float64[] : ds.t_forecast .- t_assim_end
+
+        t_forecast_plot   = ds.t_forecast
+        x1_true_forecast_plot = ds.x1_true_forecast
+        mean_x1_forecast_plot = ds.mean_x1_forecast
+        std_x1_forecast_plot  = ds.std_x1_forecast
+        lead_times_plot   = lead_times
+        marg_x1_plot      = hasproperty(ds, :marg_x1_forecast) ? ds.marg_x1_forecast : Vector{Float64}[]
+
+        if !isnothing(max_lead_time) && !isempty(lead_times)
+            actual_max = isnan(ds.T_skill_horizon) ? max_lead_time : max(max_lead_time, ds.T_skill_horizon + 10.0)
+            mask = lead_times .<= actual_max
+            if any(mask)
+                idx_trim = findlast(mask)
+                t_forecast_plot       = t_forecast_plot[1:idx_trim]
+                x1_true_forecast_plot = x1_true_forecast_plot[1:idx_trim]
+                mean_x1_forecast_plot = mean_x1_forecast_plot[1:idx_trim]
+                std_x1_forecast_plot  = std_x1_forecast_plot[1:idx_trim]
+                lead_times_plot       = lead_times_plot[1:idx_trim]
+                !isempty(marg_x1_plot) && (marg_x1_plot = marg_x1_plot[1:idx_trim])
+            end
+        end
+
+        x_lo = isnothing(min_lead_time) ? -200.0 : min_lead_time
+
+        # ── Col 1: heatmap of marginal PDF ──────────────────────────────────
+        ax1 = Axis(fig[row, 1];
+            xlabel="Lead time", ylabel="x₁",
+            title="$label — Forecast PDF p(x₁|y₁…yₜ)",
+            xautolimitmargin=(0, 0))
+        vspan!(ax1, x_lo, 0.0; color=(:grey80, 0.35))
+
+        # Filter posterior heatmap for assimilation window (negative lead times)
+        if hasproperty(ds, :marg_x1_assim) && !isempty(ds.marg_x1_assim) &&
+                hasproperty(ds, :t_marg_assim) && hasproperty(ds, :x1n_nodes)
+            am_leads = ds.t_marg_assim .- t_assim_end
+            mask_am = am_leads .>= x_lo
+            if any(mask_am)
+                am_mat = Matrix(hcat(ds.marg_x1_assim[mask_am]...)')
+                clim_hi_am = quantile(vec(am_mat), clip_quantile)
+                heatmap!(ax1, am_leads[mask_am], ds.x1n_nodes, am_mat;
+                    colormap=COLORMAP_ASSIM, colorrange=(0.0, clim_hi_am))
+            end
+        end
+
+        # Forecast PDF heatmap (positive lead times)
+        if !isempty(marg_x1_plot) && hasproperty(ds, :x1f_nodes) && !isempty(lead_times_plot)
+            marg_mat = Matrix(hcat(marg_x1_plot...)')   # (n_t × n_x1)
+            clim_hi = quantile(vec(marg_mat), clip_quantile)
+            heatmap!(ax1, lead_times_plot, ds.x1f_nodes, marg_mat;
+                colormap=COLORMAP_ASSIM, colorrange=(0.0, clim_hi))
+        end
+
+        # True trajectory overlay
+        if hasproperty(ds, :t_true_hires) && !isempty(ds.t_true_hires)
+            lead_true = ds.t_true_hires .- t_assim_end
+            mask_tr = trues(length(lead_true))
+            !isnothing(max_lead_time) && (mask_tr .&= lead_true .<= max_lead_time)
+            !isnothing(min_lead_time) && (mask_tr .&= lead_true .>= min_lead_time)
+            lines!(ax1, lead_true[mask_tr], ds.x1_true_hires[mask_tr];
+                color=:black, linewidth=0.8, label="true x₁")
+        elseif !isempty(lead_times_plot)
+            lines!(ax1, lead_times_plot, x1_true_forecast_plot;
+                color=:black, linewidth=1.0, linestyle=:dash, label="true x₁")
+        end
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+
+        ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads1)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads1)
+        isempty(ev_leads1) || vlines!(ax1, ev_leads1; color=(:white, 0.3), linewidth=0.8)
+        row == 1 && axislegend(ax1; position=:lt)
+
+        # ── Col 2: absolute error (same as rmse_comparison) ─────────────────
+        ax2 = Axis(fig[row, 2];
+            xlabel="Lead time", ylabel="|mean x₁ − true x₁|",
+            title="$label — Absolute Error",
+            xautolimitmargin=(0, 0))
+        vspan!(ax2, x_lo, 0.0; color=(:grey80, 0.35))
+
+        t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
+        t_all   = vcat(t_assim_plot, t_forecast_plot)
+        lead_all = t_all .- t_assim_end
+        mu_all  = vcat(ds.mean_x1_assim, mean_x1_forecast_plot)
+        xt_all  = vcat(ds.x1_true_assim, x1_true_forecast_plot)
+        if !isnothing(min_lead_time)
+            mask_all = lead_all .>= min_lead_time
+            lead_all = lead_all[mask_all]
+            mu_all   = mu_all[mask_all]
+            xt_all   = xt_all[mask_all]
+        end
+
+        if !isempty(lead_all)
+            err_all = abs.(mu_all .- xt_all)
+            lines!(ax2, lead_all, err_all; color=(ccol, 0.2), linewidth=0.8)
+            dt_fc = length(lead_all) > 1 ? lead_all[2] - lead_all[1] : 1.0
+            n_sm = max(1, round(Int, 20.0 / dt_fc))
+            sm_err = [mean(err_all[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
+                      for i in eachindex(err_all)]
+            lines!(ax2, lead_all, sm_err; color=ccol, linewidth=2.0)
+        end
+
+        ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
+        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads2)
+        !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+    end
+
+    Label(fig[0, :];
+        text="Event-based Bayesian forecast: ODE vs SDE truth (PDF)",
         fontsize=FONT_SIZE + 2, halign=:center)
 
     isnothing(outpath) || save_figure(fig, outpath)

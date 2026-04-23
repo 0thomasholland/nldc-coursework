@@ -27,6 +27,15 @@ include("params.jl")
 const DATA_DIR = joinpath(@__DIR__, "data")
 mkpath(DATA_DIR)
 
+# Archive existing data files before recomputing
+let old_dir = joinpath(DATA_DIR, "old")
+    mkpath(old_dir)
+    for f in readdir(DATA_DIR; join=true)
+        endswith(f, ".jld2") && mv(f, joinpath(old_dir, basename(f)); force=true)
+    end
+    println("Archived existing .jld2 files to data/old/")
+end
+
 const _log_io = open(joinpath(DATA_DIR, "compute_log.txt"), "w")
 tlog(args...) = (println(args...); println(_log_io, args...); flush(_log_io))
 
@@ -235,7 +244,7 @@ y_obs_det = x_true_det[1, :] .+ σ_OBS .* randn(rng_det, N_OBS_BAYES)
 
 r_det = run_assimilation(t_obs_bayes, y_obs_det, x_true_det, t_start_bayes,
     x1_nodes_b, x2_nodes_b, x3_nodes_b, p;
-    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR)
+    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR, log_fn=tlog)
 
 jldsave(joinpath(DATA_DIR, "bayes_det.jld2");
     t_obs=t_obs_bayes, y_obs=y_obs_det, x_true_obs=x_true_det, μ₀=μ₀_det,
@@ -249,7 +258,9 @@ jldsave(joinpath(DATA_DIR, "bayes_det.jld2");
     marg_prior0=r_det.marg_prior0, marg_reana=r_det.marg_reana,
     t_prior_dense=r_det.t_prior_dense, prior_marg_dense=r_det.prior_marg_dense,
     t_post_dense=r_det.t_post_dense, post_marg_dense=r_det.post_marg_dense,
+    post_marg_x2_dense=r_det.post_marg_x2_dense, post_marg_x3_dense=r_det.post_marg_x3_dense,
     smoother_marginals=r_det.smoother_marginals,
+    smoother_marg_x2=r_det.smoother_marg_x2, smoother_marg_x3=r_det.smoother_marg_x3,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_det.jld2  (mean skill = $(round(mean(r_det.skill), digits=3)))")
 
@@ -274,7 +285,7 @@ y_obs_sde_bayes = x_sde_at_obs[1, :] .+ σ_OBS .* randn(rng_sde_bayes, N_OBS_BAY
 
 r_sde = run_assimilation(t_obs_bayes, y_obs_sde_bayes, x_sde_at_obs, t_start_bayes,
     x1_nodes_b, x2_nodes_b, x3_nodes_b, p;
-    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR)
+    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR, log_fn=tlog)
 
 t_sde_dense = filter(t_ -> t_ >= t_start_bayes && t_ <= t_start_bayes + N_OBS_BAYES * DT_OBS_BAYES + 0.1, sol_sde_bayes.t)
 x1_sde_dense = [sol_sde_bayes(t_)[1] for t_ in t_sde_dense]
@@ -292,7 +303,9 @@ jldsave(joinpath(DATA_DIR, "bayes_sde.jld2");
     z_scores_smooth_sde=r_sde.z_scores_smooth,
     t_prior_dense=r_sde.t_prior_dense, prior_marg_dense=r_sde.prior_marg_dense,
     t_post_dense=r_sde.t_post_dense, post_marg_dense=r_sde.post_marg_dense,
+    post_marg_x2_dense=r_sde.post_marg_x2_dense, post_marg_x3_dense=r_sde.post_marg_x3_dense,
     smoother_marginals=r_sde.smoother_marginals,
+    smoother_marg_x2=r_sde.smoother_marg_x2, smoother_marg_x3=r_sde.smoother_marg_x3,
     t_sde_dense, x1_sde_dense,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_sde.jld2  (mean skill = $(round(mean(r_sde.skill), digits=3)))")
@@ -318,7 +331,7 @@ y_obs_sde_x23_bayes = x_sde_x23_at_obs[1, :] .+ σ_OBS .* randn(rng_sde_x23_baye
 
 r_sde_x23 = run_assimilation(t_obs_bayes, y_obs_sde_x23_bayes, x_sde_x23_at_obs, t_start_bayes,
     x1_nodes_b, x2_nodes_b, x3_nodes_b, p;
-    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR)
+    DT_OBS=DT_OBS_BAYES, σ_obs=σ_OBS, n_substeps=N_SUBSTEPS, σ_prior=σ_PRIOR, log_fn=tlog)
 
 t_sde_x23_dense = filter(t_ -> t_ >= t_start_bayes && t_ <= t_start_bayes + N_OBS_BAYES * DT_OBS_BAYES + 0.1, sol_sde_x23_bayes.t)
 x1_sde_x23_dense = [sol_sde_x23_bayes(t_)[1] for t_ in t_sde_x23_dense]
@@ -336,7 +349,9 @@ jldsave(joinpath(DATA_DIR, "bayes_sde_x23.jld2");
     z_scores_smooth_sde=r_sde_x23.z_scores_smooth,
     t_prior_dense=r_sde_x23.t_prior_dense, prior_marg_dense=r_sde_x23.prior_marg_dense,
     t_post_dense=r_sde_x23.t_post_dense, post_marg_dense=r_sde_x23.post_marg_dense,
+    post_marg_x2_dense=r_sde_x23.post_marg_x2_dense, post_marg_x3_dense=r_sde_x23.post_marg_x3_dense,
     smoother_marginals=r_sde_x23.smoother_marginals,
+    smoother_marg_x2=r_sde_x23.smoother_marg_x2, smoother_marg_x3=r_sde_x23.smoother_marg_x3,
     t_sde_dense=t_sde_x23_dense, x1_sde_dense=x1_sde_x23_dense,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_sde_x23.jld2  (mean skill = $(round(mean(r_sde_x23.skill), digits=3)))")
@@ -454,6 +469,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     std_x1_assim_dense = Float64[]
     x1_true_assim_dense = Float64[]
     p_event_assim = Float64[]
+    marg_x1_assim_dense = Vector{Vector{Float64}}()
 
     p_current_fc = copy(p_prior0_fc)
     p_pred_fc = similar(p_current_fc)
@@ -462,7 +478,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
 
     t_prev_fc = t_obs_all[1] - DT_BURST
 
-    @showprogress 1 "    Assimilating: " for n in 1:n_obs_total
+    prog_assim_fc = Progress(n_obs_total, 1, "    Assimilating: ")
+    for n in 1:n_obs_total
         t_n = t_obs_all[n]
         Δt = t_n - t_prev_fc
         nsub = max(1, ceil(Int, Δt / DT_SUB_MAX))
@@ -480,11 +497,14 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             push!(x1_true_assim_dense, x1_true_at_time(t_sub))
             push!(p_event_assim, event_probability(p_pred_fc, x1n_fc, x2n_fc, x3n_fc;
                 threshold=X1_SLIP_THRESHOLD))
+            push!(marg_x1_assim_dense, marginal_x1(p_pred_fc, x1n_fc, x2n_fc, x3n_fc))
             copy!(p_sub_fc, p_pred_fc)
         end
 
-        if maximum(p_pred_fc) < 1e-30
-            tlog("    WARNING: density collapsed at obs $n — reinitialising")
+        collapsed = maximum(p_pred_fc) < 1e-30
+        if collapsed
+            println(_log_io, "    WARNING: density collapsed at obs $n — reinitialising")
+            flush(_log_io)
             copy!(p_pred_fc, p_prior0_fc)
         end
 
@@ -495,9 +515,15 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         std_x1_assim_dense[end] = sqrt(max(σ²_po[1], 0.0))
         p_event_assim[end] = event_probability(p_post_fc, x1n_fc, x2n_fc, x3n_fc;
             threshold=X1_SLIP_THRESHOLD)
+        marg_x1_assim_dense[end] = marginal_x1(p_post_fc, x1n_fc, x2n_fc, x3n_fc)
 
         p_current_fc = copy(p_post_fc)
         t_prev_fc = t_n
+        next!(prog_assim_fc; showvalues=[
+            (:obs,     "$n/$n_obs_total"),
+            (:μ_post,  round(μ_po[1], digits=3)),
+            (:collapsed, collapsed),
+        ])
     end
     tlog("    Assimilation complete.")
 
@@ -587,6 +613,13 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         lead
     end
 
+    # Keep only the last 200 t.u. of assimilation marginals for plotting
+    T_MARG_WINDOW = 200.0
+    t_assim_end_tmp = isempty(t_assim_dense) ? 0.0 : t_assim_dense[end]
+    marg_mask = t_assim_dense .>= (t_assim_end_tmp - T_MARG_WINDOW)
+    t_marg_assim      = t_assim_dense[marg_mask]
+    marg_x1_assim_out = marg_x1_assim_dense[marg_mask]
+
     results_fc[case_name] = (
         t_obs_all=t_obs_all, t_forecast=t_forecast,
         p_event_assimilation=p_event_assim, p_event_forecast=p_event_forecast,
@@ -596,6 +629,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         mean_x1_forecast=mean_x1_forecast, std_x1_forecast=std_x1_forecast,
         x1_true_assim=x1_true_assim_dense, x1_true_forecast=x1_true_forecast,
         x1f_nodes=collect(x1f_fc), marg_x1_forecast=marg_x1_forecast,
+        t_marg_assim=t_marg_assim, marg_x1_assim=marg_x1_assim_out,
+        x1n_nodes=collect(x1n_fc),
         T_skill_horizon=T_skill_horizon, T_coverage=T_coverage,
         y_obs_all=y_obs_all, x_true_obs_all=x_true_obs_all,
     )
@@ -619,6 +654,8 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     ode_x1_true_assim=ode_fc.x1_true_assim, ode_x1_true_forecast=ode_fc.x1_true_forecast,
     ode_marg_x1_forecast=ode_fc.marg_x1_forecast, ode_T_skill_horizon=ode_fc.T_skill_horizon,
     ode_T_coverage=ode_fc.T_coverage,
+    ode_t_marg_assim=ode_fc.t_marg_assim, ode_marg_x1_assim=ode_fc.marg_x1_assim,
+    ode_x1n_nodes=ode_fc.x1n_nodes,
     sde_t_assim_dense=sde_fc.t_assim_dense,
     sde_t_forecast=sde_fc.t_forecast,
     sde_p_event_assim=sde_fc.p_event_assimilation,
@@ -628,6 +665,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_x1_true_assim=sde_fc.x1_true_assim, sde_x1_true_forecast=sde_fc.x1_true_forecast,
     sde_marg_x1_forecast=sde_fc.marg_x1_forecast, sde_T_skill_horizon=sde_fc.T_skill_horizon,
     sde_T_coverage=sde_fc.T_coverage,
+    sde_t_marg_assim=sde_fc.t_marg_assim, sde_marg_x1_assim=sde_fc.marg_x1_assim,
     sde_x23_t_assim_dense=sde_x23_fc.t_assim_dense,
     sde_x23_t_forecast=sde_x23_fc.t_forecast,
     sde_x23_p_event_assim=sde_x23_fc.p_event_assimilation,
@@ -636,7 +674,8 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
     sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
     sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon,
-    sde_x23_T_coverage=sde_x23_fc.T_coverage)
+    sde_x23_T_coverage=sde_x23_fc.T_coverage,
+    sde_x23_t_marg_assim=sde_x23_fc.t_marg_assim, sde_x23_marg_x1_assim=sde_x23_fc.marg_x1_assim)
 tlog("  Saved event_forecast.jld2")
 
 # ─────────────────────────────────────────────────────────────────────────────

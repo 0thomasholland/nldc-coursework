@@ -24,6 +24,18 @@ mkpath(FIGURES_DIR)
 mkpath(PDF_DIR)
 set_pdf_dir(PDF_DIR)
 
+# Archive existing figures before regenerating
+let old_fig = joinpath(FIGURES_DIR, "old"), old_pdf = joinpath(PDF_DIR, "old")
+    mkpath(old_fig); mkpath(old_pdf)
+    for f in readdir(FIGURES_DIR; join=true)
+        endswith(f, ".png") && mv(f, joinpath(old_fig, basename(f)); force=true)
+    end
+    for f in readdir(PDF_DIR; join=true)
+        endswith(f, ".pdf") && mv(f, joinpath(old_pdf, basename(f)); force=true)
+    end
+    println("Archived existing figures to figures/old/ and report/figures/old/")
+end
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Section 1 — Deterministic analysis
 # ─────────────────────────────────────────────────────────────────────────────
@@ -121,17 +133,39 @@ function plot_section_3_bayes_det(; shared_ylims=nothing)::Bool
     d = jldopen(data_file, "r")
 
     if haskey(d, "post_marg_dense") && haskey(d, "smoother_marginals")
+        kw4 = (title="Deterministic truth",
+               t_prior=d["t_prior_dense"], t_post=d["t_post_dense"],
+               det_line=(d["det_window_t"], d["det_window_x1"]),
+               truth_color=COLOR_ODE, truth_label="ODE truth",
+               shared_ylims=shared_ylims)
         plot_assimilation(d["t_obs"], d["post_marg_dense"], d["smoother_marginals"],
             d["x1_nodes"], d["x_true_obs"][1, :];
-            title="Deterministic truth",
-            t_prior=d["t_prior_dense"],
-            t_post=d["t_post_dense"],
-            det_line=(d["det_window_t"], d["det_window_x1"]),
-            truth_color=COLOR_ODE,
-            truth_label="ODE truth",
-            shared_ylims=shared_ylims,
-            outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation.png"))
+            outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation.png"), kw4...)
+        plot_assimilation_lines(d["t_obs"], d["post_marg_dense"], d["smoother_marginals"],
+            d["x1_nodes"], d["x_true_obs"][1, :];
+            outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation_lines.png"), kw4...)
         println("  Saved fig4")
+
+        if haskey(d, "post_marg_x2_dense") && haskey(d, "smoother_marg_x2")
+            kw4x = (title="Deterministic truth",
+                    t_prior=d["t_prior_dense"], t_post=d["t_post_dense"],
+                    det_line=(d["det_window_t"], d["det_window_x1"]),
+                    truth_color=COLOR_ODE, truth_label="ODE truth",
+                    shared_ylims_x1=shared_ylims)
+            plot_assimilation_x123(d["t_obs"],
+                d["post_marg_dense"],    d["smoother_marginals"],
+                d["post_marg_x2_dense"], d["smoother_marg_x2"],
+                d["post_marg_x3_dense"], d["smoother_marg_x3"],
+                d["x1_nodes"], d["x2_nodes"], d["x3_nodes"], d["x_true_obs"];
+                outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation_x123.png"), kw4x...)
+            plot_assimilation_lines_x123(d["t_obs"],
+                d["post_marg_dense"],    d["smoother_marginals"],
+                d["post_marg_x2_dense"], d["smoother_marg_x2"],
+                d["post_marg_x3_dense"], d["smoother_marg_x3"],
+                d["x1_nodes"], d["x2_nodes"], d["x3_nodes"], d["x_true_obs"];
+                outpath=joinpath(FIGURES_DIR, "fig4_bayes_det_assimilation_lines_x123.png"), kw4x...)
+            println("  Saved fig4_x123")
+        end
     end
 
     close(d)
@@ -154,18 +188,39 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
 
     if haskey(d, "post_marg_dense") && haskey(d, "smoother_marginals")
         sde_line = haskey(d, "t_sde_dense") ? (d["t_sde_dense"], d["x1_sde_dense"]) : nothing
+        kw5 = (title="SDE(x₁) truth, det. model",
+               t_prior=d["t_prior_dense"], t_post=d["t_post_dense"],
+               det_line=(d["det_window_t"], d["det_window_x1"]),
+               sde_line=sde_line, truth_color=COLOR_SDE, truth_label="SDE(x₁) truth",
+               shared_ylims=shared_ylims)
         plot_assimilation(d["t_obs_abs"], d["post_marg_dense"], d["smoother_marginals"],
             d["x1_nodes"], d["x_sde_at_obs"][1, :];
-            title="SDE(x₁) truth, det. model",
-            t_prior=d["t_prior_dense"],
-            t_post=d["t_post_dense"],
-            det_line=(d["det_window_t"], d["det_window_x1"]),
-            sde_line=sde_line,
-            truth_color=COLOR_SDE,
-            truth_label="SDE(x₁) truth",
-            shared_ylims=shared_ylims,
-            outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation.png"))
+            outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation.png"), kw5...)
+        plot_assimilation_lines(d["t_obs_abs"], d["post_marg_dense"], d["smoother_marginals"],
+            d["x1_nodes"], d["x_sde_at_obs"][1, :];
+            outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation_lines.png"), kw5...)
         println("  Saved fig5")
+
+        if haskey(d, "post_marg_x2_dense") && haskey(d, "smoother_marg_x2")
+            kw5x123 = (title="SDE(x₁) truth, det. model",
+                       t_prior=d["t_prior_dense"], t_post=d["t_post_dense"],
+                       det_line=(d["det_window_t"], d["det_window_x1"]),
+                       sde_line=sde_line, truth_color=COLOR_SDE, truth_label="SDE(x₁) truth",
+                       shared_ylims_x1=shared_ylims)
+            plot_assimilation_x123(d["t_obs_abs"],
+                d["post_marg_dense"],    d["smoother_marginals"],
+                d["post_marg_x2_dense"], d["smoother_marg_x2"],
+                d["post_marg_x3_dense"], d["smoother_marg_x3"],
+                d["x1_nodes"], d["x2_nodes"], d["x3_nodes"], d["x_sde_at_obs"];
+                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation_x123.png"), kw5x123...)
+            plot_assimilation_lines_x123(d["t_obs_abs"],
+                d["post_marg_dense"],    d["smoother_marginals"],
+                d["post_marg_x2_dense"], d["smoother_marg_x2"],
+                d["post_marg_x3_dense"], d["smoother_marg_x3"],
+                d["x1_nodes"], d["x2_nodes"], d["x3_nodes"], d["x_sde_at_obs"];
+                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_assimilation_lines_x123.png"), kw5x123...)
+            println("  Saved fig5_x123")
+        end
     end
 
     d_x23 = isfile(x23_file) ? jldopen(x23_file, "r") : nothing
@@ -173,18 +228,39 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
         println("  Plotting Section 4b — Bayesian DA (SDE x₂x₃ truth)...")
         if haskey(d_x23, "post_marg_dense") && haskey(d_x23, "smoother_marginals")
             x23_sde_line = haskey(d_x23, "t_sde_dense") ? (d_x23["t_sde_dense"], d_x23["x1_sde_dense"]) : nothing
+            kw5x = (title="SDE(x₂x₃) truth, det. model",
+                    t_prior=d_x23["t_prior_dense"], t_post=d_x23["t_post_dense"],
+                    det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
+                    sde_line=x23_sde_line, truth_color=COLOR_SDE_X23, truth_label="SDE(x₂x₃) truth",
+                    shared_ylims=shared_ylims)
             plot_assimilation(d_x23["t_obs_abs"], d_x23["post_marg_dense"], d_x23["smoother_marginals"],
                 d_x23["x1_nodes"], d_x23["x_sde_at_obs"][1, :];
-                title="SDE(x₂x₃) truth, det. model",
-                t_prior=d_x23["t_prior_dense"],
-                t_post=d_x23["t_post_dense"],
-                det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
-                sde_line=x23_sde_line,
-                truth_color=COLOR_SDE_X23,
-                truth_label="SDE(x₂x₃) truth",
-                shared_ylims=shared_ylims,
-                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation.png"))
+                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation.png"), kw5x...)
+            plot_assimilation_lines(d_x23["t_obs_abs"], d_x23["post_marg_dense"], d_x23["smoother_marginals"],
+                d_x23["x1_nodes"], d_x23["x_sde_at_obs"][1, :];
+                outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation_lines.png"), kw5x...)
             println("  Saved fig5_bayes_sde_x23_assimilation")
+
+            if haskey(d_x23, "post_marg_x2_dense") && haskey(d_x23, "smoother_marg_x2")
+                kw5x_x123 = (title="SDE(x₂x₃) truth, det. model",
+                             t_prior=d_x23["t_prior_dense"], t_post=d_x23["t_post_dense"],
+                             det_line=(d_x23["det_window_t"], d_x23["det_window_x1"]),
+                             sde_line=x23_sde_line, truth_color=COLOR_SDE_X23, truth_label="SDE(x₂x₃) truth",
+                             shared_ylims_x1=shared_ylims)
+                plot_assimilation_x123(d_x23["t_obs_abs"],
+                    d_x23["post_marg_dense"],    d_x23["smoother_marginals"],
+                    d_x23["post_marg_x2_dense"], d_x23["smoother_marg_x2"],
+                    d_x23["post_marg_x3_dense"], d_x23["smoother_marg_x3"],
+                    d_x23["x1_nodes"], d_x23["x2_nodes"], d_x23["x3_nodes"], d_x23["x_sde_at_obs"];
+                    outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation_x123.png"), kw5x_x123...)
+                plot_assimilation_lines_x123(d_x23["t_obs_abs"],
+                    d_x23["post_marg_dense"],    d_x23["smoother_marginals"],
+                    d_x23["post_marg_x2_dense"], d_x23["smoother_marg_x2"],
+                    d_x23["post_marg_x3_dense"], d_x23["smoother_marg_x3"],
+                    d_x23["x1_nodes"], d_x23["x2_nodes"], d_x23["x3_nodes"], d_x23["x_sde_at_obs"];
+                    outpath=joinpath(FIGURES_DIR, "fig5_bayes_sde_x23_assimilation_lines_x123.png"), kw5x_x123...)
+                println("  Saved fig5_bayes_sde_x23_assimilation_x123")
+            end
         end
     end
 
@@ -263,6 +339,8 @@ function plot_section_5_event_forecast()::Bool
     σ_climate          = d["σ_climate"]
     lyapunov_time      = d["lyapunov_time"]
 
+    x1f_nodes = haskey(d, "x1f_nodes") ? d["x1f_nodes"] : Float64[]
+
     ode = (
         t_assim_dense=d["ode_t_assim_dense"], t_forecast=d["ode_t_forecast"],
         p_event_assimilation=d["ode_p_event_assim"], p_event_forecast=d["ode_p_event_forecast"],
@@ -271,6 +349,11 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["ode_x1_true_assim"], x1_true_forecast=d["ode_x1_true_forecast"],
         T_skill_horizon=d["ode_T_skill_horizon"], T_coverage=get(d, "ode_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[], t_obs_all=d["t_obs_all"],
+        marg_x1_forecast=haskey(d, "ode_marg_x1_forecast") ? d["ode_marg_x1_forecast"] : Vector{Float64}[],
+        x1f_nodes=x1f_nodes,
+        marg_x1_assim=haskey(d, "ode_marg_x1_assim") ? d["ode_marg_x1_assim"] : Vector{Float64}[],
+        t_marg_assim=haskey(d, "ode_t_marg_assim") ? d["ode_t_marg_assim"] : Float64[],
+        x1n_nodes=haskey(d, "ode_x1n_nodes") ? d["ode_x1n_nodes"] : x1f_nodes,
     )
     sde = (
         t_assim_dense=d["sde_t_assim_dense"], t_forecast=d["sde_t_forecast"],
@@ -280,6 +363,11 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["sde_x1_true_assim"], x1_true_forecast=d["sde_x1_true_forecast"],
         T_skill_horizon=d["sde_T_skill_horizon"], T_coverage=get(d, "sde_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[], t_obs_all=d["t_obs_all"],
+        marg_x1_forecast=haskey(d, "sde_marg_x1_forecast") ? d["sde_marg_x1_forecast"] : Vector{Float64}[],
+        x1f_nodes=x1f_nodes,
+        marg_x1_assim=haskey(d, "sde_marg_x1_assim") ? d["sde_marg_x1_assim"] : Vector{Float64}[],
+        t_marg_assim=haskey(d, "sde_t_marg_assim") ? d["sde_t_marg_assim"] : Float64[],
+        x1n_nodes=x1f_nodes,
     )
     sde_x23 = haskey(d, "sde_x23_t_forecast") ? (
         t_assim_dense=d["sde_x23_t_assim_dense"], t_forecast=d["sde_x23_t_forecast"],
@@ -289,6 +377,11 @@ function plot_section_5_event_forecast()::Bool
         x1_true_assim=d["sde_x23_x1_true_assim"], x1_true_forecast=d["sde_x23_x1_true_forecast"],
         T_skill_horizon=d["sde_x23_T_skill_horizon"], T_coverage=get(d, "sde_x23_T_coverage", 0.0),
         t_true_hires=Float64[], x1_true_hires=Float64[], t_obs_all=d["t_obs_all"],
+        marg_x1_forecast=haskey(d, "sde_x23_marg_x1_forecast") ? d["sde_x23_marg_x1_forecast"] : Vector{Float64}[],
+        x1f_nodes=x1f_nodes,
+        marg_x1_assim=haskey(d, "sde_x23_marg_x1_assim") ? d["sde_x23_marg_x1_assim"] : Vector{Float64}[],
+        t_marg_assim=haskey(d, "sde_x23_t_marg_assim") ? d["sde_x23_t_marg_assim"] : Float64[],
+        x1n_nodes=x1f_nodes,
     ) : nothing
 
     max_lt = 200.0
@@ -336,6 +429,12 @@ function plot_section_5_event_forecast()::Bool
         outpath=joinpath(FIGURES_DIR, "figE_forecast_rmse_comparison.png"),
         max_lead_time=maximum(all_horizons), min_lead_time=-200.0)
     println("  Saved figE_forecast_rmse_comparison")
+
+    plot_event_forecast_pdf_comparison(ode, sde, event_times, future_event_times, σ_climate;
+        sde_x23_data=sde_x23,
+        outpath=joinpath(FIGURES_DIR, "figE_forecast_pdf_comparison.png"),
+        max_lead_time=maximum(all_horizons), min_lead_time=-200.0)
+    println("  Saved figE_forecast_pdf_comparison")
 
     cov_datasets = [ode, sde]
     cov_labels   = ["ODE truth", "SDE(x₁) truth"]

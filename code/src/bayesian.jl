@@ -149,7 +149,12 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
-    itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_prev, Gridded(Linear()))
+    itp = scale(
+        interpolate(p_prev, BSpline(Cubic(Line(OnGrid())))),
+        range(x1_nodes[1], x1_nodes[end]; length=length(x1_nodes)),
+        range(x2_nodes[1], x2_nodes[end]; length=length(x2_nodes)),
+        range(x3_nodes[1], x3_nodes[end]; length=length(x3_nodes))
+    )
     bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
 
     u0_template = SVector(0.0, 0.0, 0.0, 0.0)
@@ -283,7 +288,7 @@ end
 """
     smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
              abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing)
-    -> Vector{Vector{Float64}} or (Vector{Vector{Float64}}, Vector{Float64})
+    -> NamedTuple with marginals_x1, marginals_x2, marginals_x3, skill_smooth
 """
 function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
     abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing)
@@ -292,8 +297,12 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     p_s_current = copy(p_f_history[end])
     p_s_prev = similar(p_s_current)
 
-    marginals = Vector{Vector{Float64}}(undef, n_steps + 1)
-    marginals[end] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+    marginals_x1 = Vector{Vector{Float64}}(undef, n_steps + 1)
+    marginals_x2 = Vector{Vector{Float64}}(undef, n_steps + 1)
+    marginals_x3 = Vector{Vector{Float64}}(undef, n_steps + 1)
+    marginals_x1[end] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+    marginals_x2[end] = marginal_x2(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+    marginals_x3[end] = marginal_x3(p_s_current, x1_nodes, x2_nodes, x3_nodes)
 
     skill_smooth = nothing
     if !isnothing(x_true_obs) && !isnothing(n_substeps)
@@ -304,7 +313,9 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     for i in n_steps:-1:1
         smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol)
         copy!(p_s_current, p_s_prev)
-        marginals[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+        marginals_x1[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+        marginals_x2[i] = marginal_x2(p_s_current, x1_nodes, x2_nodes, x3_nodes)
+        marginals_x3[i] = marginal_x3(p_s_current, x1_nodes, x2_nodes, x3_nodes)
 
         if !isnothing(skill_smooth)
             idx = i - 1
@@ -315,11 +326,12 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
         end
     end
 
-    if isnothing(skill_smooth)
-        return marginals
-    else
-        return marginals, skill_smooth
-    end
+    return (
+        marginals_x1=marginals_x1,
+        marginals_x2=marginals_x2,
+        marginals_x3=marginals_x3,
+        skill_smooth=skill_smooth,
+    )
 end
 
 # ---------------------------------------------------------------------------
@@ -335,6 +347,28 @@ function marginal_x1(p, x1_nodes, x2_nodes, x3_nodes)
     dx2 = step(x2_nodes)
     dx3 = step(x3_nodes)
     return vec(sum(p, dims=(2, 3))) .* dx2 .* dx3
+end
+
+"""
+    marginal_x2(p, x1_nodes, x2_nodes, x3_nodes) -> Vector{Float64}
+
+Marginalise the 3D PDF over x₁ and x₃, returning the 1D marginal on x₂.
+"""
+function marginal_x2(p, x1_nodes, x2_nodes, x3_nodes)
+    dx1 = step(x1_nodes)
+    dx3 = step(x3_nodes)
+    return vec(sum(p, dims=(1, 3))) .* dx1 .* dx3
+end
+
+"""
+    marginal_x3(p, x1_nodes, x2_nodes, x3_nodes) -> Vector{Float64}
+
+Marginalise the 3D PDF over x₁ and x₂, returning the 1D marginal on x₃.
+"""
+function marginal_x3(p, x1_nodes, x2_nodes, x3_nodes)
+    dx1 = step(x1_nodes)
+    dx2 = step(x2_nodes)
+    return vec(sum(p, dims=(1, 2))) .* dx1 .* dx2
 end
 
 """
@@ -520,9 +554,13 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     n_dense = 1 + N_OBS * n_substeps
     t_prior_dense = Vector{Float64}(undef, n_dense)
-    prior_marg_dense = Vector{Vector{Float64}}(undef, n_dense)
+    prior_marg_dense   = Vector{Vector{Float64}}(undef, n_dense)
+    prior_marg_x2_dense = Vector{Vector{Float64}}(undef, n_dense)
+    prior_marg_x3_dense = Vector{Vector{Float64}}(undef, n_dense)
     t_post_dense = Vector{Float64}(undef, n_dense)
-    post_marg_dense = Vector{Vector{Float64}}(undef, n_dense)
+    post_marg_dense   = Vector{Vector{Float64}}(undef, n_dense)
+    post_marg_x2_dense = Vector{Vector{Float64}}(undef, n_dense)
+    post_marg_x3_dense = Vector{Vector{Float64}}(undef, n_dense)
 
     # ── Working buffers ───────────────────────────────────────────────────
     p_current = copy(p_prior)
@@ -537,11 +575,17 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     p_f_history[1] = copy(p_prior)
 
     # Seed dense timelines with initial prior
-    let marg0 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes)
+    let m1 = marginal_x1(p_prior, x1_nodes, x2_nodes, x3_nodes),
+        m2 = marginal_x2(p_prior, x1_nodes, x2_nodes, x3_nodes),
+        m3 = marginal_x3(p_prior, x1_nodes, x2_nodes, x3_nodes)
         t_prior_dense[1] = t_start
-        prior_marg_dense[1] = marg0
+        prior_marg_dense[1]    = m1
+        prior_marg_x2_dense[1] = m2
+        prior_marg_x3_dense[1] = m3
         t_post_dense[1] = t_start
-        post_marg_dense[1] = copy(marg0)
+        post_marg_dense[1]    = copy(m1)
+        post_marg_x2_dense[1] = copy(m2)
+        post_marg_x3_dense[1] = copy(m3)
     end
 
     # ── Predict–analyse loop ──────────────────────────────────────────────
@@ -556,11 +600,17 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
                 p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
             dense_idx += 1
             t_sub = t_n_start + s * DT_SUB
-            marg = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
+            marg   = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
+            marg_2 = marginal_x2(p_pred, x1_nodes, x2_nodes, x3_nodes)
+            marg_3 = marginal_x3(p_pred, x1_nodes, x2_nodes, x3_nodes)
             t_prior_dense[dense_idx] = t_sub
-            prior_marg_dense[dense_idx] = marg
+            prior_marg_dense[dense_idx]    = marg
+            prior_marg_x2_dense[dense_idx] = marg_2
+            prior_marg_x3_dense[dense_idx] = marg_3
             t_post_dense[dense_idx] = t_sub
-            post_marg_dense[dense_idx] = copy(marg)
+            post_marg_dense[dense_idx]    = copy(marg)
+            post_marg_x2_dense[dense_idx] = copy(marg_2)
+            post_marg_x3_dense[dense_idx] = copy(marg_3)
             sub_idx = (n - 1) * n_substeps + s
             p_p_history[sub_idx] = copy(p_pred)
             p_f_history[sub_idx+1] = copy(p_pred)
@@ -577,7 +627,9 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes, y_obs[n], σ_obs)
 
         # Overwrite last dense entry with posterior
-        post_marg_dense[dense_idx] = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+        post_marg_dense[dense_idx]    = marginal_x1(p_post, x1_nodes, x2_nodes, x3_nodes)
+        post_marg_x2_dense[dense_idx] = marginal_x2(p_post, x1_nodes, x2_nodes, x3_nodes)
+        post_marg_x3_dense[dense_idx] = marginal_x3(p_post, x1_nodes, x2_nodes, x3_nodes)
         sub_idx_last = n * n_substeps
         p_f_history[sub_idx_last+1] = copy(p_post)
 
@@ -590,15 +642,18 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         skill[n] = true_state_quantile(p_post, x1_nodes, x2_nodes, x3_nodes, x_true_obs[:, n])
         kl_hist[n] = kl_divergence(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes)
 
-        log_fn("    Obs $n/$N_OBS  post μ=$(round(μ_po[1],digits=4))  true=$(round(x_true_obs[1,n],digits=4))  skill=$(round(skill[n],digits=3))")
         p_current, p_post = p_post, p_current
-        next!(prog_assim)
+        next!(prog_assim; showvalues=[
+            (:μ_post,  round(μ_po[1],        digits=4)),
+            (:true_x1, round(x_true_obs[1,n], digits=4)),
+            (:skill,   round(skill[n],         digits=3)),
+        ])
     end
 
     # ── Reanalysis ────────────────────────────────────────────────────────
     T_back = N_OBS * DT_OBS
     log_fn("    Reanalysis (T_back=$T_back)...")
-    @time p_reana = reanalysis(p_current, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
+    p_reana = reanalysis(p_current, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
         abstol=1e-8, reltol=1e-8)
 
     marg_prior0 = marginal_x1(p_prior0, x1_nodes, x2_nodes, x3_nodes)
@@ -612,9 +667,13 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     # ── RTS smoother ─────────────────────────────────────────────────────
     log_fn("    Computing RTS smoother...")
-    smoother_marginals, skill_smooth = smoother_history(p_f_history, p_p_history,
+    sm = smoother_history(p_f_history, p_p_history,
         x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8,
         x_true_obs=x_true_obs, n_substeps=n_substeps)
+    smoother_marginals  = sm.marginals_x1
+    smoother_marg_x2    = sm.marginals_x2
+    smoother_marg_x3    = sm.marginals_x3
+    skill_smooth        = sm.skill_smooth
 
     z_scores_smooth = _compute_smoother_zscores(
         smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
@@ -629,7 +688,9 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         z_scores_smooth=z_scores_smooth,
         t_prior_dense=t_prior_dense, prior_marg_dense=prior_marg_dense,
         t_post_dense=t_post_dense, post_marg_dense=post_marg_dense,
+        post_marg_x2_dense=post_marg_x2_dense, post_marg_x3_dense=post_marg_x3_dense,
         smoother_marginals=smoother_marginals,
+        smoother_marg_x2=smoother_marg_x2, smoother_marg_x3=smoother_marg_x3,
         skill_smooth=skill_smooth,
     )
 end

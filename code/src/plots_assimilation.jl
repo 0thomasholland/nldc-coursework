@@ -2,6 +2,15 @@
 # Sections 3 & 4: Bayesian assimilation plots
 # ---------------------------------------------------------------------------
 
+# Compute posterior mean and std from a vector of marginal PDFs over x1_nodes.
+function _marg_moments(marg_history, x1_nodes)
+    dx1 = length(x1_nodes) > 1 ? x1_nodes[2] - x1_nodes[1] : 1.0
+    mus  = [sum(x1_nodes .* m) * dx1 for m in marg_history]
+    sigs = [sqrt(max(sum((x1_nodes .- mu).^2 .* m) * dx1, 0.0))
+            for (mu, m) in zip(mus, marg_history)]
+    return mus, sigs
+end
+
 """
     plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
                       x1_nodes, x_true_x1; ...) -> Figure
@@ -74,6 +83,211 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
         scatter!(ax_post, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
     end
     axislegend(ax_post)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_assimilation_lines(t_obs, post_marg_history, smoother_marg_history,
+                            x1_nodes, x_true_x1; ...) -> Figure
+
+Same layout as plot_assimilation but replaces heatmaps with posterior mean ± std lines,
+computed from the marginal PDFs.
+"""
+function plot_assimilation_lines(t_obs, post_marg_history, smoother_marg_history,
+    x1_nodes, x_true_x1; title="", t_prior=nothing, t_post=nothing,
+    det_line=nothing, sde_line=nothing, outpath=nothing,
+    truth_color=COLOR_SDE, truth_label="SDE truth",
+    shared_ylims=nothing)
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 2/3)), fontsize=FONT_SIZE)
+    title_suffix = isempty(title) ? "" : " — $title"
+
+    t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
+    t_post_hm  = isnothing(t_post)  ? t_obs : t_post
+
+    mus_f, sigs_f = _marg_moments(post_marg_history,     x1_nodes)
+    mus_s, sigs_s = _marg_moments(smoother_marg_history, x1_nodes)
+
+    # shared y-limits
+    if !isnothing(shared_ylims)
+        ylo, yhi = shared_ylims
+    else
+        all_mu  = vcat(mus_f, mus_s)
+        all_sig = vcat(sigs_f, sigs_s)
+        pad = 0.5
+        ylo = minimum(all_mu .- all_sig) - pad
+        yhi = maximum(all_mu .+ all_sig) + pad
+    end
+
+    for (panel, t_hm, mus, sigs, panel_title) in (
+            (1, t_prior_hm, mus_f, sigs_f, "Filter posterior mean ± std x₁$title_suffix"),
+            (2, t_post_hm,  mus_s, sigs_s, "Smoother mean ± std x₁$title_suffix"))
+        ax = Axis(fig[panel, 1]; xlabel="t", ylabel="x₁", title=panel_title,
+                  xautolimitmargin=(0, 0))
+        band!(ax, t_hm, mus .- sigs, mus .+ sigs; color=(truth_color, 0.2))
+        lines!(ax, t_hm, mus; color=truth_color, linewidth=2.0, label="post. mean")
+        if !isnothing(det_line)
+            lines!(ax, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
+        end
+        if !isnothing(sde_line)
+            lines!(ax, sde_line[1], sde_line[2]; color=(truth_color, 0.5), linewidth=1.2,
+                   linestyle=:dash, label=truth_label)
+        end
+        scatter!(ax, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
+        ylims!(ax, ylo, yhi)
+        axislegend(ax; position=:lt)
+    end
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_assimilation_x123(t_obs,
+        post_marg_x1_dense, smoother_marg_x1,
+        post_marg_x2_dense, smoother_marg_x2,
+        post_marg_x3_dense, smoother_marg_x3,
+        x1_nodes, x2_nodes, x3_nodes, x_true_obs; ...) -> Figure
+
+Six-panel heatmap figure (3 rows × 2 cols) showing the Bayesian DA cycle on all
+three marginals inferred from x₁ observations:
+  - Rows: x₁, x₂, x₃ marginals
+  - Cols: Filter posterior | Smoother posterior
+Overlays true trajectory scatter at observation times.
+"""
+function plot_assimilation_x123(t_obs,
+    post_marg_x1_dense, smoother_marg_x1,
+    post_marg_x2_dense, smoother_marg_x2,
+    post_marg_x3_dense, smoother_marg_x3,
+    x1_nodes, x2_nodes, x3_nodes, x_true_obs;
+    title="", t_prior=nothing, t_post=nothing,
+    det_line=nothing, sde_line=nothing, outpath=nothing,
+    truth_color=COLOR_SDE, truth_label="SDE truth",
+    shared_ylims_x1=nothing)
+
+    n_obs = length(t_obs)
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 1.4)), fontsize=FONT_SIZE)
+    title_suffix = isempty(title) ? "" : " — $title"
+
+    t_f = isnothing(t_prior) ? t_obs : t_prior
+    t_s = isnothing(t_post)  ? t_obs : t_post
+
+    vars = (
+        (1, "x₁", x1_nodes, post_marg_x1_dense, smoother_marg_x1, 1, shared_ylims_x1),
+        (2, "x₂", x2_nodes, post_marg_x2_dense, smoother_marg_x2, 2, nothing),
+        (3, "x₃", x3_nodes, post_marg_x3_dense, smoother_marg_x3, 3, nothing),
+    )
+
+    for (row, varname, nodes, filt_marg, smooth_marg, obs_row, ylims_hint) in vars
+        # Compute y-limits from probability mass
+        if !isnothing(ylims_hint)
+            ylo, yhi = ylims_hint
+        else
+            all_mass = vec(sum(hcat(filt_marg..., smooth_marg...), dims=2))
+            threshold = 0.005 * maximum(all_mass)
+            active = nodes[all_mass .> threshold]
+            if isempty(active)
+                ylo, yhi = nodes[1], nodes[end]
+            else
+                pad = max(0.3 * (active[end] - active[1]), 0.3)
+                ylo = active[1] - pad
+                yhi = active[end] + pad
+            end
+        end
+
+        for (col, t_hm, marg_hist, panel_label) in (
+                (1, t_f, filt_marg,   "Filter p($varname|y₁…yₜ)$title_suffix"),
+                (2, t_s, smooth_marg, "Smoother p($varname)$title_suffix"))
+            ax = Axis(fig[row, col]; xlabel="t", ylabel=varname,
+                title=panel_label, xautolimitmargin=(0, 0))
+            mat = Matrix(hcat(marg_hist...)')
+            heatmap!(ax, t_hm, nodes, mat; colormap=COLORMAP_ASSIM)
+            ylims!(ax, ylo, yhi)
+            if row == 1 && !isnothing(det_line)
+                lines!(ax, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
+            end
+            if row == 1 && !isnothing(sde_line)
+                lines!(ax, sde_line[1], sde_line[2]; color=(truth_color, 0.8), linewidth=1.2, label=truth_label)
+            end
+            scatter!(ax, t_obs, x_true_obs[obs_row, :]; color=truth_color, markersize=5,
+                label=row == 1 ? "true $varname" : nothing)
+            row == 1 && axislegend(ax)
+        end
+    end
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_assimilation_lines_x123(t_obs,
+        post_marg_x1_dense, smoother_marg_x1,
+        post_marg_x2_dense, smoother_marg_x2,
+        post_marg_x3_dense, smoother_marg_x3,
+        x1_nodes, x2_nodes, x3_nodes, x_true_obs; ...) -> Figure
+
+Six-panel mean ± std figure (3 rows × 2 cols) showing inferred x₁, x₂, x₃
+from x₁-only observations:
+  - Rows: x₁, x₂, x₃ marginals
+  - Cols: Filter posterior | Smoother posterior
+"""
+function plot_assimilation_lines_x123(t_obs,
+    post_marg_x1_dense, smoother_marg_x1,
+    post_marg_x2_dense, smoother_marg_x2,
+    post_marg_x3_dense, smoother_marg_x3,
+    x1_nodes, x2_nodes, x3_nodes, x_true_obs;
+    title="", t_prior=nothing, t_post=nothing,
+    det_line=nothing, sde_line=nothing, outpath=nothing,
+    truth_color=COLOR_SDE, truth_label="SDE truth",
+    shared_ylims_x1=nothing)
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 1.4)), fontsize=FONT_SIZE)
+    title_suffix = isempty(title) ? "" : " — $title"
+
+    t_f = isnothing(t_prior) ? t_obs : t_prior
+    t_s = isnothing(t_post)  ? t_obs : t_post
+
+    vars = (
+        (1, "x₁", x1_nodes, post_marg_x1_dense, smoother_marg_x1, 1, shared_ylims_x1),
+        (2, "x₂", x2_nodes, post_marg_x2_dense, smoother_marg_x2, 2, nothing),
+        (3, "x₃", x3_nodes, post_marg_x3_dense, smoother_marg_x3, 3, nothing),
+    )
+
+    for (row, varname, nodes, filt_marg, smooth_marg, obs_row, ylims_hint) in vars
+        mus_f, sigs_f = _marg_moments(filt_marg,   nodes)
+        mus_s, sigs_s = _marg_moments(smooth_marg, nodes)
+
+        if !isnothing(ylims_hint)
+            ylo, yhi = ylims_hint
+        else
+            all_mu  = vcat(mus_f, mus_s)
+            all_sig = vcat(sigs_f, sigs_s)
+            pad = 0.5
+            ylo = minimum(all_mu .- all_sig) - pad
+            yhi = maximum(all_mu .+ all_sig) + pad
+        end
+
+        for (col, t_hm, mus, sigs, panel_label) in (
+                (1, t_f, mus_f, sigs_f, "Filter mean ± std $varname$title_suffix"),
+                (2, t_s, mus_s, sigs_s, "Smoother mean ± std $varname$title_suffix"))
+            ax = Axis(fig[row, col]; xlabel="t", ylabel=varname,
+                title=panel_label, xautolimitmargin=(0, 0))
+            band!(ax, t_hm, mus .- sigs, mus .+ sigs; color=(truth_color, 0.2))
+            lines!(ax, t_hm, mus; color=truth_color, linewidth=2.0, label="post. mean")
+            if row == 1 && !isnothing(det_line)
+                lines!(ax, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
+            end
+            if row == 1 && !isnothing(sde_line)
+                lines!(ax, sde_line[1], sde_line[2]; color=(truth_color, 0.5), linewidth=1.2,
+                    linestyle=:dash, label=truth_label)
+            end
+            scatter!(ax, t_obs, x_true_obs[obs_row, :]; color=truth_color, markersize=5, label="true $varname")
+            ylims!(ax, ylo, yhi)
+            axislegend(ax; position=:lt)
+        end
+    end
 
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
