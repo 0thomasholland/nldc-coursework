@@ -31,7 +31,8 @@ export
     make_grid, gaussian_prior, grid_volume, normalise_pdf!,
     predict_step!, analysis_step!, reanalysis,
     smooth_step_rts!, smoother_history,
-    marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
+    marginal_x1, marginal_x2, marginal_x3,
+    event_probability, posterior_mean_var, true_state_quantile,
     run_assimilation,
     # plots.jl — infrastructure
     set_pdf_dir, save_figure,
@@ -39,11 +40,14 @@ export
     # plots.jl — figures
     plot_timeseries, plot_attractor, plot_lyapunov, plot_correlation_dim,
     plot_sde_ensemble, plot_sde_divergence_3d, plot_sde_spread, plot_recurrence_hist,
-    plot_assimilation, plot_da_snapshots, plot_reanalysis,
+    plot_assimilation, plot_assimilation_lines,
+    plot_assimilation_x123, plot_assimilation_lines_x123,
+    plot_da_snapshots, plot_reanalysis,
     plot_zscore_kde, plot_zscore_sq_kde, plot_zscore_kde_facet, plot_zscore_skill_facet, plot_zscore_timeseries, plot_tracking_skill,
     plot_phase_plane_push, plot_interval_sensitivity, plot_bifurcation,
     kl_divergence, plot_kl_divergence, plot_predictability,
     plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_event_forecast_rmse_comparison,
+    plot_event_forecast_pdf_comparison,
     plot_forecast_skill_horizon, plot_coverage_zscore,
     attractor_entropy, differential_entropy
 

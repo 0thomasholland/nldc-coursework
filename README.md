@@ -22,6 +22,7 @@ The primary aim of this project is to investigate the chaotic dynamics of fricti
 
 <p align="center">
   <img src="https://github.com/0thomasholland/nldc-coursework/blob/main/.figures/code_example.png?raw=true" width="49%">
+  <img src="https://github.com/0thomasholland/nldc-coursework/blob/main/figures/fig5_bayes_sde_assimilation_x123.png?raw=true" width="49%">
 </p>
 
 ## Code structure

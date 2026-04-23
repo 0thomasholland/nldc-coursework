@@ -18,11 +18,11 @@ const N_SUBSTEPS = 10                 # prediction sub-steps per observation int
 
 # ── Shared RNG seeds ──
 const RNG_SEED_SDE_ANALYSIS_BASE = 10_000
-const RNG_SEED_SDE_DIVERGENCE_BASE = 20_000
+const RNG_SEED_SDE_DIVERGENCE_BASE = 2000
 const RNG_SEED_SDE_PUSH_BASE = 30_000
 const RNG_SEED_BAYES_DET = 42
-const RNG_SEED_BAYES_SDE = 123
-const RNG_SEED_BAYES_SDE_X23 = 69420
+const RNG_SEED_BAYES_SDE = 1233
+const RNG_SEED_BAYES_SDE_X23 = 4566
 const RNG_SEED_EVENT_FC = 123
 const RNG_SEED_EVENT_OBS = 42
 const RNG_SEED_INTERVAL_OBS_BASE = 42
@@ -49,7 +49,7 @@ const ENSEMBLE_ALPHAS = [0.4, 0.65, 0.9]   # light→dark for increasing σ
 
 # ── Grid resolutions ──
 const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
-const N_GRID_COARSE = 30                 # coarse grid (sections 5 forecast, 7, 8)
+const N_GRID_COARSE = 40                 # coarse grid (sections 5 forecast, 7, 8)
 
 # ── Section 2: SDE ensemble ──
 const N_ENSEMBLE = 200
@@ -66,7 +66,7 @@ const N_OBS_PER_EVENT = 5
 const DT_BURST = 2.0               # spacing within observation burst
 const N_FORECAST = 5                  # future events to predict
 const DT_SUB_MAX = 4.0               # max sub-step during assimilation
-const DT_FORECAST_SUB = 2.0               # sub-step during forecast
+const DT_FORECAST_SUB = 1.0               # sub-step during forecast
 const DT_OBS_REGULAR = 10.0              # regular observation spacing
 const T_EVENT_WINDOW = 25.0              # prospective window for P(earthquake)
 
