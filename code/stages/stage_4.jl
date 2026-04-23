@@ -55,8 +55,8 @@ tlog("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
 
 # Grids
 traj_full_fc = x_det'
-x1n_fc, x2n_fc, x3n_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID, margin=0.2)
-x1f_fc, x2f_fc, x3f_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID_COARSE, margin=0.2)
+x1n_fc, x2n_fc, x3n_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID, margin=GRID_MARGIN)
+x1f_fc, x2f_fc, x3f_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID_COARSE, margin=GRID_MARGIN)
 
 σ_climate = std(x_det[1, WARMUP_IDX:end])
 lyapunov_time = τ_L
@@ -81,8 +81,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         prob_sde_fc = SDEProblem(ode!, sde_diffusion!, u0_sde_fc,
             (t_start_sim, T_forecast_end + 5.0), p_sde_fc;
             noise_rate_prototype=zeros(3))
-        sol_sde_fc = solve(prob_sde_fc, EulerHeun(); dt=0.0005,
-            saveat=0.1, verbose=false, rng=rng_sde_fc)
+        sol_sde_fc = solve(prob_sde_fc, EulerHeun(); dt=DT_SDE_BAYES,
+            saveat=DT_SAVE, verbose=false, rng=rng_sde_fc)
         tlog("    SDE solved: $(length(sol_sde_fc.t)) steps")
         t_sde_fc = sol_sde_fc.t
         x_sde_fc = hcat(sol_sde_fc.u...)
@@ -95,8 +95,8 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         prob_sde_x23_fc = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_fc,
             (t_start_sim, T_forecast_end + 5.0), p_sde_x23_fc;
             noise_rate_prototype=zeros(3))
-        sol_sde_x23_fc = solve(prob_sde_x23_fc, EulerHeun(); dt=0.0005,
-            saveat=0.1, verbose=false, rng=rng_sde_x23_fc)
+        sol_sde_x23_fc = solve(prob_sde_x23_fc, EulerHeun(); dt=DT_SDE_BAYES,
+            saveat=DT_SAVE, verbose=false, rng=rng_sde_x23_fc)
         tlog("    SDE(x₂x₃) solved: $(length(sol_sde_x23_fc.t)) steps")
         t_sde_fc = sol_sde_x23_fc.t
         x_sde_fc = hcat(sol_sde_x23_fc.u...)
@@ -143,7 +143,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         copy!(p_sub_fc, p_current_fc)
         for s in 1:nsub
             predict_step!(p_pred_fc, p_sub_fc, x1n_fc, x2n_fc, x3n_fc,
-                p_det_fc, dt_sub; abstol=1e-8, reltol=1e-8)
+                p_det_fc, dt_sub; abstol=ABSTOL_DA, reltol=RELTOL_DA)
             t_sub = t_prev_fc + s * dt_sub
             μ_sub, σ²_sub = posterior_mean_var(p_pred_fc, x1n_fc, x2n_fc, x3n_fc)
             push!(t_assim_dense, t_sub)
@@ -215,7 +215,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     while t_fc_current < T_end_fc
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_current)
         predict_step!(p_fc_next, p_fc, x1f_fc, x2f_fc, x3f_fc,
-            p_det_fc, dt_step; abstol=1e-7, reltol=1e-7)
+            p_det_fc, dt_step; abstol=ABSTOL_FC, reltol=RELTOL_FC)
         t_fc_current += dt_step
         next!(prog_fc)
         push!(t_forecast, t_fc_current)
@@ -253,6 +253,19 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         lead
     end
 
+    # Coverage horizon: last lead time at which cumulative fraction within 1σ ≥ 68%
+    in_sigma = abs.(mean_x1_forecast .- x1_true_forecast) .<= std_x1_forecast
+    cumulative_coverage = cumsum(in_sigma) ./ (1:length(in_sigma))
+    cov_idx = findlast(cumulative_coverage .>= 0.68)
+    T_coverage = if isnothing(cov_idx)
+        tlog("    Coverage horizon: never reached 68%.")
+        0.0
+    else
+        lead = t_forecast[cov_idx] - T_start_fc
+        tlog("    Coverage horizon (68%): $(round(lead, digits=2)) t.u. ($(round(lead/lyapunov_time, digits=2)) τ_L)")
+        lead
+    end
+
     results_fc[case_name] = (
         t_obs_all=t_obs_all, t_forecast=t_forecast,
         p_event_assimilation=p_event_assim, p_event_forecast=p_event_forecast,
@@ -262,7 +275,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         mean_x1_forecast=mean_x1_forecast, std_x1_forecast=std_x1_forecast,
         x1_true_assim=x1_true_assim_dense, x1_true_forecast=x1_true_forecast,
         x1f_nodes=collect(x1f_fc), marg_x1_forecast=marg_x1_forecast,
-        T_skill_horizon=T_skill_horizon,
+        T_skill_horizon=T_skill_horizon, T_coverage=T_coverage,
         y_obs_all=y_obs_all, x_true_obs_all=x_true_obs_all,
     )
 end
@@ -285,6 +298,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     ode_mean_x1_forecast=ode_fc.mean_x1_forecast, ode_std_x1_forecast=ode_fc.std_x1_forecast,
     ode_x1_true_assim=ode_fc.x1_true_assim, ode_x1_true_forecast=ode_fc.x1_true_forecast,
     ode_marg_x1_forecast=ode_fc.marg_x1_forecast, ode_T_skill_horizon=ode_fc.T_skill_horizon,
+    ode_T_coverage=ode_fc.T_coverage,
     sde_t_assim_dense=sde_fc.t_assim_dense,
     sde_t_forecast=sde_fc.t_forecast,
     sde_p_event_assim=sde_fc.p_event_assimilation,
@@ -293,6 +307,7 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_mean_x1_forecast=sde_fc.mean_x1_forecast, sde_std_x1_forecast=sde_fc.std_x1_forecast,
     sde_x1_true_assim=sde_fc.x1_true_assim, sde_x1_true_forecast=sde_fc.x1_true_forecast,
     sde_marg_x1_forecast=sde_fc.marg_x1_forecast, sde_T_skill_horizon=sde_fc.T_skill_horizon,
+    sde_T_coverage=sde_fc.T_coverage,
     sde_x23_t_assim_dense=sde_x23_fc.t_assim_dense,
     sde_x23_t_forecast=sde_x23_fc.t_forecast,
     sde_x23_p_event_assim=sde_x23_fc.p_event_assimilation,
@@ -300,5 +315,6 @@ jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     sde_x23_mean_x1_assim=sde_x23_fc.mean_x1_assim, sde_x23_std_x1_assim=sde_x23_fc.std_x1_assim,
     sde_x23_mean_x1_forecast=sde_x23_fc.mean_x1_forecast, sde_x23_std_x1_forecast=sde_x23_fc.std_x1_forecast,
     sde_x23_x1_true_assim=sde_x23_fc.x1_true_assim, sde_x23_x1_true_forecast=sde_x23_fc.x1_true_forecast,
-    sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon)
+    sde_x23_marg_x1_forecast=sde_x23_fc.marg_x1_forecast, sde_x23_T_skill_horizon=sde_x23_fc.T_skill_horizon,
+    sde_x23_T_coverage=sde_x23_fc.T_coverage)
 tlog("  Saved event_forecast.jld2")

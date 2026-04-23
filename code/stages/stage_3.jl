@@ -28,7 +28,7 @@ t_start_bayes = t_det[obs_indices[1]]
 tlog("  Observation window: t ∈ [$(round(t_start_bayes, digits=1)), $(round(t_obs_bayes[end], digits=1))]")
 
 # Grid (shared between det and SDE cases)
-x1_nodes_b, x2_nodes_b, x3_nodes_b, _ = make_grid(x_det'; n_per_axis=N_GRID, margin=0.2)
+x1_nodes_b, x2_nodes_b, x3_nodes_b, _ = make_grid(x_det'; n_per_axis=N_GRID, margin=GRID_MARGIN)
 tlog("  Grid: $(N_GRID)³ = $(N_GRID^3) points")
 
 # Deterministic window for plotting
@@ -78,7 +78,7 @@ prob_sde_bayes = SDEProblem(ode!, sde_diffusion!, u0_sde_bayes,
     (t_start_bayes, t_end_sde_bayes), p_sde_bayes;
     noise_rate_prototype=zeros(3))
 sol_sde_bayes = solve(prob_sde_bayes, EulerHeun();
-    dt=0.0005, saveat=DT_OBS_BAYES / 10, verbose=false)
+    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false)
 
 # Interpolate SDE truth at observation times
 x_sde_at_obs = Matrix{Float64}(undef, 3, N_OBS_BAYES)
@@ -127,7 +127,7 @@ prob_sde_x23_bayes = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_bayes,
     (t_start_bayes, t_end_sde_x23_bayes), p_sde_x23_bayes;
     noise_rate_prototype=zeros(3))
 sol_sde_x23_bayes = solve(prob_sde_x23_bayes, EulerHeun();
-    dt=0.0005, saveat=DT_OBS_BAYES / 10, verbose=false)
+    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false)
 
 # Interpolate SDE x23 truth at observation times
 x_sde_x23_at_obs = Matrix{Float64}(undef, 3, N_OBS_BAYES)

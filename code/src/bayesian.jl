@@ -89,18 +89,6 @@ function gaussian_prior(x1_nodes, x2_nodes, x3_nodes, μ, σ_prior=0.1)
     return p
 end
 
-"""
-    uniform_prior(x1_nodes, x2_nodes, x3_nodes) -> Array{Float64, 3}
-
-Uninformative (flat) prior: constant probability density across the entire grid.
-Normalised so that ∑ p × ΔV = 1.
-"""
-function uniform_prior(x1_nodes, x2_nodes, x3_nodes)
-    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-    p = ones(n1, n2, n3)
-    normalise_pdf!(p, x1_nodes, x2_nodes, x3_nodes)
-    return p
-end
 
 # ---------------------------------------------------------------------------
 # Augmented ODE for backward integration + log-Jacobian tracking

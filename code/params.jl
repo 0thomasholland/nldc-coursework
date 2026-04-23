@@ -74,6 +74,9 @@ const T_EVENT_WINDOW = 25.0              # prospective window for P(earthquake)
 const N_KAPPA = 1000
 const KAPPA_LO = 0.20
 const KAPPA_HI = 1.10
+const T_BIF_END = 3000.0              # bifurcation ODE integration end
+const T_BIF_TRANSIENT = 1000.0        # bifurcation warm-up period
+const DT_BIF_SAVE = 0.05              # bifurcation solution save interval
 
 # ── Section 7: Predictability ──
 const σ_INIT_PRED = 0.05              # initial distribution width
@@ -82,3 +85,29 @@ const DT_STEP_PRED = 5.0               # push-forward step size
 # ── Section 8: Interval sensitivity ──
 const N_OBS_IS = 20                # observations per interval experiment
 const DT_OBS_VALUES = [1, 2, 4, 8, 16, 32, 64]
+
+# ── Solver tolerances ──
+const ABSTOL_TRAJ = 1e-10             # ODE trajectory and Lyapunov
+const RELTOL_TRAJ = 1e-10
+const ABSTOL_DA = 1e-8                # DA prediction step
+const RELTOL_DA = 1e-8
+const ABSTOL_FC = 1e-7                # forecast prediction step (coarser grid)
+const RELTOL_FC = 1e-7
+
+# ── Integration time spans ──
+const T_END = 4000.0                  # deterministic ODE integration end
+const T_TRANSIENT = 400.0             # warm-up period (same time units)
+const DT_SAVE = 0.1                   # solution save interval
+const DT_REORTHO = 1.0                # Lyapunov re-orthogonalization interval
+
+# ── SDE solver ──
+const DT_SDE_FINE = 0.001             # EulerHeun step for SDE ensemble
+const DT_SDE_BAYES = 0.0005           # EulerHeun step for DA/forecast SDE truth
+const SDE_SIGMA_VALS = [0.005, 0.01, 0.02]   # noise levels for ensemble survey
+
+# ── Phase-plane push ──
+const PUSH_SNAPSHOT_OFFSETS = [1.0, 20.0, 40.0, 60.0, 90.0]
+const N_PUSH_CLOUD = 500
+
+# ── Grid ──
+const GRID_MARGIN = 0.2               # fractional padding on attractor bounding box

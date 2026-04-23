@@ -9,14 +9,13 @@ t_det = d["t"];
 x_det = d["x"];
 close(d)
 
-σ_VALS = [0.005, 0.01, 0.02]
 u0_sde = x_det[:, 1]   # attractor point at t=400
 
-t_sde = collect(range(T_SDE_START, T_SDE_END; step=0.1))
+t_sde = collect(range(T_SDE_START, T_SDE_END; step=DT_SAVE))
 N_T_SDE = length(t_sde)
 
 # Helper: run ensemble for a given diffusion function
-function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=σ_VALS)
+function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=SDE_SIGMA_VALS)
     tlog("  Running $label ensembles (t ∈ [$T_SDE_START, $T_SDE_END], N=$N_ENSEMBLE)...")
     ens_x1 = Vector{Matrix{Float64}}(undef, length(σ_vals))
     ivls_all = Vector{Vector{Float64}}(undef, length(σ_vals))
@@ -29,7 +28,7 @@ function run_sde_ensemble(diffusion_fn!, label, seed_base; σ_vals=σ_VALS)
         Threads.@threads for itraj in 1:N_ENSEMBLE
             rng_sde = Random.MersenneTwister(seed_base * iσ + itraj)
             prob = SDEProblem(ode!, diffusion_fn!, u0_sde, (T_SDE_START, T_SDE_END), p_sde)
-            sol_e = solve(prob, EulerHeun(); dt=0.001, saveat=0.1, verbose=false, rng=rng_sde)
+            sol_e = solve(prob, EulerHeun(); dt=DT_SDE_FINE, saveat=DT_SAVE, verbose=false, rng=rng_sde)
             n = min(length(sol_e.t), N_T_SDE)
             x1_mat[1:n, itraj] = sol_e[1, 1:n]
             next!(prog_sde)
@@ -55,8 +54,8 @@ end
 # 2a. Run ensembles — noise on x₁
 ensemble_x1, intervals_sde = run_sde_ensemble(sde_diffusion!, "SDE(x₁)", RNG_SEED_SDE_ANALYSIS_BASE)
 
-# 2a′. Run ensembles — noise on x₂, x₃ (scaled to 0.05% level)
-σ_VALS_X23 = σ_VALS .* (σ_SDE_X23 / σ_SDE)   # scale [0.005, 0.01, 0.02] → [0.00025, 0.0005, 0.001]
+# 2a′. Run ensembles — noise on x₂, x₃ (same amplitude ratio as x₁ case; σ_SDE_X23/σ_SDE = 1)
+σ_VALS_X23 = SDE_SIGMA_VALS .* (σ_SDE_X23 / σ_SDE)   # currently σ_SDE_X23 == σ_SDE → same values
 ensemble_x1_x23, intervals_sde_x23 = run_sde_ensemble(sde_diffusion_x23!, "SDE(x₂x₃)", RNG_SEED_SDE_ANALYSIS_BASE + 50_000; σ_vals=σ_VALS_X23)
 
 # Deterministic inter-event intervals
@@ -70,6 +69,12 @@ let local_t_last = NaN
     end
 end
 tlog("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
+
+# Ensemble spread stats (time-mean of cross-ensemble σ(x₁), per noise level)
+for (label, ens, σ_vals_ens) in [("SDE(x₁)", ensemble_x1, SDE_SIGMA_VALS), ("SDE(x₂x₃)", ensemble_x1_x23, σ_VALS_X23)]
+    parts = join(["σ=$(σ_vals_ens[iσ]): σ̄(x₁)=$(round(mean(filter(!isnan, std(ens[iσ], dims=2))), digits=3))" for iσ in eachindex(σ_vals_ens)], ",  ")
+    tlog("  $label spread — $parts")
+end
 
 # 2b. 3D divergence trajectories
 tlog("  Generating 3D divergence trajectories...")
@@ -97,20 +102,19 @@ for i in 1:3
 end
 
 # 2c. Phase-plane push
-PUSH_SNAPSHOT_OFFSETS = [1.0, 20.0, 40.0, 60.0, 90.0]
 p_push = make_params(; σ=σ_SDE, ν=ν_RAD)
 tspan_push = (T_SDE_START, T_SDE_START + maximum(PUSH_SNAPSHOT_OFFSETS))
 n_save_push = length(PUSH_SNAPSHOT_OFFSETS)
 
 function run_push_clouds(diffusion_fn!, label, seed_base, p_params)
     tlog("  Phase-plane push ($label)...")
-    clouds = zeros(3, n_save_push, 500)
-    prog = Progress(500, 1, "  Pushing clouds ($label): ")
-    Threads.@threads for itraj in 1:500
+    clouds = zeros(3, n_save_push, N_PUSH_CLOUD)
+    prog = Progress(N_PUSH_CLOUD, 1, "  Pushing clouds ($label): ")
+    Threads.@threads for itraj in 1:N_PUSH_CLOUD
         rng_push = Random.MersenneTwister(seed_base + itraj)
         prob_push = SDEProblem(ode!, diffusion_fn!, u0_sde, tspan_push, p_params)
         sol_push = solve(prob_push, EulerHeun();
-            dt=0.001, saveat=T_SDE_START .+ PUSH_SNAPSHOT_OFFSETS,
+            dt=DT_SDE_FINE, saveat=T_SDE_START .+ PUSH_SNAPSHOT_OFFSETS,
             save_start=false, verbose=false, rng=rng_push)
         n = min(size(sol_push, 2), n_save_push)
         clouds[:, 1:n, itraj] = Array(sol_push)[:, 1:n]
@@ -125,7 +129,7 @@ snapshot_clouds_x23 = run_push_clouds(sde_diffusion_x23!, "x₂x₃", RNG_SEED_S
 
 # 2d. Save
 jldsave(joinpath(DATA_DIR, "sde_ensembles.jld2");
-    t_sde, σ_vals=σ_VALS, ensemble_x1,
+    t_sde, σ_vals=SDE_SIGMA_VALS, ensemble_x1,
     intervals_det, intervals_sde, u0_sde,
     trajs_3d, det_traj_3d,
     snapshot_clouds, PUSH_SNAPSHOT_OFFSETS,

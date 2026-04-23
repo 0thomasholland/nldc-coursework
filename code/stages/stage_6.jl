@@ -14,7 +14,7 @@ p = make_params()
 τ_L = 1 / λ₁
 tlog("  λ₁ = $(round(λ₁, digits=6)),  τ_L = $(round(τ_L, digits=1))")
 
-x1n_pr, x2n_pr, x3n_pr, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=0.2)
+x1n_pr, x2n_pr, x3n_pr, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=GRID_MARGIN)
 tlog("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
 
 # Climate entropy
@@ -42,7 +42,7 @@ p_next_pr = similar(p_current_pr)
 prog_pred = Progress(N_STEPS_PRED, 1, "  Push-forward: ")
 for step_pr in 1:N_STEPS_PRED
     predict_step!(p_next_pr, p_current_pr, x1n_pr, x2n_pr, x3n_pr, p, DT_STEP_PRED;
-        abstol=1e-7, reltol=1e-7)
+        abstol=ABSTOL_FC, reltol=RELTOL_FC)
     H_t = differential_entropy(p_next_pr, x1n_pr, x2n_pr, x3n_pr)
     push!(t_vals_pred, step_pr * DT_STEP_PRED)
     push!(entropy_vals, H_t)

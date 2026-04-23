@@ -13,9 +13,9 @@ prog_bif = Progress(N_KAPPA, 1, "  Bifurcation: ")
 Threads.@threads for idx in 1:N_KAPPA
     κp = kappa_prime_vals[idx]
     p_bif = make_params(; κ_prime=κp)
-    prob = ODEProblem(ode!, float.(u0), (0.0, 3000.0), p_bif)
-    sol_bif = solve(prob, Vern9(); abstol=1e-8, reltol=1e-8, saveat=0.05, verbose=false)
-    post_idx = findfirst(sol_bif.t .>= 1000.0)
+    prob = ODEProblem(ode!, float.(u0), (0.0, T_BIF_END), p_bif)
+    sol_bif = solve(prob, Vern9(); abstol=ABSTOL_DA, reltol=RELTOL_DA, saveat=DT_BIF_SAVE, verbose=false)
+    post_idx = findfirst(sol_bif.t .>= T_BIF_TRANSIENT)
     if isnothing(post_idx)
         maxima_by_kappa[idx] = Float64[]
     else
