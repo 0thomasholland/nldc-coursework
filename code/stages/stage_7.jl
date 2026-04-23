@@ -31,7 +31,7 @@ max_end_idx = T_START_IDX_IS + largest_stride_is * N_OBS_IS
 @assert max_end_idx <= length(t_det) "Trajectory too short for requested N_OBS × max(DT_OBS)"
 
 # Grid (shared across all intervals)
-x1n_is, x2n_is, x3n_is, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=0.2)
+x1n_is, x2n_is, x3n_is, _ = make_grid(x_det'; n_per_axis=N_GRID_COARSE, margin=GRID_MARGIN)
 tlog("  Grid: $(N_GRID_COARSE)³ = $(N_GRID_COARSE^3) points")
 
 # Common prior
@@ -71,7 +71,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         copy!(p_sub_is, p_current_is)
         for _ in 1:N_SUBSTEPS
             predict_step!(p_pred_is, p_sub_is, x1n_is, x2n_is, x3n_is,
-                p, dt_sub_is; abstol=1e-8, reltol=1e-8)
+                p, dt_sub_is; abstol=ABSTOL_DA, reltol=RELTOL_DA)
             copy!(p_sub_is, p_pred_is)
         end
 

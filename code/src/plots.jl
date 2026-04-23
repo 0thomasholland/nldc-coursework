@@ -47,14 +47,6 @@ set_theme!(Theme(
     ),
 ))
 
-# Legacy helper
-const FIG_RESOLUTION = (round(Int, PDF_FULL), round(Int, PDF_FULL * 3 / 4))
-
-function _fig_ax(layout=(1, 1); resolution=FIG_RESOLUTION)
-    fig = Figure(; size=resolution, fontsize=FONT_SIZE)
-    axes = [Axis(fig[i, j]) for i in 1:layout[1], j in 1:layout[2]]
-    return fig, axes
-end
 
 # ---------------------------------------------------------------------------
 # Plot sub-files (split by analysis section for readability)

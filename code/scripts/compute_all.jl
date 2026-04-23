@@ -5,7 +5,7 @@ Eliminates repeated startup/compilation overhead from running each stage
 as a separate `julia` invocation. Stages run sequentially since they share
 global scope; the main win is paying package-loading cost once.
 
-Usage:  julia --project --threads=auto compute_all.jl
+Usage:  julia --project --threads=auto scripts/compute_all.jl
 """
 
 using DifferentialEquations, StochasticDiffEq
@@ -13,11 +13,11 @@ using Interpolations
 using JLD2, Statistics, LinearAlgebra, Random, Dates
 using ProgressMeter
 
-include("src/SpringSlider.jl");
+include("../src/SpringSlider.jl");
 using .SpringSlider;
-include("params.jl")
+include("../params.jl")
 
-const DATA_DIR = joinpath(@__DIR__, "data")
+const DATA_DIR = joinpath(@__DIR__, "../data")
 mkpath(DATA_DIR)
 
 # Remove stale sentinel files
@@ -34,25 +34,25 @@ tlog("Threads: $(Threads.nthreads())\n")
 
 try
     tlog("[1/7] Deterministic analysis")
-    include("stages/stage_1.jl")
+    include("../stages/stage_1.jl")
 
     tlog("\n[2/7] SDE ensemble")
-    include("stages/stage_2.jl")
+    include("../stages/stage_2.jl")
 
     tlog("\n[3/7] Bayesian DA")
-    include("stages/stage_3.jl")
+    include("../stages/stage_3.jl")
 
     tlog("\n[4/7] Event forecasting")
-    include("stages/stage_4.jl")
+    include("../stages/stage_4.jl")
 
     tlog("\n[5/7] Bifurcation diagram")
-    include("stages/stage_5.jl")
+    include("../stages/stage_5.jl")
 
     tlog("\n[6/7] Predictability horizon")
-    include("stages/stage_6.jl")
+    include("../stages/stage_6.jl")
 
     tlog("\n[7/7] Interval sensitivity")
-    include("stages/stage_7.jl")
+    include("../stages/stage_7.jl")
 
     # Signal success to plot worker
     touch(joinpath(DATA_DIR, ".done"))

@@ -19,18 +19,18 @@ include("plots.jl")
 export
     # system.jl
     SpringSliderParams, make_params, compute_kappa,
-    ode!, ode_neg!, ode_static, jacobian_f, trace_jac,
+    ode!, ode_static, jacobian_f, trace_jac,
     aug_backward_static, aug_forward_static,
     sde_diffusion!, sde_diffusion_x23!,
     find_local_maxima, nearest_idx,
     # lyapunov.jl
     lyapunov_spectrum, kaplan_yorke_dim,
     # dimension.jl
-    autocorr_zero, theiler_window, correlation_dimension,
+    theiler_window, correlation_dimension,
     # bayesian.jl
     make_grid, gaussian_prior, grid_volume, normalise_pdf!,
     predict_step!, analysis_step!, reanalysis,
-    _aug_forward!, smooth_step_rts!, smoother_history,
+    smooth_step_rts!, smoother_history,
     marginal_x1, event_probability, posterior_mean_var, true_state_quantile,
     run_assimilation,
     # plots.jl — infrastructure

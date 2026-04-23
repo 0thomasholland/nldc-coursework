@@ -7,9 +7,9 @@ p = make_params()
 tlog("  Parameters: β₁=$(p.β₁), β₂=$(p.β₂), ρ=$(p.ρ), κ=$(round(p.κ, digits=6)), v₀=$(p.v₀)")
 
 # 1a. Integrate ODE
-sol = solve(ODEProblem(ode!, u0, (0.0, 4000.0), p),
-    Vern9(); abstol=1e-10, reltol=1e-10, saveat=0.1)
-idx_post = findfirst(sol.t .>= 400.0)  # skip transient warm-up (t < 400)
+sol = solve(ODEProblem(ode!, u0, (0.0, T_END), p),
+    Vern9(); abstol=ABSTOL_TRAJ, reltol=RELTOL_TRAJ, saveat=DT_SAVE)
+idx_post = findfirst(sol.t .>= T_TRANSIENT)  # skip transient warm-up
 t_det = sol.t[idx_post:end]
 x_det = Array(sol)[:, idx_post:end]
 tlog("  Post-transient trajectory: $(length(t_det)) steps")
@@ -17,8 +17,8 @@ tlog("  Post-transient trajectory: $(length(t_det)) steps")
 # 1b. Lyapunov spectrum
 tlog("  Computing Lyapunov spectrum...")
 λ, λ_history = lyapunov_spectrum(p;
-    tspan=(0.0, 4000.0), u0=u0, dt_reortho=1.0, transient=400.0,
-    abstol=1e-10, reltol=1e-10)
+    tspan=(0.0, T_END), u0=u0, dt_reortho=DT_REORTHO, transient=T_TRANSIENT,
+    abstol=ABSTOL_TRAJ, reltol=RELTOL_TRAJ)
 λ_sorted = sort(λ; rev=true)
 D_KY = kaplan_yorke_dim(λ_sorted)
 tlog("  λ = $(round.(λ_sorted, digits=5)),  sum = $(round(sum(λ_sorted), digits=6))")

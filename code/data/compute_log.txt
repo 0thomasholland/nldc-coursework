@@ -1,6 +1,6 @@
 === Unified Compute Pipeline ===
 
-Started: 2026-04-13 13:10:01
+Started: 2026-04-17 13:19:06
 Threads: 8
 
 [1/7] Deterministic analysis
@@ -19,6 +19,8 @@ Threads: 8
   Running SDE(x₁) ensembles (t ∈ [400.0, 800.0], N=200)...
   Running SDE(x₂x₃) ensembles (t ∈ [400.0, 800.0], N=200)...
   Deterministic: 44 events, mean interval = 80.39
+  SDE(x₁) spread — σ=0.005: σ̄(x₁)=0.39,  σ=0.01: σ̄(x₁)=0.747,  σ=0.02: σ̄(x₁)=0.825
+  SDE(x₂x₃) spread — σ=0.005: σ̄(x₁)=0.853,  σ=0.01: σ̄(x₁)=0.904,  σ=0.02: σ̄(x₁)=0.94
   Generating 3D divergence trajectories...
   Phase-plane push (x₁)...
   Phase-plane push (x₂x₃)...
@@ -33,11 +35,11 @@ Threads: 8
   Saved bayes_det.jld2  (mean skill = 0.629)
 
   ── Section 4: SDE truth ──
-  Saved bayes_sde.jld2  (mean skill = 0.685)
+  Saved bayes_sde.jld2  (mean skill = 0.649)
 
   ── Section 4b: SDE truth (x₂x₃ noise) ──
-  Saved bayes_sde_x23.jld2  (mean skill = 0.687)
-  Mean skill — det: 0.629,  SDE(x₁): 0.685,  SDE(x₂x₃): 0.687
+  Saved bayes_sde_x23.jld2  (mean skill = 0.035)
+  Mean skill — det: 0.629,  SDE(x₁): 0.649,  SDE(x₂x₃): 0.035
 
 [4/7] Event forecasting
 ── Section 5: Event Forecasting ──
@@ -53,6 +55,7 @@ Threads: 8
     Free forecast phase...
     Forecast complete: 198 steps.
     Skill horizon: 234.0 t.u. (1.17 τ_L)
+    Coverage horizon (68%): 158.0 t.u. (0.79 τ_L)
 
   ── Case: SDE truth ──
     SDE solved: 15415 steps
@@ -62,6 +65,7 @@ Threads: 8
     Free forecast phase...
     Forecast complete: 198 steps.
     Skill horizon: 310.0 t.u. (1.55 τ_L)
+    Coverage horizon (68%): 140.0 t.u. (0.7 τ_L)
 
   ── Case: SDE_x23 truth ──
     SDE(x₂x₃) solved: 15415 steps
@@ -70,7 +74,8 @@ Threads: 8
     Interpolating to forecast grid (30³)...
     Free forecast phase...
     Forecast complete: 198 steps.
-    Skill horizon: 92.0 t.u. (0.46 τ_L)
+    Skill horizon: 228.0 t.u. (1.14 τ_L)
+    Coverage horizon (68%): 250.0 t.u. (1.25 τ_L)
   Saved event_forecast.jld2
 
 [5/7] Bifurcation diagram
@@ -131,4 +136,4 @@ Threads: 8
   64	0.321	   0.0671
 
 === All compute stages complete ===
-Finished: 2026-04-13 13:54:56
+Finished: 2026-04-17 13:58:04
