@@ -20,6 +20,10 @@ The primary aim of this project is to investigate the chaotic dynamics of fricti
 - Becker, Thorsten W. ‘Deterministic Chaos in Two State-Variable Friction Sliders and the Effect of Elastic Interactions’. In Geophysical Monograph Series, vol. 120, edited by John B. Rundle, Donald L. Turcotte, and William Klein. American Geophysical Union, 2000. https://doi.org/10.1029/GM120p0005.
 - Gualandi, A., D. Faranda, C. Marone, M. Cocco, and G. Mengaldo. ‘Deterministic and Stochastic Chaos Characterize Laboratory Earthquakes’. Earth and Planetary Science Letters 604 (February 2023): 117995. https://doi.org/10.1016/j.epsl.2023.117995.
 
+<p align="center">
+  <img src="https://github.com/0thomasholland/nldc-coursework/blob/main/.figures/code_example.png?raw=true" width="49%">
+</p>
+
 ## Code structure
 
 The code is structured as follows:
@@ -32,7 +36,6 @@ The code is structured as follows:
     * `bayes_deterministic.jl` & `bayes_sde_truth.jl`: Bayesian inference implementations.
     * `bifurcation.jl`: Instability and bifurcation analysis.
     * `event_forecasting.jl` & `predictability.jl`: Probabilistic forecasting models.
-
 
 
 All the figures are outputted to `report/figures/` as .pdf files for use in the report and to `figures/` as .png files for quick reference.
