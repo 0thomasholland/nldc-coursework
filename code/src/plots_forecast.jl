@@ -334,6 +334,19 @@ function plot_event_forecast_comparison(
             lines!(ax2, lead_all, xt_all; color=:black, linewidth=1.2,
                 linestyle=:dash, label="true x₁")
         end
+        # Observation dots (assimilation window)
+        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+                hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
+            obs_leads = ds.t_obs_all .- t_assim_end
+            obs_mask = obs_leads .<= 0.0
+            !isnothing(min_lead_time) && (obs_mask .&= obs_leads .>= min_lead_time)
+            if any(obs_mask)
+                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
+                          for t in ds.t_obs_all[obs_mask]]
+                scatter!(ax2, obs_leads[obs_mask], obs_x1;
+                    color=COLOR_OBS, markersize=4, label="obs")
+            end
+        end
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
 
         # True x₁ event lines on ax2
@@ -471,6 +484,19 @@ function plot_event_forecast_rmse_comparison(
             lines!(ax1, lead_all, xt_all; color=:black, linewidth=1.2,
                 linestyle=:dash, label="true x₁")
         end
+        # Observation dots (assimilation window)
+        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+                hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
+            obs_leads = ds.t_obs_all .- t_assim_end
+            obs_mask = obs_leads .<= 0.0
+            !isnothing(min_lead_time) && (obs_mask .&= obs_leads .>= min_lead_time)
+            if any(obs_mask)
+                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
+                          for t in ds.t_obs_all[obs_mask]]
+                scatter!(ax1, obs_leads[obs_mask], obs_x1;
+                    color=COLOR_OBS, markersize=4, label="obs")
+            end
+        end
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
 
         # True x₁ event lines on ax1
@@ -588,7 +614,7 @@ function plot_event_forecast_pdf_comparison(
                 am_mat = Matrix(hcat(ds.marg_x1_assim[mask_am]...)')
                 clim_hi_am = quantile(vec(am_mat), clip_quantile)
                 heatmap!(ax1, am_leads[mask_am], ds.x1n_nodes, am_mat;
-                    colormap=COLORMAP_ASSIM, colorrange=(0.0, clim_hi_am))
+                    colormap=COLORMAP_ASSIM, colorrange=(0.0, clim_hi_am), interpolate=true)
             end
         end
 
@@ -611,6 +637,19 @@ function plot_event_forecast_pdf_comparison(
         elseif !isempty(lead_times_plot)
             lines!(ax1, lead_times_plot, x1_true_forecast_plot;
                 color=:black, linewidth=1.0, linestyle=:dash, label="true x₁")
+        end
+        # Observation dots (assimilation window)
+        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+                hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
+            obs_leads = ds.t_obs_all .- t_assim_end
+            obs_mask = obs_leads .<= 0.0
+            !isnothing(min_lead_time) && (obs_mask .&= obs_leads .>= min_lead_time)
+            if any(obs_mask)
+                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
+                          for t in ds.t_obs_all[obs_mask]]
+                scatter!(ax1, obs_leads[obs_mask], obs_x1;
+                    color=COLOR_OBS, markersize=4, label="obs")
+            end
         end
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
 
@@ -723,12 +762,33 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
         z = abs.(ds.mean_x1_forecast .- ds.x1_true_forecast) ./ max.(ds.std_x1_forecast, 1e-6)
         cumz = cumsum(z) ./ (1:length(z))
 
-        lines!(ax, lead_times, z; color=(col, 0.3), linewidth=0.8)
-        lines!(ax, lead_times, cumz; color=col, linewidth=2.0, label=label)
+        cross_idx = findfirst(cumz .>= 1.0)
+
+        if isnothing(cross_idx)
+            # Never crosses — plot full lines normally
+            lines!(ax, lead_times, z;    color=(col, 0.3), linewidth=0.8)
+            lines!(ax, lead_times, cumz; color=col,        linewidth=2.0, label=label)
+        else
+            t_cross = lead_times[cross_idx]
+            # Before crossing
+            lines!(ax, lead_times[1:cross_idx], z[1:cross_idx];
+                   color=(col, 0.3), linewidth=0.8)
+            lines!(ax, lead_times[1:cross_idx], cumz[1:cross_idx];
+                   color=col, linewidth=2.0, label=label)
+            # After crossing — 60% opacity
+            lines!(ax, lead_times[cross_idx:end], z[cross_idx:end];
+                   color=(col, 0.18), linewidth=0.8)
+            lines!(ax, lead_times[cross_idx:end], cumz[cross_idx:end];
+                   color=(col, 0.6), linewidth=2.0)
+            # Vertical marker at crossing
+            vlines!(ax, [t_cross]; color=(col, 0.8), linewidth=1.2, linestyle=:solid)
+        end
     end
 
     hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
         label="z = 1 (ideal)")
+    vlines!(ax, [lyapunov_time]; color=(:black, 0.5), linewidth=1.5, linestyle=:dash,
+        label="Lyapunov time τ_L")
 
     ylims!(ax, 0, nothing)
     axislegend(ax; position=:lt)
