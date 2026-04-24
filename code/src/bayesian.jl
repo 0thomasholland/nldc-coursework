@@ -112,6 +112,8 @@ function _aug_backward!(du, u, p_sys, t)
     # d(logJ)/dt = -tr(J_forward) under backward integration
     J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
     J33 = -ρ * ex
+    # J22 = ∂ẋ₂/∂x₂ = 0 in the quasistatic limit (ν=0): ẋ₂ = -κ(eˣ¹-v₀)
+    # depends only on x₁, so tr(J) = J₁₁ + J₃₃ exactly.
     du[4] = -(J11 + J33)
     return nothing
 end
@@ -291,7 +293,7 @@ end
     -> NamedTuple with marginals_x1, marginals_x2, marginals_x3, skill_smooth
 """
 function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
-    abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing)
+    abstol=1e-8, reltol=1e-8, x_true_obs=nothing, n_substeps=nothing, max_ratio=100.0)
 
     n_steps = length(p_p_history)
     p_s_current = copy(p_f_history[end])
@@ -311,7 +313,7 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     end
 
     for i in n_steps:-1:1
-        smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol)
+        smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol, max_ratio)
         copy!(p_s_current, p_s_prev)
         marginals_x1[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
         marginals_x2[i] = marginal_x2(p_s_current, x1_nodes, x2_nodes, x3_nodes)
@@ -665,11 +667,11 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
     z_scores_prior = [(x_true_obs[1, n] - prior_mean_hist[n][1]) / sqrt(prior_var_hist[n][1])
                       for n in 1:N_OBS]
 
-    # ── RTS smoother ─────────────────────────────────────────────────────
-    log_fn("    Computing RTS smoother...")
+    # ── RTS smoother (capped, max_ratio=100) ─────────────────────────────
+    log_fn("    Computing RTS smoother (capped, max_ratio=100)...")
     sm = smoother_history(p_f_history, p_p_history,
         x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8,
-        x_true_obs=x_true_obs, n_substeps=n_substeps)
+        x_true_obs=x_true_obs, n_substeps=n_substeps, max_ratio=100.0)
     smoother_marginals  = sm.marginals_x1
     smoother_marg_x2    = sm.marginals_x2
     smoother_marg_x3    = sm.marginals_x3
@@ -677,6 +679,17 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     z_scores_smooth = _compute_smoother_zscores(
         smoother_marginals, x1_nodes, x_true_obs, n_substeps, N_OBS)
+
+    # ── RTS smoother (uncapped, max_ratio=Inf) ────────────────────────────
+    log_fn("    Computing RTS smoother (uncapped, max_ratio=Inf)...")
+    sm_unc = smoother_history(p_f_history, p_p_history,
+        x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8,
+        x_true_obs=x_true_obs, n_substeps=n_substeps, max_ratio=Inf)
+    smoother_marginals_unc = sm_unc.marginals_x1
+    skill_smooth_unc       = sm_unc.skill_smooth
+
+    z_scores_smooth_unc = _compute_smoother_zscores(
+        smoother_marginals_unc, x1_nodes, x_true_obs, n_substeps, N_OBS)
 
     return (
         prior_marg_hist=prior_marg_hist, post_marg_hist=post_marg_hist,
@@ -686,11 +699,14 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         marg_prior0=marg_prior0, marg_reana=marg_reana,
         z_scores=z_scores, z_scores_prior=z_scores_prior,
         z_scores_smooth=z_scores_smooth,
+        z_scores_smooth_unc=z_scores_smooth_unc,
         t_prior_dense=t_prior_dense, prior_marg_dense=prior_marg_dense,
         t_post_dense=t_post_dense, post_marg_dense=post_marg_dense,
         post_marg_x2_dense=post_marg_x2_dense, post_marg_x3_dense=post_marg_x3_dense,
         smoother_marginals=smoother_marginals,
         smoother_marg_x2=smoother_marg_x2, smoother_marg_x3=smoother_marg_x3,
         skill_smooth=skill_smooth,
+        smoother_marginals_unc=smoother_marginals_unc,
+        skill_smooth_unc=skill_smooth_unc,
     )
 end

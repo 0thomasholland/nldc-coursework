@@ -146,6 +146,9 @@ function trace_jac(u, p::SpringSliderParams)
     J11 = (J11_qs - ν * ex * dx1) / D
     J22 = -ν * ex * ex / D
     J33 = -ρ * ex
+    # NOTE: When ν=0 (quasistatic limit used by the DA forward model), J22=0
+    # because ẋ₂ = -κ(eˣ¹ - v₀) depends only on x₁, so ∂ẋ₂/∂x₂ = 0.
+    # The trace then reduces to J₁₁ + J₃₃, as used in the augmented backward ODE.
     return J11 + J22 + J33
 end
 
