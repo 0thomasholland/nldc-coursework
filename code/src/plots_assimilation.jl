@@ -906,7 +906,7 @@ function plot_smoother_comparison_all(
         σ̂ = min(std(z), (quantile(z, 0.75) - quantile(z, 0.25)) / 1.34)
         h = max(1.06 * σ̂ * n^(-0.2), 0.05)
         xs = range(min(minimum(z) - 3h, -4.0), max(maximum(z) + 3h, 4.0); length=200)
-        ys = [mean(pdf(Normal(zi, h), x) for zi in z) for x in xs]
+        ys = [mean(exp(-0.5 * ((x - zi) / h)^2) / (h * sqrt(2π)) for zi in z) for x in xs]
         return collect(xs), ys
     end
 
@@ -925,7 +925,7 @@ function plot_smoother_comparison_all(
         xs_cap, ys_cap = silverman_kde_local(z_cap)
         xs_unc, ys_unc = silverman_kde_local(z_unc)
 
-        lines!(ax_z, xs_ref, pdf.(Normal(), xs_ref);
+        lines!(ax_z, xs_ref, exp.(.-0.5 .* xs_ref .^ 2) ./ sqrt(2π);
             color=(:black, 0.35), linewidth=1.2, linestyle=:dash, label="N(0,1)")
         lines!(ax_z, xs_cap, ys_cap; color=(col, 0.9), linewidth=2.0, label="Capped ≤100")
         lines!(ax_z, xs_unc, ys_unc; color=(col, 0.55), linewidth=2.0,
