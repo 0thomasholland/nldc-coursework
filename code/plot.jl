@@ -3,8 +3,9 @@ Generate all figures from pre-computed data files.
 
 Run after compute.jl:
   julia --project plot.jl
+  julia --project plot.jl --data-path=data/old
 
-Reads:  data/*.jld2
+Reads:  <data-path>/*.jld2   (default: data/)
 Writes: figures/*.png  (quick-view)
         report/figures/*.pdf  (for LaTeX)
 """
@@ -16,7 +17,12 @@ include("src/SpringSlider.jl")
 using .SpringSlider
 include("params.jl")
 
-const DATA_DIR    = joinpath(@__DIR__, "data")
+# ── Parse --data-path=<dir> from ARGS ────────────────────────────────────────
+let data_arg = filter(a -> startswith(a, "--data-path="), ARGS)
+    _data_rel = isempty(data_arg) ? "data" : split(data_arg[1], "="; limit=2)[2]
+    global const DATA_DIR = isabspath(_data_rel) ? _data_rel : joinpath(@__DIR__, _data_rel)
+end
+
 const FIGURES_DIR = joinpath(@__DIR__, "..", "figures")
 const PDF_DIR     = joinpath(@__DIR__, "..", "report", "figures")
 
@@ -33,6 +39,7 @@ let old_fig = joinpath(FIGURES_DIR, "old"), old_pdf = joinpath(PDF_DIR, "old")
     for f in readdir(PDF_DIR; join=true)
         endswith(f, ".pdf") && mv(f, joinpath(old_pdf, basename(f)); force=true)
     end
+    println("Reading data from: $DATA_DIR")
     println("Archived existing figures to figures/old/ and report/figures/old/")
 end
 
