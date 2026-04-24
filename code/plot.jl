@@ -314,6 +314,31 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
             outpath=joinpath(FIGURES_DIR, "fig6_tracking_skill.png"))
         println("  Saved fig6_tracking_skill")
 
+        # ── Smoother comparison: capped vs uncapped ─────────────────────────
+        has_unc_det = haskey(d_det, "z_scores_smooth_unc_det")
+        has_unc_sde = haskey(d, "z_scores_smooth_unc_sde")
+        has_unc_x23 = !isnothing(d_x23) && haskey(d_x23, "z_scores_smooth_unc_sde")
+        if has_unc_det && has_unc_sde && has_unc_x23
+            z_cap_det  = d_det["z_scores_smooth_det"]
+            z_unc_det  = d_det["z_scores_smooth_unc_det"]
+            sk_cap_det = d_det["skill_smooth_det"]
+            sk_unc_det = d_det["skill_smooth_unc_det"]
+            z_cap_sde  = d["z_scores_smooth_sde"]
+            z_unc_sde  = d["z_scores_smooth_unc_sde"]
+            sk_cap_sde = d["skill_smooth_sde"]
+            sk_unc_sde = d["skill_smooth_unc_sde"]
+            z_cap_x23  = d_x23["z_scores_smooth_sde"]
+            z_unc_x23  = d_x23["z_scores_smooth_unc_sde"]
+            sk_cap_x23 = d_x23["skill_smooth_sde"]
+            sk_unc_x23 = d_x23["skill_smooth_unc_sde"]
+            plot_smoother_comparison_all(
+                z_cap_det, z_unc_det, sk_cap_det, sk_unc_det,
+                z_cap_sde, z_unc_sde, sk_cap_sde, sk_unc_sde,
+                z_cap_x23, z_unc_x23, sk_cap_x23, sk_unc_x23;
+                outpath=joinpath(FIGURES_DIR, "figE_smoother_comparison.png"))
+            println("  Saved figE_smoother_comparison")
+        end
+
         close(d_det)
     end
 
@@ -367,7 +392,7 @@ function plot_section_5_event_forecast()::Bool
         x1f_nodes=x1f_nodes,
         marg_x1_assim=haskey(d, "sde_marg_x1_assim") ? d["sde_marg_x1_assim"] : Vector{Float64}[],
         t_marg_assim=haskey(d, "sde_t_marg_assim") ? d["sde_t_marg_assim"] : Float64[],
-        x1n_nodes=x1f_nodes,
+        x1n_nodes=get(d, "x1_nodes", x1f_nodes),
     )
     sde_x23 = haskey(d, "sde_x23_t_forecast") ? (
         t_assim_dense=d["sde_x23_t_assim_dense"], t_forecast=d["sde_x23_t_forecast"],
@@ -381,10 +406,10 @@ function plot_section_5_event_forecast()::Bool
         x1f_nodes=x1f_nodes,
         marg_x1_assim=haskey(d, "sde_x23_marg_x1_assim") ? d["sde_x23_marg_x1_assim"] : Vector{Float64}[],
         t_marg_assim=haskey(d, "sde_x23_t_marg_assim") ? d["sde_x23_t_marg_assim"] : Float64[],
-        x1n_nodes=x1f_nodes,
+        x1n_nodes=get(d, "x1_nodes", x1f_nodes),
     ) : nothing
 
-    max_lt = 200.0
+    max_lt = 400.0
 
     plot_event_forecast_heatmap(
         ode.t_assim_dense, ode.t_forecast, event_times, future_event_times,
@@ -421,19 +446,19 @@ function plot_section_5_event_forecast()::Bool
     plot_event_forecast_comparison(ode, sde, event_times, future_event_times, σ_climate;
         sde_x23_data=sde_x23,
         outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
-        max_lead_time=maximum(all_horizons))
+        max_lead_time=max_lt)
     println("  Saved figE_forecast_comparison")
 
     plot_event_forecast_rmse_comparison(ode, sde, event_times, future_event_times, σ_climate;
         sde_x23_data=sde_x23,
         outpath=joinpath(FIGURES_DIR, "figE_forecast_rmse_comparison.png"),
-        max_lead_time=maximum(all_horizons), min_lead_time=-200.0)
+        max_lead_time=max_lt, min_lead_time=-400.0)
     println("  Saved figE_forecast_rmse_comparison")
 
     plot_event_forecast_pdf_comparison(ode, sde, event_times, future_event_times, σ_climate;
         sde_x23_data=sde_x23,
         outpath=joinpath(FIGURES_DIR, "figE_forecast_pdf_comparison.png"),
-        max_lead_time=maximum(all_horizons), min_lead_time=-200.0)
+        max_lead_time=max_lt, min_lead_time=-400.0)
     println("  Saved figE_forecast_pdf_comparison")
 
     cov_datasets = [ode, sde]
