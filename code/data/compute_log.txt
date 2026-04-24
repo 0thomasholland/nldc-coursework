@@ -1,6 +1,6 @@
 === Spring-Slider Compute Pipeline ===
 
-Started: 2026-04-23 16:06:39
+Started: 2026-04-24 15:40:53
 Threads: 8
 
 [1/7] Deterministic Analysis
@@ -10,7 +10,12 @@ Threads: 8
   λ = [0.00501, -0.00028, -0.08107],  sum = -0.076343
   D_KY = 2.0583,  τ_L = 199.477
   Computing correlation dimension...
-  d₂ = 1.631 (Theiler=92), 1.6403 (no Theiler)
+  d₂ = 1.5684 (Theiler=92), 1.5764 (no Theiler)
+  Step-N convergence table (N=1000, 5000, 20000)...
+    N=1000: d₂=1.6111  (0.0s)
+    N=5000: d₂=1.5684  (0.5s)
+    N=20000: d₂=1.5732  (7.3s)
+  N convergence: N=1000 → d₂=1.6111,  N=5000 → d₂=1.5684,  N=20000 → d₂=1.5732
   Saved deterministic.jld2
 
 [2/7] SDE Ensemble Analysis
@@ -30,13 +35,4 @@ Threads: 8
 
   ── Deterministic truth ──
     Reanalysis (T_back=160)...
-    Computing RTS smoother...
-  Saved bayes_det.jld2  (mean skill = 0.646)
-
-  ── SDE truth (noise on x₁) ──
-    Reanalysis (T_back=160)...
-    Computing RTS smoother...
-  Saved bayes_sde.jld2  (mean skill = 0.521)
-
-  ── SDE truth (noise on x₂, x₃) ──
-    Reanalysis (T_back=160)...
+    Computing RTS smoother (capped, max_ratio=100)...

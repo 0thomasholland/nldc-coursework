@@ -1,0 +1,60 @@
+CITATIONS NEEDED
+================
+
+introduction.tex
+----------------
+- velocity-weakening friction law \citep{}
+  → Rate-and-state friction: Dieterich (1979) or Ruina (1983)
+
+- \citet{}, \citet{}  [line 5, spring-slider used for seismicity]
+  → Papers using Becker model for earthquake dynamics, e.g. Erickson et al., Mitsui & Hirahara
+
+methods.tex
+-----------
+- \citet{}  [course notes placeholder]
+  → Al-Attar NLDC/QCES lecture notes — check if al-attarDa380QCES_data_assimilation2026 covers this
+
+- Vern9 \citep{}
+  → Verner (2010), "Numerically optimal Runge-Kutta pairs with interpolants"
+
+- DifferentialEquations.jl \citep{}
+  → Rackauckas & Nie (2017), Journal of Open Research Software
+
+- Kaplan-Yorke dimension \citep{}
+  → Kaplan & Yorke (1979), Springer Lecture Notes in Mathematics 730
+
+- exp(log|J|) \citep{}  [Liouville / phase-space volume theorem]
+  → Jazwinski (1970) Stochastic Processes and Filtering Theory, or Arnold (1989)
+
+- Euler-Heun scheme \citep{}
+  → Kloeden & Platen (1992), Numerical Solution of Stochastic Differential Equations
+
+- Silverman's bandwidth rule \citep{}
+  → Silverman (1986), Density Estimation for Statistics and Data Analysis
+
+results.tex
+-----------
+- d2 <= D_KY inequality \citep{}
+  → Young (1982) dimension inequality, or Ott (1993) Chaos in Dynamical Systems (textbook)
+
+discussion.tex
+--------------
+- Theiler window \citep{theilerSpuriousDimensionCorrelation1986}
+  → Already in bib, just confirm key is correct
+
+- known limitation of grid methods for chaotic systems \citep{}
+  → Miller et al. (1994) or Anderson & Anderson (1999) on grid-based filters
+
+- tau_L scales to geological timescales \citep{}
+  → A seismic cycle model paper, e.g. Lapusta et al. (2000) or similar
+
+conclusion.tex
+--------------
+- random attractor framework \citep{}
+  → Crauel & Flandoli (1994) random attractors, or reuse Gualandi et al. (2023) [already in bib]
+
+- Ensemble Kalman Filter \citep{}
+  → Evensen (2003) Ocean Dynamics, or van Dinther et al. (2019) [already in bib as vandintherEnsembleDataAssimilation2019]
+
+- curse of dimensionality \citep{}
+  → Bellman (1957), Dynamic Programming
