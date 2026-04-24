@@ -92,7 +92,7 @@ At each analysis step, the fraction of total probability mass below the density 
 % model-truth mismatch. This metric should be interpreted as a tracking quality
 % indicator, not a classical calibration score.
 
-The final posterior at the end of the assimilation window is propagated backward across the entire timeline, yielding a sequence of smoothed marginal PDFs that incorporate information from all future observations.
+The Rauch--Tung--Striebel (RTS) smoother is applied as a backward pass over the stored filter and prediction marginals. At each step, the smoothed density is updated by multiplying the filter posterior by the ratio of the backward-propagated smoothed density to the one-step-ahead prediction, then renormalising. To avoid numerical blow-up from near-zero prediction densities, the ratio is capped at $r_{\rm max} = 100$; this is an approximation that limits the smoother's ability to sharply revise past estimates. The backward pass yields a sequence of smoothed marginal PDFs that incorporate information from all future observations.
 
 This is run across all three cases: the deterministic ODE truth and both SDE truths ($x_1$ noise and $x_2$/$x_3$ noise). At each observation time $t_n$ the filter z-score is defined as
 
@@ -111,6 +111,6 @@ Events are detected as local maxima of $x_1 \geq 2.0$ in the post-transient dete
 
 Noisy scalar observations of $x_1$ are collected at a fixed interval $\Delta t_{\rm obs} = 10$ time units throughout the assimilation window, yielding $N_{\rm obs} = 115$ observations over $t \in [430, 1550]$ ($\approx 5.6\,\tau_L$).  The observation noise is $\mathcal{N}(0, \sigma_{\rm obs}^2)$ with $\sigma_{\rm obs} = 0.05$, identical to the fixed-interval experiments.
 
-The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid; the final posterior is interpolated to a coarser $40^3$ grid for computational efficiency.  The posterior is then propagated forward without further observations over the next $N_{\rm forecast} = 5$ events, with sub-steps of $\Delta t_{\rm sub} = 1.0$ time units.
+The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid; the final posterior is propagated forward on the same $50^3$ grid without further observations over the next $N_{\rm forecast} = 5$ events, with sub-steps of $\Delta t_{\rm sub} = 1.0$ time units.
 
 At each forecast sub-step, the posterior mean and spread of $x_1$ are recorded. The chaotic stick-slip dynamics generate large but transient phase errors at event peaks, where a small timing mismatch between the forecast and truth produces a brief spike in $|\mathrm{error}|$ even when the forecast is otherwise skilful. The skill horizon is defined as the lead time at which a rolling mean absolute error (smoothed over one inter-event cycle, $\approx 80$ time units) first exceeds the climate standard deviation $\sigma_{\rm clim}$, estimated from the spread of $x_1$ over the post-transient trajectory. This rolling-mean criterion is preferable to a na\"ive first-crossing rule because it accounts for transient phase-error spikes at stick-slip events without penalising an otherwise skilful forecast.

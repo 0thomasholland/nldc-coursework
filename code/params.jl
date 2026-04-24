@@ -48,8 +48,8 @@ const STATE_COLORS = [COLOR_SDE, COLOR_ODE, COLOR_SDE_X23]
 const ENSEMBLE_ALPHAS = [0.4, 0.65, 0.9]   # light→dark for increasing σ
 
 # ── Grid resolutions ──
-const N_GRID = 50                 # fine grid (sections 3+4, 5 assimilation)
-const N_GRID_COARSE = 40                 # coarse grid (sections 5 forecast, 7, 8)
+const N_GRID = 50                 # grid resolution (all stages)
+const N_GRID_COARSE = 50          # forecast grid — same resolution as assimilation
 
 # ── Section 2: SDE ensemble ──
 const N_ENSEMBLE = 200
@@ -91,8 +91,8 @@ const ABSTOL_TRAJ = 1e-10             # ODE trajectory and Lyapunov
 const RELTOL_TRAJ = 1e-10
 const ABSTOL_DA = 1e-8                # DA prediction step
 const RELTOL_DA = 1e-8
-const ABSTOL_FC = 1e-7                # forecast prediction step (coarser grid)
-const RELTOL_FC = 1e-7
+const ABSTOL_FC = 1e-8                # forecast prediction step
+const RELTOL_FC = 1e-8
 
 # ── Integration time spans ──
 const T_END = 4000.0                  # deterministic ODE integration end
