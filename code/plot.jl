@@ -316,6 +316,35 @@ function plot_section_4_bayes_sde(; shared_ylims=nothing)::Bool
             outpath=joinpath(FIGURES_DIR, "fig6_tracking_skill.png"))
         println("  Saved fig6_tracking_skill")
 
+        # ── PIT + Talagrand rank histogram ──────────────────────────────────
+        has_marg_det = haskey(d_det, "post_marg_hist") && haskey(d_det, "smoother_marginals") && haskey(d_det, "t_post_dense")
+        has_marg_sde = haskey(d, "post_marg_hist") && haskey(d, "smoother_marginals") && haskey(d, "t_post_dense")
+        has_marg_x23 = !isnothing(d_x23) && haskey(d_x23, "post_marg_hist") && haskey(d_x23, "smoother_marginals") && haskey(d_x23, "t_post_dense")
+        if has_marg_det && has_marg_sde && has_marg_x23
+            # Helper: extract smoother marginals at observation times from dense array
+            function _smooth_at_obs(smooth_dense, t_dense, t_obs)
+                [smooth_dense[argmin(abs.(t_dense .- t))] for t in t_obs]
+            end
+            filt_marg_det   = d_det["post_marg_hist"]
+            filt_marg_sde   = d["post_marg_hist"]
+            filt_marg_x23   = d_x23["post_marg_hist"]
+            smooth_marg_det = _smooth_at_obs(d_det["smoother_marginals"], d_det["t_post_dense"], d_det["t_obs"])
+            smooth_marg_sde = _smooth_at_obs(d["smoother_marginals"],     d["t_post_dense"],     d["t_obs_abs"])
+            smooth_marg_x23 = _smooth_at_obs(d_x23["smoother_marginals"], d_x23["t_post_dense"], d_x23["t_obs_abs"])
+            x1_true_det = d_det["x_true_obs"][1, :]
+            x1_true_sde = d["x_sde_at_obs"][1, :]
+            x1_true_x23 = d_x23["x_sde_at_obs"][1, :]
+            plot_pit_rank_facet(
+                filt_marg_det,   filt_marg_sde,   filt_marg_x23,
+                smooth_marg_det, smooth_marg_sde, smooth_marg_x23,
+                d_det["x1_nodes"], d["x1_nodes"], d_x23["x1_nodes"],
+                x1_true_det, x1_true_sde, x1_true_x23,
+                d_det["z_scores_det"], d["z_scores_sde"], d_x23["z_scores_sde"],
+                d_det["z_scores_smooth_det"], d["z_scores_smooth_sde"], d_x23["z_scores_smooth_sde"];
+                outpath=joinpath(FIGURES_DIR, "fig8_pit_rank.png"))
+            println("  Saved fig8_pit_rank")
+        end
+
         # ── Smoother comparison: capped vs uncapped ─────────────────────────
         has_unc_det = haskey(d_det, "z_scores_smooth_unc_det")
         has_unc_sde = haskey(d, "z_scores_smooth_unc_sde")
