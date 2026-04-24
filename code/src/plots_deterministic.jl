@@ -64,18 +64,55 @@ function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=noth
 end
 
 """
-    plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing) -> Figure
+    plot_correlation_dim(logε, logC, slope_region, d₂;
+                         local_slope=nothing, theiler=0, outpath=nothing) -> Figure
+
+Two-panel figure:
+  - Left:  log₁₀ C(ε) vs log₁₀ ε with the detected scaling region highlighted
+  - Right: local slope d(logC)/d(logε) vs log₁₀ ε showing the plateau used for fitting.
+           The plateau panel is only shown when `local_slope` is provided.
 """
-function plot_correlation_dim(logε, logC, slope_region, d₂; theiler=0, outpath=nothing)
-    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 600 / 800)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="log₁₀(ε)", ylabel="log₁₀ C(ε)",
-        title="Correlation Dimension (Theiler=$theiler, d₂=$(round(d₂, digits=3)))")
-    scatter!(ax, logε, logC; color=COLOR_ODE, markersize=6)
+function plot_correlation_dim(logε, logC, slope_region, d₂;
+    local_slope=nothing, theiler=0, outpath=nothing)
+
+    has_slope = !isnothing(local_slope)
+    ncols = has_slope ? 2 : 1
+    fig = Figure(; size=(PDF_HALF * ncols, round(Int, PDF_HALF * 600 / 800)), fontsize=FONT_SIZE)
+
+    # ── Left: log-log C(ε) ──────────────────────────────────────────────────
+    ax = Axis(fig[1, 1];
+        xlabel="log₁₀(ε)", ylabel="log₁₀ C(ε)",
+        title="Correlation integral  (Theiler=$theiler)")
+    scatter!(ax, logε, logC; color=(COLOR_ODE, 0.6), markersize=5, label="C(ε)")
     if !isnothing(slope_region)
-        lines!(ax, logε[slope_region], logC[slope_region]; color=COLOR_SDE, linewidth=2,
-            label="slope = $(round(d₂, digits=3))")
-        axislegend(ax)
+        lines!(ax, logε[slope_region], logC[slope_region];
+            color=COLOR_SDE, linewidth=2.5,
+            label="scaling region  d₂=$(round(d₂, digits=3))")
+        axislegend(ax; position=:lt)
     end
+
+    # ── Right: local slope plateau ───────────────────────────────────────────
+    if has_slope
+        ax2 = Axis(fig[1, 2];
+            xlabel="log₁₀(ε)", ylabel="local slope  d(log C)/d(log ε)",
+            title="Scaling region detection")
+        valid = .!isnan.(local_slope)
+        scatter!(ax2, logε[valid], local_slope[valid];
+            color=(COLOR_ODE, 0.6), markersize=5, label="local slope")
+        if !isnothing(slope_region)
+            # Highlight the selected window
+            xs = logε[slope_region]
+            ys = local_slope[slope_region]
+            valid_sr = .!isnan.(ys)
+            scatter!(ax2, xs[valid_sr], ys[valid_sr];
+                color=COLOR_SDE, markersize=7, label="scaling region")
+            hlines!(ax2, [d₂];
+                color=(COLOR_SDE, 0.5), linewidth=1.5, linestyle=:dash,
+                label="d₂ = $(round(d₂, digits=3))")
+        end
+        axislegend(ax2; position=:rt)
+    end
+
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
