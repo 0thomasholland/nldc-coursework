@@ -75,15 +75,31 @@ T_theiler = theiler_window(x_det[1, :])
 rng_idx = 1:100:size(x_det, 2)
 dists_sample = [norm(x_det[:, i] - x_det[:, j]) for i in rng_idx, j in rng_idx if i != j]
 d_max = maximum(dists_sample)
-ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 0.5), length=30))
+# Upper ε extended to d_max (from 0.5*d_max) so the C(ε)→1 plateau is visible in the log-log plot
+ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 1.0), length=40))
 d₂_tw, logC_tw, logε_tw, slope_region_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
 d₂_no, logC_no, logε_no, slope_region_no = correlation_dimension(traj, ε_vals; theiler=0)
 tlog("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
+# Step-N convergence: run at N=1000, 5000, 20000 to quantify finite-sample bias
+tlog("  Step-N convergence table (N=1000, 5000, 20000)...")
+n_subsample_vals = [1000, 5000, 20_000]
+d₂_by_N = Float64[]
+time_by_N = Float64[]
+for N in n_subsample_vals
+    t0 = time()
+    d₂_N, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
+    push!(d₂_by_N, d₂_N)
+    push!(time_by_N, time() - t0)
+    tlog("    N=$N: d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
+end
+tlog("  N convergence: $(join(["N=$(n_subsample_vals[i]) → d₂=$(round(d₂_by_N[i],digits=4))" for i in eachindex(n_subsample_vals)], ",  "))")
+
 jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     t=t_det, x=x_det, λ=λ_sorted, λ_history, D_KY,
     d₂_tw, d₂_no, T_theiler, logC_tw, logε_tw, logC_no, logε_no,
-    slope_region_tw, slope_region_no)
+    slope_region_tw, slope_region_no,
+    d₂_by_N, n_subsample_vals, time_by_N)
 tlog("  Saved deterministic.jld2")
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -255,12 +271,15 @@ jldsave(joinpath(DATA_DIR, "bayes_det.jld2");
     skill_det=r_det.skill, skill_smooth_det=r_det.skill_smooth, kl_hist=r_det.kl_hist,
     z_scores_det=r_det.z_scores, z_scores_prior_det=r_det.z_scores_prior,
     z_scores_smooth_det=r_det.z_scores_smooth,
+    z_scores_smooth_unc_det=r_det.z_scores_smooth_unc,
+    skill_smooth_unc_det=r_det.skill_smooth_unc,
     marg_prior0=r_det.marg_prior0, marg_reana=r_det.marg_reana,
     t_prior_dense=r_det.t_prior_dense, prior_marg_dense=r_det.prior_marg_dense,
     t_post_dense=r_det.t_post_dense, post_marg_dense=r_det.post_marg_dense,
     post_marg_x2_dense=r_det.post_marg_x2_dense, post_marg_x3_dense=r_det.post_marg_x3_dense,
     smoother_marginals=r_det.smoother_marginals,
     smoother_marg_x2=r_det.smoother_marg_x2, smoother_marg_x3=r_det.smoother_marg_x3,
+    smoother_marginals_unc=r_det.smoother_marginals_unc,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_det.jld2  (mean skill = $(round(mean(r_det.skill), digits=3)))")
 
@@ -301,11 +320,14 @@ jldsave(joinpath(DATA_DIR, "bayes_sde.jld2");
     marg_prior0=r_sde.marg_prior0, marg_reana=r_sde.marg_reana,
     z_scores_sde=r_sde.z_scores, z_scores_prior_sde=r_sde.z_scores_prior,
     z_scores_smooth_sde=r_sde.z_scores_smooth,
+    z_scores_smooth_unc_sde=r_sde.z_scores_smooth_unc,
+    skill_smooth_unc_sde=r_sde.skill_smooth_unc,
     t_prior_dense=r_sde.t_prior_dense, prior_marg_dense=r_sde.prior_marg_dense,
     t_post_dense=r_sde.t_post_dense, post_marg_dense=r_sde.post_marg_dense,
     post_marg_x2_dense=r_sde.post_marg_x2_dense, post_marg_x3_dense=r_sde.post_marg_x3_dense,
     smoother_marginals=r_sde.smoother_marginals,
     smoother_marg_x2=r_sde.smoother_marg_x2, smoother_marg_x3=r_sde.smoother_marg_x3,
+    smoother_marginals_unc=r_sde.smoother_marginals_unc,
     t_sde_dense, x1_sde_dense,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_sde.jld2  (mean skill = $(round(mean(r_sde.skill), digits=3)))")
@@ -347,15 +369,24 @@ jldsave(joinpath(DATA_DIR, "bayes_sde_x23.jld2");
     marg_prior0=r_sde_x23.marg_prior0, marg_reana=r_sde_x23.marg_reana,
     z_scores_sde=r_sde_x23.z_scores, z_scores_prior_sde=r_sde_x23.z_scores_prior,
     z_scores_smooth_sde=r_sde_x23.z_scores_smooth,
+    z_scores_smooth_unc_sde=r_sde_x23.z_scores_smooth_unc,
+    skill_smooth_unc_sde=r_sde_x23.skill_smooth_unc,
     t_prior_dense=r_sde_x23.t_prior_dense, prior_marg_dense=r_sde_x23.prior_marg_dense,
     t_post_dense=r_sde_x23.t_post_dense, post_marg_dense=r_sde_x23.post_marg_dense,
     post_marg_x2_dense=r_sde_x23.post_marg_x2_dense, post_marg_x3_dense=r_sde_x23.post_marg_x3_dense,
     smoother_marginals=r_sde_x23.smoother_marginals,
     smoother_marg_x2=r_sde_x23.smoother_marg_x2, smoother_marg_x3=r_sde_x23.smoother_marg_x3,
+    smoother_marginals_unc=r_sde_x23.smoother_marginals_unc,
     t_sde_dense=t_sde_x23_dense, x1_sde_dense=x1_sde_x23_dense,
     det_window_t, det_window_x1)
 tlog("  Saved bayes_sde_x23.jld2  (mean skill = $(round(mean(r_sde_x23.skill), digits=3)))")
 tlog("  Mean skill — det: $(round(mean(r_det.skill), digits=3)),  SDE(x₁): $(round(mean(r_sde.skill), digits=3)),  SDE(x₂x₃): $(round(mean(r_sde_x23.skill), digits=3))")
+tlog("  Smoother z-score std (capped/uncapped):")
+for (label, r) in [("det", r_det), ("SDE(x₁)", r_sde), ("SDE(x₂x₃)", r_sde_x23)]
+    std_cap = std(r.z_scores_smooth)
+    std_unc = std(r.z_scores_smooth_unc)
+    tlog("    $label: capped=$(round(std_cap,digits=3))  uncapped=$(round(std_unc,digits=3))")
+end
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 4: Event-based Bayesian forecasting
