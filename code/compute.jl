@@ -77,8 +77,8 @@ dists_sample = [norm(x_det[:, i] - x_det[:, j]) for i in rng_idx, j in rng_idx i
 d_max = maximum(dists_sample)
 # Upper ε extended to d_max (from 0.5*d_max) so the C(ε)→1 plateau is visible in the log-log plot
 ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 1.0), length=40))
-d₂_tw, logC_tw, logε_tw, slope_region_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
-d₂_no, logC_no, logε_no, slope_region_no = correlation_dimension(traj, ε_vals; theiler=0)
+d₂_tw, logC_tw, logε_tw, slope_region_tw, local_slope_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
+d₂_no, logC_no, logε_no, slope_region_no, local_slope_no = correlation_dimension(traj, ε_vals; theiler=0)
 tlog("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
 # Step-N convergence: run at N=1000, 5000, 20000 to quantify finite-sample bias
@@ -88,7 +88,7 @@ d₂_by_N = Float64[]
 time_by_N = Float64[]
 for N in n_subsample_vals
     t0 = time()
-    d₂_N, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
+    d₂_N, _, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
     push!(d₂_by_N, d₂_N)
     push!(time_by_N, time() - t0)
     tlog("    N=$N: d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
@@ -99,6 +99,7 @@ jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     t=t_det, x=x_det, λ=λ_sorted, λ_history, D_KY,
     d₂_tw, d₂_no, T_theiler, logC_tw, logε_tw, logC_no, logε_no,
     slope_region_tw, slope_region_no,
+    local_slope_tw, local_slope_no,
     d₂_by_N, n_subsample_vals, time_by_N)
 tlog("  Saved deterministic.jld2")
 

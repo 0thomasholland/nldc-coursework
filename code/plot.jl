@@ -55,9 +55,11 @@ function plot_section_1_deterministic()::Bool
     println("  Saved fig1a, fig1b")
 
     plot_correlation_dim(d["logε_tw"], d["logC_tw"], get(d, "slope_region_tw", nothing), d["d₂_tw"];
+        local_slope=get(d, "local_slope_tw", nothing),
         theiler=d["T_theiler"],
         outpath=joinpath(FIGURES_DIR, "fig2a_corrDim_theiler.png"))
     plot_correlation_dim(d["logε_no"], d["logC_no"], get(d, "slope_region_no", nothing), d["d₂_no"];
+        local_slope=get(d, "local_slope_no", nothing),
         theiler=0,
         outpath=joinpath(FIGURES_DIR, "fig2b_corrDim_noTheiler.png"))
     println("  Saved fig2a, fig2b")

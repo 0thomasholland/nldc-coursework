@@ -50,7 +50,7 @@ where $\Theta$ is the Heaviside function and $N$ is the number of trajectory poi
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
 \end{equation}
 
-estimated by linear regression over the central 50\% of the log-log plot of $C(\varepsilon)$ against $\varepsilon$, corresponding to the scaling region where finite-size and noise effects are minimal.
+estimated by linear regression over an automatically detected scaling region. The local slope $d(\log C)/d(\log\varepsilon)$ is computed at each $\varepsilon$ via central differences, and points where $C(\varepsilon) < 0.005$ (noise floor) or $C(\varepsilon) > 0.90$ (saturation) are excluded. A sliding window of width $\approx n/3$ (where $n$ is the number of valid points) is swept across the valid range, and the window minimising the standard deviation of local slopes is selected as the scaling region. This plateau-detection approach avoids the saturation and noise-floor regimes that bias a fixed-window regression.
 
 
 \subsection{Stochastic implementation}

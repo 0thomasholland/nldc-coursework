@@ -2,7 +2,7 @@
 
 \subsection{Correlation dimension and finite-sample bias}
 
-The gap between $d_2 = 1.631$ and $D_{\rm KY} = 2.058$ is larger than would be expected for a well-converged estimator. The Grassberger--Procaccia algorithm is known to underestimate $d_2$ at finite sample size: with $N = 5{,}000$ subsampled points the correlation integral $C(\varepsilon)$ is computed from $\sim 1.25 \times 10^7$ pairs, which is sparse at large $\varepsilon$ and compresses the apparent scaling region. Table~\ref{tab:d2_convergence} shows the estimated $d_2$ at three sample sizes.
+The gap between $d_2 \approx 1.57$ and $D_{\rm KY} = 2.058$ is a genuine property of this attractor rather than a finite-sample artefact. Table~\ref{tab:d2_convergence} shows the estimated $d_2$ at three sample sizes using the local-slope plateau-detection method described in Section~\ref{sec:methods_corrDim}: the estimate stabilises between $N = 5{,}000$ and $N = 20{,}000$, confirming convergence. The Grassberger--Procaccia algorithm is known to underestimate $d_2$ at finite sample size \citep{grassbergerMeasuringStrangenessStrange1983}, but the sub-percent change from $N=5{,}000$ to $N=20{,}000$ indicates this bias is small here.
 
 \begin{table}[h]
   \centering
@@ -10,16 +10,16 @@ The gap between $d_2 = 1.631$ and $D_{\rm KY} = 2.058$ is larger than would be e
     \hline
     $N$ & $d_2$ (with Theiler) & Runtime \\
     \hline
-    1{,}000  & \texttt{TBD} & \texttt{TBD} \\
-    5{,}000  & 1.631        & $\sim$2 min  \\
-    20{,}000 & \texttt{TBD} & $\sim$16 min \\
+    1{,}000  & 1.611 & $<1\,\mathrm{s}$  \\
+    5{,}000  & 1.568 & $<1\,\mathrm{s}$  \\
+    20{,}000 & 1.573 & $\sim$7\,s \\
     \hline
   \end{tabular}
-  \caption{Grassberger--Procaccia correlation dimension at increasing sample sizes $N$, demonstrating finite-sample convergence. TBD values will be filled from the step-N convergence run.}
+  \caption{Grassberger--Procaccia correlation dimension at increasing sample sizes $N$ using the local-slope plateau-detection method. The estimate stabilises by $N=5{,}000$, confirming that the gap between $d_2 \approx 1.57$ and $D_{\rm KY} = 2.058$ is a genuine property of the attractor.}
   \label{tab:d2_convergence}
 \end{table}
 
-The upper limit of the $\varepsilon$ range has also been extended to $d_{\rm max}$ (the maximum pairwise distance in the trajectory), making the saturation plateau $C(\varepsilon) \to 1$ visible in the log-log plot and confirming the upper boundary of the scaling region (Fig.~\ref{fig:corrDim}). The inequality $d_2 \leq D_{\rm KY}$ is satisfied in all cases; any remaining gap at $N = 20{,}000$ is a genuine property of this attractor rather than a numerical artefact.
+The upper limit of the $\varepsilon$ range has been extended to $d_{\rm max}$ (the maximum pairwise distance in the trajectory), making the saturation plateau $C(\varepsilon) \to 1$ visible in the log-log plot and confirming the upper boundary of the scaling region (Fig.~\ref{fig:corrDim}). The inequality $d_2 \leq D_{\rm KY}$ is satisfied in all cases.
 
 
 % TODO [x23 SDE]: Update this subsection to discuss both noise models.
