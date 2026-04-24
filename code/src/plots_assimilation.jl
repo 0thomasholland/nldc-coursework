@@ -52,7 +52,7 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
         xautolimitmargin=(0, 0))
     t_prior_hm = isnothing(t_prior) ? t_obs : t_prior
     prior_mat = Matrix(hcat(post_marg_history...)')
-    heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=COLORMAP_ASSIM)
+    heatmap!(ax_prior, t_prior_hm, x1_nodes, prior_mat; colormap=COLORMAP_ASSIM, interpolate=true)
     ylims!(ax_prior, ylo, yhi)
     if !isnothing(det_line)
         lines!(ax_prior, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
@@ -71,7 +71,7 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
         xautolimitmargin=(0, 0))
     t_post_hm = isnothing(t_post) ? t_obs : t_post
     post_mat = Matrix(hcat(smoother_marg_history...)')
-    heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=COLORMAP_ASSIM)
+    heatmap!(ax_post, t_post_hm, x1_nodes, post_mat; colormap=COLORMAP_ASSIM, interpolate=true)
     ylims!(ax_post, ylo, yhi)
     if !isnothing(det_line)
         lines!(ax_post, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
@@ -203,7 +203,7 @@ function plot_assimilation_x123(t_obs,
             ax = Axis(fig[row, col]; xlabel="t", ylabel=varname,
                 title=panel_label, xautolimitmargin=(0, 0))
             mat = Matrix(hcat(marg_hist...)')
-            heatmap!(ax, t_hm, nodes, mat; colormap=COLORMAP_ASSIM)
+            heatmap!(ax, t_hm, nodes, mat; colormap=COLORMAP_ASSIM, interpolate=true)
             ylims!(ax, ylo, yhi)
             if row == 1 && !isnothing(det_line)
                 lines!(ax, det_line[1], det_line[2]; color=(:black, 0.6), linewidth=1.2, label="deterministic")
@@ -264,9 +264,10 @@ function plot_assimilation_lines_x123(t_obs,
         else
             all_mu  = vcat(mus_f, mus_s)
             all_sig = vcat(sigs_f, sigs_s)
+            true_vals = x_true_obs[obs_row, :]
             pad = 0.5
-            ylo = minimum(all_mu .- all_sig) - pad
-            yhi = maximum(all_mu .+ all_sig) + pad
+            ylo = min(minimum(all_mu .- all_sig), minimum(true_vals)) - pad
+            yhi = max(maximum(all_mu .+ all_sig), maximum(true_vals)) + pad
         end
 
         for (col, t_hm, mus, sigs, panel_label) in (
@@ -704,6 +705,85 @@ function plot_tracking_skill(skill_det, skill_sde; skill_sde_x23=nothing, outpat
 
     xlims!(ax, 0, 1)
     axislegend(ax; position=:rt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+# ---------------------------------------------------------------------------
+# Smoother comparison: capped (max_ratio=100) vs uncapped (max_ratio=Inf)
+# ---------------------------------------------------------------------------
+
+"""
+    plot_smoother_comparison_all(z_cap_det, z_unc_det, skill_cap_det, skill_unc_det,
+                                 z_cap_sde, z_unc_sde, skill_cap_sde, skill_unc_sde,
+                                 z_cap_x23, z_unc_x23, skill_cap_x23, skill_unc_x23;
+                                 outpath=nothing) -> Figure
+
+Three-row panel comparing capped (max_ratio=100) vs uncapped RTS smoother
+across all three DA cases (det truth, SDE(x₁), SDE(x₂x₃)).
+Left column: z-score KDE overlay with N(0,1) reference.
+Right column: skill score q time series.
+"""
+function plot_smoother_comparison_all(
+    z_cap_det, z_unc_det, skill_cap_det, skill_unc_det,
+    z_cap_sde, z_unc_sde, skill_cap_sde, skill_unc_sde,
+    z_cap_x23, z_unc_x23, skill_cap_x23, skill_unc_x23;
+    outpath=nothing)
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 1.1)), fontsize=FONT_SIZE)
+
+    cases = [
+        ("ODE truth",        z_cap_det, z_unc_det, skill_cap_det, skill_unc_det, COLOR_ODE),
+        ("SDE(x₁) truth",   z_cap_sde, z_unc_sde, skill_cap_sde, skill_unc_sde, COLOR_SDE),
+        ("SDE(x₂x₃) truth", z_cap_x23, z_unc_x23, skill_cap_x23, skill_unc_x23, COLOR_SDE_X23),
+    ]
+
+    function silverman_kde_local(z)
+        n = length(z)
+        σ̂ = min(std(z), (quantile(z, 0.75) - quantile(z, 0.25)) / 1.34)
+        h = max(1.06 * σ̂ * n^(-0.2), 0.05)
+        xs = range(min(minimum(z) - 3h, -4.0), max(maximum(z) + 3h, 4.0); length=200)
+        ys = [mean(pdf(Normal(zi, h), x) for zi in z) for x in xs]
+        return collect(xs), ys
+    end
+
+    xs_ref = range(-4, 4; length=300)
+
+    for (row, (lbl, z_cap, z_unc, sk_cap, sk_unc, col)) in enumerate(cases)
+        ax_z = Axis(fig[row, 1];
+            xlabel=row == 3 ? "z-score" : "",
+            ylabel="density",
+            title=row == 1 ? "Smoother z-score KDE" : "")
+        ax_q = Axis(fig[row, 2];
+            xlabel=row == 3 ? "Observation index" : "",
+            ylabel="Skill q  ($lbl)",
+            title=row == 1 ? "Smoother skill score" : "")
+
+        xs_cap, ys_cap = silverman_kde_local(z_cap)
+        xs_unc, ys_unc = silverman_kde_local(z_unc)
+
+        lines!(ax_z, xs_ref, pdf.(Normal(), xs_ref);
+            color=(:black, 0.35), linewidth=1.2, linestyle=:dash, label="N(0,1)")
+        lines!(ax_z, xs_cap, ys_cap; color=(col, 0.9), linewidth=2.0, label="Capped ≤100")
+        lines!(ax_z, xs_unc, ys_unc; color=(col, 0.55), linewidth=2.0,
+            linestyle=:dashdot, label="Uncapped")
+        xlims!(ax_z, -5, 5)
+        text!(ax_z, -4.7, maximum(ys_cap) * 0.92;
+            text="σ(cap)=$(round(std(z_cap),digits=2))  σ(unc)=$(round(std(z_unc),digits=2))",
+            fontsize=FONT_SIZE - 2, align=(:left, :top))
+        row == 1 && axislegend(ax_z; position=:lt)
+
+        lines!(ax_q, 1:length(sk_cap), sk_cap; color=(col, 0.9), linewidth=1.8, label="Capped ≤100")
+        lines!(ax_q, 1:length(sk_unc), sk_unc; color=(col, 0.55), linewidth=1.8,
+            linestyle=:dashdot, label="Uncapped")
+        hlines!(ax_q, [0.5]; color=(:black, 0.4), linewidth=1.2, linestyle=:dot, label="q=0.5")
+        ylims!(ax_q, 0, 1)
+        row == 1 && axislegend(ax_q; position=:rb)
+    end
+
+    Label(fig[0, :]; text="RTS smoother: capped (ratio ≤ 100) vs uncapped",
+        fontsize=FONT_SIZE + 1, halign=:center)
+
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
