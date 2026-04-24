@@ -710,6 +710,169 @@ function plot_tracking_skill(skill_det, skill_sde; skill_sde_x23=nothing, outpat
 end
 
 # ---------------------------------------------------------------------------
+# Calibration diagnostics: PIT and Talagrand rank histogram
+# ---------------------------------------------------------------------------
+
+"""
+    _compute_pit(marg_history, x1_nodes, x1_true) -> Vector{Float64}
+
+Probability Integral Transform for a sequence of x₁ marginal posteriors.
+PIT[n] = ∫_{-∞}^{x1_true[n]} p_n(x₁) dx₁.
+Under a calibrated marginal, PIT ~ Uniform(0,1) regardless of shape.
+"""
+function _compute_pit(marg_history, x1_nodes, x1_true)
+    dx1 = length(x1_nodes) > 1 ? x1_nodes[2] - x1_nodes[1] : 1.0
+    n_nodes = length(x1_nodes)
+    pit = Vector{Float64}(undef, length(marg_history))
+    for (n, (marg, xt)) in enumerate(zip(marg_history, x1_true))
+        cdf = cumsum(marg) .* dx1
+        total = cdf[end]
+        total > 0 && (cdf ./= total)
+        idx = searchsortedlast(x1_nodes, xt)
+        if idx <= 0
+            pit[n] = 0.0
+        elseif idx >= n_nodes
+            pit[n] = 1.0
+        else
+            t = (xt - x1_nodes[idx]) / (x1_nodes[idx+1] - x1_nodes[idx])
+            pit[n] = clamp(cdf[idx] + t * (cdf[idx+1] - cdf[idx]), 0.0, 1.0)
+        end
+    end
+    return pit
+end
+
+"""
+    _compute_rank_hist(marg_history, x1_nodes, x1_true; K=19) -> Vector{Int}
+
+Talagrand rank histogram: for each observation, draw K members from the
+marginal posterior via inverse CDF and record the rank of x1_true among them
+(rank ∈ 1..K+1). Under calibration, ranks are Uniform over 1..K+1.
+"""
+function _compute_rank_hist(marg_history, x1_nodes, x1_true; K=19)
+    dx1 = length(x1_nodes) > 1 ? x1_nodes[2] - x1_nodes[1] : 1.0
+    n_nodes = length(x1_nodes)
+    ranks = Vector{Int}(undef, length(marg_history))
+    for (n, (marg, xt)) in enumerate(zip(marg_history, x1_true))
+        cdf = cumsum(marg) .* dx1
+        total = cdf[end]
+        total > 0 && (cdf ./= total)
+        # Inverse-CDF sampling
+        us = sort(rand(K))
+        samples = Vector{Float64}(undef, K)
+        for (m, u) in enumerate(us)
+            idx = clamp(searchsortedfirst(cdf, u), 1, n_nodes)
+            samples[m] = x1_nodes[idx]
+        end
+        ranks[n] = sum(samples .< xt) + 1  # ∈ 1..K+1
+    end
+    return ranks
+end
+
+"""
+    plot_pit_rank_facet(...)  -> Figure
+
+3-column (det / SDE(x₁) / SDE(x₂x₃)) × 3-row calibration diagnostic figure:
+  Row 1: z-score KDE — filter (solid), smoother (dashed), N(0,1) reference (dotted)
+  Row 2: PIT histogram — filter (opaque bars) + smoother (translucent bars), uniform reference
+  Row 3: Talagrand rank histogram — filter (K ensemble members), uniform reference
+"""
+function plot_pit_rank_facet(
+    filt_marg_det, filt_marg_sde, filt_marg_x23,
+    smooth_marg_det, smooth_marg_sde, smooth_marg_x23,
+    x1_nodes_det, x1_nodes_sde, x1_nodes_x23,
+    x1_true_det, x1_true_sde, x1_true_x23,
+    z_post_det, z_post_sde, z_post_x23,
+    z_smooth_det, z_smooth_sde, z_smooth_x23;
+    K_rank=19, outpath=nothing)
+
+    function kde_curve(z, xs)
+        n = length(z)
+        iqr = quantile(z, 0.75) - quantile(z, 0.25)
+        sigma = min(std(z), iqr / 1.34)
+        h = max(1.06 * sigma * n^(-0.2), 0.15)
+        return [mean(exp.(-0.5 .* ((x .- z) ./ h) .^ 2) ./ (h * sqrt(2π))) for x in xs]
+    end
+
+    xs_z     = range(-6, 6; length=400)
+    norm_ref = exp.(.-0.5 .* xs_z .^ 2) ./ sqrt(2π)
+    pit_edges = 0:0.1:1
+    K1 = K_rank + 1
+
+    cases = [
+        ("det. truth",       COLOR_ODE,     x1_nodes_det, x1_true_det,
+         filt_marg_det,  smooth_marg_det,  z_post_det,  z_smooth_det),
+        ("SDE(x₁) truth",   COLOR_SDE,     x1_nodes_sde, x1_true_sde,
+         filt_marg_sde,  smooth_marg_sde,  z_post_sde,  z_smooth_sde),
+        ("SDE(x₂x₃) truth", COLOR_SDE_X23, x1_nodes_x23, x1_true_x23,
+         filt_marg_x23, smooth_marg_x23,  z_post_x23,  z_smooth_x23),
+    ]
+
+    fig = Figure(; size=(PDF_FULL, round(Int, PDF_FULL * 1.1)), fontsize=FONT_SIZE)
+    kde_axes = Axis[]
+
+    for (ci, (label, col, x1_nodes, x1_true,
+              filt_marg, smooth_marg, z_filt, z_smooth)) in enumerate(cases)
+
+        pit_filt   = _compute_pit(filt_marg,   x1_nodes, x1_true)
+        pit_smooth = _compute_pit(smooth_marg, x1_nodes, x1_true)
+        ranks_filt = _compute_rank_hist(filt_marg, x1_nodes, x1_true; K=K_rank)
+
+        n_obs = length(pit_filt)
+        exp_pit  = n_obs * 0.1          # expected count per 0.1-wide PIT bin
+        exp_rank = n_obs / K1           # expected count per rank bin
+
+        # ── Row 1: z-score KDE ──────────────────────────────────────────────
+        ax1 = Axis(fig[1, ci]; title=label, xticks=LinearTicks(5))
+        hideydecorations!(ax1; grid=false)
+        hidexdecorations!(ax1; grid=false, ticks=false, ticklabels=true)
+        lines!(ax1, xs_z, kde_curve(z_filt, xs_z);
+            color=col, linewidth=2.0, label="filter")
+        lines!(ax1, xs_z, kde_curve(z_smooth, xs_z);
+            color=(col, 0.55), linewidth=2.0, linestyle=:dash, label="smoother")
+        lines!(ax1, xs_z, norm_ref;
+            color=(:black, 0.4), linewidth=1.5, linestyle=:dot, label="N(0,1)")
+        vlines!(ax1, [0.0]; color=(:black, 0.2), linewidth=1)
+        xlims!(ax1, -6, 6)
+        ci == 1 && axislegend(ax1; position=:lt, labelsize=FONT_SIZE - 1)
+        push!(kde_axes, ax1)
+
+        # ── Row 2: PIT histogram ─────────────────────────────────────────────
+        ax2 = Axis(fig[2, ci];
+            xlabel=ci == 2 ? "PIT  =  CDF(x₁_true)" : "",
+            ylabel=ci == 1 ? "Count" : "",
+            title=ci == 1 ? "PIT histogram" : "")
+        hideydecorations!(ax2; grid=false, label=ci != 1, ticklabels=ci != 1, ticks=ci != 1)
+        hist!(ax2, pit_filt;   bins=pit_edges, color=(col, 0.75), label="filter")
+        hist!(ax2, pit_smooth; bins=pit_edges, color=(col, 0.25),
+              strokecolor=(col, 0.7), strokewidth=1.2, label="smoother")
+        hlines!(ax2, [exp_pit]; color=:black, linewidth=1.5, linestyle=:dash, label="uniform")
+        xlims!(ax2, 0, 1)
+        ci == 1 && axislegend(ax2; position=:rt, labelsize=FONT_SIZE - 1)
+
+        # ── Row 3: Talagrand rank histogram ─────────────────────────────────
+        ax3 = Axis(fig[3, ci];
+            xlabel=ci == 2 ? "Rank  (1 = below all K=$(K_rank) members)" : "",
+            ylabel=ci == 1 ? "Count" : "",
+            title=ci == 1 ? "Talagrand rank histogram (K=$(K_rank))" : "")
+        hideydecorations!(ax3; grid=false, label=ci != 1, ticklabels=ci != 1, ticks=ci != 1)
+        hist!(ax3, float.(ranks_filt); bins=0.5:1.0:(K1 + 0.5), color=(col, 0.75))
+        hlines!(ax3, [exp_rank]; color=:black, linewidth=1.5, linestyle=:dash, label="uniform")
+        xlims!(ax3, 0.5, K1 + 0.5)
+        ci == 1 && axislegend(ax3; position=:rt, labelsize=FONT_SIZE - 1)
+    end
+
+    linkxaxes!(kde_axes...)
+    Label(fig[1, 0], "density";       rotation=π/2, tellheight=false)
+    Label(fig[2, 0], "Count";         rotation=π/2, tellheight=false)
+    Label(fig[3, 0], "Count";         rotation=π/2, tellheight=false)
+    colgap!(fig.layout, 8)
+    rowgap!(fig.layout, 10)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+# ---------------------------------------------------------------------------
 # Smoother comparison: capped (max_ratio=100) vs uncapped (max_ratio=Inf)
 # ---------------------------------------------------------------------------
 
