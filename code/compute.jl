@@ -81,9 +81,13 @@ d₂_tw, logC_tw, logε_tw, slope_region_tw, local_slope_tw = correlation_dimens
 d₂_no, logC_no, logε_no, slope_region_no, local_slope_no = correlation_dimension(traj, ε_vals; theiler=0)
 tlog("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
-# Step-N convergence: run at N=1000, 5000, 20000 to quantify finite-sample bias
-tlog("  Step-N convergence table (N=1000, 5000, 20000)...")
-n_subsample_vals = [1000, 5000, 20_000]
+# Step-N convergence: run at increasing N up to full dataset to quantify finite-sample bias
+n_full = size(traj, 1)
+tlog("  Step-N convergence table (N=1k,5k,10k,20k,$n_full)...")
+n_subsample_vals = unique(vcat(
+    round.(Int, exp10.(range(log10(500), log10(n_full), length=12))),
+    n_full
+))
 d₂_by_N = Float64[]
 time_by_N = Float64[]
 for N in n_subsample_vals

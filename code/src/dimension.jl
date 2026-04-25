@@ -61,26 +61,41 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     end
 
     n_ε = length(ε_vals)
-    C = zeros(n_ε)
-    n_pairs = 0
+
+    # Work in squared-distance space — eliminates sqrt per pair
+    # ε_vals assumed sorted ascending (true for all callers using exp10.(range(...)))
+    ε²_vals = ε_vals .^ 2
+
+    # Cache-friendly: SVector{3} for each point (contiguous, SIMD-friendly)
+    pts = [SVector(traj[i, 1], traj[i, 2], traj[i, 3]) for i in 1:n]
+
+    # Per-thread histogram: bin k holds pairs with ε[k-1] ≤ d < ε[k]
+    # Extra overflow bin (index n_ε+1) absorbs pairs with d ≥ ε[n_ε]
+    # threadid() can reach nthreads(:default) + nthreads(:interactive), so size accordingly
+    n_th = Threads.nthreads(:default) + Threads.nthreads(:interactive)
+    C_hist = [zeros(n_ε + 1) for _ in 1:n_th]
+    n_pairs_local = zeros(Int, n_th)
 
     prog_dim = Progress(n, 1, "  Correlation dim: ")
-    @inbounds for i in 1:n
-        for j in (i+1):n
-            abs(i - j) < theiler && continue
-            d = 0.0
-            for k in axes(traj, 2)
-                d += (traj[i, k] - traj[j, k])^2
-            end
-            d = sqrt(d)
-            n_pairs += 1
-            for iε in 1:n_ε
-                d < ε_vals[iε] && (C[iε] += 1.0)
-            end
+    Threads.@threads for i in 1:n
+        tid = Threads.threadid()
+        h = C_hist[tid]
+        @inbounds for j in (i + 1):n
+            j - i < theiler && continue
+            dp = pts[i] - pts[j]
+            d² = dp[1]^2 + dp[2]^2 + dp[3]^2
+            n_pairs_local[tid] += 1
+            # O(log n_ε) binary search: first k where ε²[k] > d² (i.e. d < ε[k])
+            cutoff = searchsortedfirst(ε²_vals, d², lt = (<=))
+            h[cutoff] += 1.0
         end
         next!(prog_dim)
     end
 
+    # Reduce thread histograms → CDF, normalise
+    C_hist_total = sum(C_hist)
+    C = cumsum(C_hist_total[1:n_ε])   # drop overflow bin after cumsum
+    n_pairs = sum(n_pairs_local)
     C ./= n_pairs
 
     mask = C .> 0

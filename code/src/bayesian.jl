@@ -151,12 +151,8 @@ function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
     n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
 
-    itp = scale(
-        interpolate(p_prev, BSpline(Cubic(Line(OnGrid())))),
-        range(x1_nodes[1], x1_nodes[end]; length=length(x1_nodes)),
-        range(x2_nodes[1], x2_nodes[end]; length=length(x2_nodes)),
-        range(x3_nodes[1], x3_nodes[end]; length=length(x3_nodes))
-    )
+    # Gridded(Linear()) wraps p_prev without prefiltering — no extra allocation
+    itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_prev, Gridded(Linear()))
     bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
 
     u0_template = SVector(0.0, 0.0, 0.0, 0.0)
@@ -201,13 +197,10 @@ Mutates `p_post` in place and normalises.
 """
 function analysis_step!(p_post, p_pred, x1_nodes, x2_nodes, x3_nodes,
     y_obs, σ_obs)
-    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
     inv2σ² = 0.5 / σ_obs^2
-    # Gaussian likelihood vector (depends only on x₁)
-    likelihood = [exp(-inv2σ² * (y_obs - x1_nodes[i])^2) for i in 1:n1]
-    @inbounds for k in 1:n3, j in 1:n2, i in 1:n1
-        p_post[i, j, k] = likelihood[i] * p_pred[i, j, k]
-    end
+    # Gaussian likelihood vector (depends only on x₁); fused broadcast avoids temp array
+    likelihood = @. exp(-inv2σ² * (y_obs - x1_nodes)^2)
+    p_post .= reshape(likelihood, :, 1, 1) .* p_pred
     normalise_pdf!(p_post, x1_nodes, x2_nodes, x3_nodes)
     return nothing
 end
@@ -348,7 +341,11 @@ Marginalise the 3D PDF over x₂ and x₃, returning the 1D marginal on x₁.
 function marginal_x1(p, x1_nodes, x2_nodes, x3_nodes)
     dx2 = step(x2_nodes)
     dx3 = step(x3_nodes)
-    return vec(sum(p, dims=(2, 3))) .* dx2 .* dx3
+    n1 = length(x1_nodes)
+    buf = Vector{Float64}(undef, n1)
+    sum!(reshape(buf, n1, 1, 1), p)
+    buf .*= dx2 * dx3
+    return buf
 end
 
 """
@@ -359,7 +356,11 @@ Marginalise the 3D PDF over x₁ and x₃, returning the 1D marginal on x₂.
 function marginal_x2(p, x1_nodes, x2_nodes, x3_nodes)
     dx1 = step(x1_nodes)
     dx3 = step(x3_nodes)
-    return vec(sum(p, dims=(1, 3))) .* dx1 .* dx3
+    n2 = length(x2_nodes)
+    buf = Vector{Float64}(undef, n2)
+    sum!(reshape(buf, 1, n2, 1), p)
+    buf .*= dx1 * dx3
+    return buf
 end
 
 """
@@ -370,7 +371,11 @@ Marginalise the 3D PDF over x₁ and x₂, returning the 1D marginal on x₃.
 function marginal_x3(p, x1_nodes, x2_nodes, x3_nodes)
     dx1 = step(x1_nodes)
     dx2 = step(x2_nodes)
-    return vec(sum(p, dims=(1, 2))) .* dx1 .* dx2
+    n3 = length(x3_nodes)
+    buf = Vector{Float64}(undef, n3)
+    sum!(reshape(buf, 1, 1, n3), p)
+    buf .*= dx1 * dx2
+    return buf
 end
 
 """
@@ -615,7 +620,8 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
             post_marg_x3_dense[dense_idx] = copy(marg_3)
             sub_idx = (n - 1) * n_substeps + s
             p_p_history[sub_idx] = copy(p_pred)
-            p_f_history[sub_idx+1] = copy(p_pred)
+            # p_f_history[sub_idx+1] at s==n_substeps is overwritten by p_post below; skip
+            s < n_substeps && (p_f_history[sub_idx+1] = copy(p_pred))
             copy!(p_sub, p_pred)
         end
 
