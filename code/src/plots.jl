@@ -32,7 +32,7 @@ function save_figure(fig, outpath::String)
     pdf_dir = _PDF_DIR[]
     if !isempty(pdf_dir)
         name = first(splitext(basename(outpath)))
-        save(joinpath(pdf_dir, "$name.pdf"), fig; pt_per_unit=1)
+        save(joinpath(pdf_dir, "$name.pdf"), fig; pt_per_unit=300/72)
     end
 end
 

@@ -9,7 +9,11 @@
 \let\Bbbk\relax
 \usepackage{amssymb}
 \usepackage{url}
+\usepackage{caption}
 \usepackage{subcaption}
+
+% Define the custom format
+\DeclareCaptionLabelFormat{continued}{Figure #1~#2 (cont.)}
 
 % ---- Custom Plain Language Summary Environment ----
 \makeatletter
@@ -113,7 +117,7 @@ Friction; Non-linear differential equations; Bayesian inference; Instability ana
 \input{parts/discussion.tex}
 
 \section{Conclusions}
-
+\input{parts/conclusion.tex}
 
 \section*{Acknowledgements}
 
@@ -127,5 +131,41 @@ All code and data is viewable at \url{https://github.com/0thomasholland/nldc-cou
 \bibliographystyle{gji}
 \bibliography{references}
 
+\clearpage
+\onecolumn
+\appendix
+\section{Supplementary Figures}
+\begin{figure}[h!]
+  \centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation.pdf}
+    \caption{Matched deterministic ODE truth (tracking skill 0.646). \textit{Top:} filter posterior marginal $p(x_1 \mid y_1,\ldots,y_t)$; \textit{bottom:} smoother posterior. The posterior sharpens at each observation (analysis step) and spreads during free integration (forecast step).}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation.pdf}
+    \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.521). Broader and occasionally displaced posterior compared to (a) reflects unmodelled stochastic increments.}
+  \end{subfigure}
+  \caption{Full marginal posterior PDFs corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian structure and multi-modal episodes during large slip events are visible in the full PDF but not recoverable from the mean $\pm 1\sigma$ summary shown in the main text.}\label{fig:assim_heatmap_group}
+\end{figure}
+
+\begin{figure}\ContinuedFloat
+  % This line applies the format only to THIS figure
+  \captionsetup{labelformat=continued}\centering
+  \begin{subfigure}[b]{0.85\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation.pdf}
+    \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.499). Near-neutral skill; the filter PDF frequently loses contact with the true trajectory.}
+  \end{subfigure}
+  \caption{Full marginal posterior PDFs corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian structure and multi-modal episodes during large slip events are visible in the full PDF but not recoverable from the mean $\pm 1\sigma$ summary shown in the main text.}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{figures/figE_forecast_pdf_comparison.pdf}
+  \caption{Full marginal forecast distributions corresponding to Fig.~\ref{fig:forecast}. Colour encodes probability density $p(x_1 \mid y_1, \dots, y_T)$ during assimilation (left of dashed line) and the forecast density thereafter, revealing non-Gaussian spreading and multi-modal structure that the mean $\pm$ std summary in the main text cannot capture.}
+  \label{fig:full-marginal-forecast}
+\end{figure}
 \label{lastpage}
 \end{document}
