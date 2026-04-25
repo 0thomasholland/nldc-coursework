@@ -1,30 +1,11 @@
 CITATIONS NEEDED
 ================
 
-introduction.tex
-----------------
-- velocity-weakening friction law \citep{}
-  → Rate-and-state friction: Dieterich (1979) or Ruina (1983)
-
-- \citet{}, \citet{}  [line 5, spring-slider used for seismicity]
-  → Papers using Becker model for earthquake dynamics, e.g. Erickson et al., Mitsui & Hirahara
 
 methods.tex
 -----------
-- \citet{}  [course notes placeholder]
-  → Al-Attar NLDC/QCES lecture notes — check if al-attarDa380QCES_data_assimilation2026 covers this
 
-- Vern9 \citep{}
-  → Verner (2010), "Numerically optimal Runge-Kutta pairs with interpolants"
 
-- DifferentialEquations.jl \citep{}
-  → Rackauckas & Nie (2017), Journal of Open Research Software
-
-- Kaplan-Yorke dimension \citep{}
-  → Kaplan & Yorke (1979), Springer Lecture Notes in Mathematics 730
-
-- exp(log|J|) \citep{}  [Liouville / phase-space volume theorem]
-  → Jazwinski (1970) Stochastic Processes and Filtering Theory, or Arnold (1989)
 
 - Euler-Heun scheme \citep{}
   → Kloeden & Platen (1992), Numerical Solution of Stochastic Differential Equations

@@ -1,6 +1,6 @@
 === Spring-Slider Compute Pipeline ===
 
-Started: 2026-04-24 15:40:53
+Started: 2026-04-24 16:32:01
 Threads: 8
 
 [1/7] Deterministic Analysis
@@ -10,12 +10,12 @@ Threads: 8
   λ = [0.00501, -0.00028, -0.08107],  sum = -0.076343
   D_KY = 2.0583,  τ_L = 199.477
   Computing correlation dimension...
-  d₂ = 1.5684 (Theiler=92), 1.5764 (no Theiler)
+  d₂ = 1.4608 (Theiler=92), 1.4612 (no Theiler)
   Step-N convergence table (N=1000, 5000, 20000)...
-    N=1000: d₂=1.6111  (0.0s)
-    N=5000: d₂=1.5684  (0.5s)
-    N=20000: d₂=1.5732  (7.3s)
-  N convergence: N=1000 → d₂=1.6111,  N=5000 → d₂=1.5684,  N=20000 → d₂=1.5732
+    N=1000: d₂=1.4818  (0.0s)
+    N=5000: d₂=1.4608  (0.4s)
+    N=20000: d₂=1.463  (5.5s)
+  N convergence: N=1000 → d₂=1.4818,  N=5000 → d₂=1.4608,  N=20000 → d₂=1.463
   Saved deterministic.jld2
 
 [2/7] SDE Ensemble Analysis
@@ -36,3 +36,114 @@ Threads: 8
   ── Deterministic truth ──
     Reanalysis (T_back=160)...
     Computing RTS smoother (capped, max_ratio=100)...
+    Computing RTS smoother (uncapped, max_ratio=Inf)...
+  Saved bayes_det.jld2  (mean skill = 0.646)
+
+  ── SDE truth (noise on x₁) ──
+    Reanalysis (T_back=160)...
+    Computing RTS smoother (capped, max_ratio=100)...
+    Computing RTS smoother (uncapped, max_ratio=Inf)...
+  Saved bayes_sde.jld2  (mean skill = 0.579)
+
+  ── SDE truth (noise on x₂, x₃) ──
+    Reanalysis (T_back=160)...
+    Computing RTS smoother (capped, max_ratio=100)...
+    Computing RTS smoother (uncapped, max_ratio=Inf)...
+  Saved bayes_sde_x23.jld2  (mean skill = 0.058)
+  Mean skill — det: 0.646,  SDE(x₁): 0.579,  SDE(x₂x₃): 0.058
+  Smoother z-score std (capped/uncapped):
+    det: capped=1.081  uncapped=1.081
+    SDE(x₁): capped=1.151  uncapped=1.148
+    SDE(x₂x₃): capped=1.897  uncapped=26.382
+
+[4/7] Event Forecasting
+  Detecting stick-slip events...
+  Assimilation events: 15,  forecast events: 6
+  Total observations: 115 (Δt = 10.0)
+  σ_climate = 0.9788,  τ_L = 199.477
+
+  ── Case: ODE truth ──
+    Assimilation phase (115 obs)...
+    Assimilation complete.
+    Interpolating to forecast grid (50³)...
+    Free forecast phase...
+    Forecast complete: 475 steps.
+    Skill horizon: 205.0 t.u. (1.03 τ_L)
+    Coverage horizon (68%): 207.0 t.u. (1.04 τ_L)
+
+  ── Case: SDE truth ──
+    SDE solved: 16218 steps
+    Assimilation phase (115 obs)...
+    Assimilation complete.
+    Interpolating to forecast grid (50³)...
+    Free forecast phase...
+    Forecast complete: 475 steps.
+    Skill horizon: 189.0 t.u. (0.95 τ_L)
+    Coverage horizon (68%): 210.0 t.u. (1.05 τ_L)
+
+  ── Case: SDE_x23 truth ──
+    SDE(x₂x₃) solved: 16218 steps
+    Assimilation phase (115 obs)...
+    Assimilation complete.
+    Interpolating to forecast grid (50³)...
+    Free forecast phase...
+    Forecast complete: 475 steps.
+    Skill horizon: 159.0 t.u. (0.8 τ_L)
+    Coverage horizon (68%): 152.0 t.u. (0.76 τ_L)
+  Saved event_forecast.jld2
+
+[5/7] Bifurcation Diagram
+  κ′ sweep: 0.2 → 1.1, N = 1000
+  Sweep complete. κ′ values with ≥1 maximum: 277
+  Saved bifurcation.jld2
+
+[6/7] Predictability Horizon
+  λ₁ = 0.005013,  τ_L = 199.5
+  Grid: 50³ = 125000 points
+  H_∞ = -1.7167 nats
+  H₀ = -4.8614,  μ_init = [-1.1192, -0.2099, -0.248]
+  Push-forward: DT=5.0, T_MAX=797.9, N=160
+  T★ = 40.0,  τ_L = 199.5
+  Measured dH/dt (early) = 0.013505  vs  λ₁ = 0.005013
+  Saved predictability.jld2
+
+[7/7] Interval Sensitivity
+  τ_L = 199.48
+  Δt_obs values: [1, 2, 4, 8, 16, 32, 64]
+  T_START_IDX = 1 (t = 400.0)
+  Grid: 50³ = 125000 points
+
+  ━━━ dt_obs = 1  (0.00501 τ_L) ━━━
+    RMSE=0.0436  spread=0.0394  z-std=1.2072
+
+  ━━━ dt_obs = 2  (0.01 τ_L) ━━━
+    RMSE=0.0638  spread=0.0462  z-std=1.6163
+
+  ━━━ dt_obs = 4  (0.0201 τ_L) ━━━
+    RMSE=0.0432  spread=0.0445  z-std=1.269
+
+  ━━━ dt_obs = 8  (0.0401 τ_L) ━━━
+    RMSE=0.0368  spread=0.0432  z-std=0.8549
+
+  ━━━ dt_obs = 16  (0.0802 τ_L) ━━━
+    RMSE=0.0511  spread=0.0501  z-std=1.137
+
+  ━━━ dt_obs = 32  (0.16 τ_L) ━━━
+    RMSE=0.062  spread=0.0501  z-std=1.3374
+
+  ━━━ dt_obs = 64  (0.321 τ_L) ━━━
+    RMSE=0.05  spread=0.0491  z-std=1.0754
+  Saved interval_sensitivity.jld2
+
+── Interval Sensitivity Summary ──
+  dt_obs  dt/τL     Grid RMSE
+  1	0.00501	   0.0436
+  2	0.01	   0.0638
+  4	0.0201	   0.0432
+  8	0.0401	   0.0368
+  16	0.0802	   0.0511
+  32	0.16	    0.062
+  64	0.321	     0.05
+
+=== All stages complete ===
+Finished: 2026-04-24 23:28:54

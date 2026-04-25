@@ -344,7 +344,7 @@ function plot_event_forecast_comparison(
                 obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
                           for t in ds.t_obs_all[obs_mask]]
                 scatter!(ax2, obs_leads[obs_mask], obs_x1;
-                    color=COLOR_OBS, markersize=4, label="obs")
+                    color=COLOR_OBS, markersize=8, label="obs")
             end
         end
         vlines!(ax2, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
@@ -494,7 +494,7 @@ function plot_event_forecast_rmse_comparison(
                 obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
                           for t in ds.t_obs_all[obs_mask]]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
-                    color=COLOR_OBS, markersize=4, label="obs")
+                    color=COLOR_OBS, markersize=8, label="obs")
             end
         end
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
@@ -603,20 +603,20 @@ function plot_event_forecast_pdf_comparison(
             xlabel="Lead time", ylabel="x₁",
             title="$label — Forecast PDF p(x₁|y₁…yₜ)",
             xautolimitmargin=(0, 0))
-        vspan!(ax1, x_lo, 0.0; color=(:grey80, 0.35))
-
         # Filter posterior heatmap for assimilation window (negative lead times)
+        am_leads = Float64[]
         if hasproperty(ds, :marg_x1_assim) && !isempty(ds.marg_x1_assim) &&
                 hasproperty(ds, :t_marg_assim) && hasproperty(ds, :x1n_nodes)
             am_leads = ds.t_marg_assim .- t_assim_end
-            mask_am = am_leads .>= x_lo
-            if any(mask_am)
-                am_mat = Matrix(hcat(ds.marg_x1_assim[mask_am]...)')
+            if !isempty(am_leads)
+                am_mat = Matrix(hcat(ds.marg_x1_assim...)')
                 clim_hi_am = quantile(vec(am_mat), clip_quantile)
-                heatmap!(ax1, am_leads[mask_am], ds.x1n_nodes, am_mat;
+                heatmap!(ax1, am_leads, ds.x1n_nodes, am_mat;
                     colormap=COLORMAP_ASSIM, colorrange=(0.0, clim_hi_am), interpolate=true)
             end
         end
+        vspan_lo = isempty(am_leads) ? x_lo : max(x_lo, minimum(am_leads))
+        vspan!(ax1, vspan_lo, 0.0; color=(:grey80, 0.35))
 
         # Forecast PDF heatmap (positive lead times)
         if !isempty(marg_x1_plot) && hasproperty(ds, :x1f_nodes) && !isempty(lead_times_plot)
@@ -635,6 +635,11 @@ function plot_event_forecast_pdf_comparison(
             lines!(ax1, lead_true[mask_tr], ds.x1_true_hires[mask_tr];
                 color=:black, linewidth=0.8, label="true x₁")
         elseif !isempty(lead_times_plot)
+            if hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
+                assim_leads = ds.t_assim_dense .- t_assim_end
+                lines!(ax1, assim_leads, ds.x1_true_assim;
+                    color=:black, linewidth=1.0, linestyle=:dash)
+            end
             lines!(ax1, lead_times_plot, x1_true_forecast_plot;
                 color=:black, linewidth=1.0, linestyle=:dash, label="true x₁")
         end
@@ -648,7 +653,7 @@ function plot_event_forecast_pdf_comparison(
                 obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
                           for t in ds.t_obs_all[obs_mask]]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
-                    color=COLOR_OBS, markersize=4, label="obs")
+                    color=COLOR_OBS, markersize=8, label="obs")
             end
         end
         vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
@@ -671,12 +676,11 @@ function plot_event_forecast_pdf_comparison(
         lead_all = t_all .- t_assim_end
         mu_all  = vcat(ds.mean_x1_assim, mean_x1_forecast_plot)
         xt_all  = vcat(ds.x1_true_assim, x1_true_forecast_plot)
-        if !isnothing(min_lead_time)
-            mask_all = lead_all .>= min_lead_time
-            lead_all = lead_all[mask_all]
-            mu_all   = mu_all[mask_all]
-            xt_all   = xt_all[mask_all]
-        end
+        mask_all = lead_all .>= x_lo
+        !isnothing(max_lead_time) && (mask_all .&= lead_all .<= max_lead_time)
+        lead_all = lead_all[mask_all]
+        mu_all   = mu_all[mask_all]
+        xt_all   = xt_all[mask_all]
 
         if !isempty(lead_all)
             err_all = abs.(mu_all .- xt_all)
@@ -689,9 +693,13 @@ function plot_event_forecast_pdf_comparison(
         end
 
         ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
-        !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads2)
+        filter!(t -> t >= x_lo, ev_leads2)
         !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
         isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+
+        linkxaxes!(ax1, ax2)
+        x_hi = isempty(lead_times_plot) ? (isnothing(max_lead_time) ? 0.0 : Float64(max_lead_time)) : maximum(lead_times_plot)
+        xlims!(ax1, vspan_lo, x_hi)
     end
 
     Label(fig[0, :];
