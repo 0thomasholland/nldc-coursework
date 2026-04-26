@@ -95,7 +95,7 @@ const ABSTOL_FC = 1e-8                # forecast prediction step
 const RELTOL_FC = 1e-8
 
 # ── Integration time spans ──
-const T_END = 4000.0                  # deterministic ODE integration end
+const T_END = 50000.0                 # deterministic ODE integration end
 const T_TRANSIENT = 400.0             # warm-up period (same time units)
 const DT_SAVE = 0.1                   # solution save interval
 const DT_REORTHO = 1.0                # Lyapunov re-orthogonalization interval
