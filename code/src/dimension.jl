@@ -280,7 +280,7 @@ end
 
 """
     theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
-    -> (d2_vals, d2_se_vals, logε_ref, logC_by_T)
+    -> (d2_vals, d2_se_vals, logε_by_T, logC_by_T)
 
 Compute the correlation dimension for a range of Theiler window values in a
 single O(n²) pair-distance pass.  Pairs are binned simultaneously by (ε, Δt),
@@ -289,6 +289,8 @@ the per-interval histograms — avoiding redundant recomputation.
 
 `theiler_vals`: integer sample counts, need not be sorted.
 Returns the OLS slope and its standard error for each Theiler value.
+`logε_by_T` and `logC_by_T` are matched per-theiler axes (each may have different
+length due to different C > 0 masks).
 """
 function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
     n = size(traj, 1)
@@ -343,7 +345,7 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
     d2_vals    = Float64[]
     d2_se_vals = Float64[]
     logC_by_T  = Vector{Vector{Float64}}()
-    logε_ref   = Float64[]
+    logε_by_T  = Vector{Vector{Float64}}()
 
     for k_T in 1:n_T
         # Sum intervals k_T..n_T (1-based: k_T+1..n_intervals) → pairs with Δt ≥ T[k_T]
@@ -351,7 +353,8 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
         n_pairs_k = sum(n_pairs_all[k_T + 1 : n_intervals])
 
         if n_pairs_k == 0
-            push!(d2_vals, NaN); push!(d2_se_vals, NaN); push!(logC_by_T, Float64[])
+            push!(d2_vals, NaN); push!(d2_se_vals, NaN)
+            push!(logC_by_T, Float64[]); push!(logε_by_T, Float64[])
             continue
         end
 
@@ -361,8 +364,8 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
         mask   = C .> 0
         logε_k = log10.(ε_vals[mask])
         logC_k = log10.(C[mask])
-        isempty(logε_ref) && (logε_ref = logε_k)
         push!(logC_by_T, logC_k)
+        push!(logε_by_T, logε_k)
 
         slope_region, _ = _find_scaling_region(logε_k, logC_k)
         slope, slope_se = _linfit_slope_se(logε_k[slope_region], logC_k[slope_region])
@@ -370,12 +373,12 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
         push!(d2_se_vals, slope_se)
     end
 
-    return d2_vals, d2_se_vals, logε_ref, logC_by_T
+    return d2_vals, d2_se_vals, logε_by_T, logC_by_T
 end
 
 """
     correlation_dimension_multi(traj, ε_vals, theiler_vals; n_subsample=5000)
-    -> (d2_vals, logC_by_T, logε_ref, slope_regions, local_slopes)
+    -> (d2_vals, logC_by_T, logε_by_T, slope_regions, local_slopes)
 
 Single O(n²) pass for multiple Theiler windows, returning full plotting outputs.
 Wraps `theiler_sweep` and post-processes each logC curve with `_find_scaling_region`.
@@ -383,18 +386,18 @@ Wraps `theiler_sweep` and post-processes each logC curve with `_find_scaling_reg
 Returns:
 - `d2_vals`:      correlation dimension estimate for each theiler value
 - `logC_by_T`:    logC curves, one per theiler value
-- `logε_ref`:     shared log₁₀(ε) axis
+- `logε_by_T`:    matched log₁₀(ε) axes, one per theiler value
 - `slope_regions`: scaling-region UnitRanges, one per theiler value
 - `local_slopes`:  local slope vectors (for diagnostic plots), one per theiler value
 """
 function correlation_dimension_multi(traj, ε_vals, theiler_vals; n_subsample=5000)
-    d2_vals, _, logε_ref, logC_by_T = theiler_sweep(traj, ε_vals, theiler_vals; n_subsample)
+    d2_vals, _, logε_by_T, logC_by_T = theiler_sweep(traj, ε_vals, theiler_vals; n_subsample)
     slope_regions = Vector{UnitRange{Int}}(undef, length(theiler_vals))
     local_slopes  = Vector{Vector{Float64}}(undef, length(theiler_vals))
-    for (k, logC) in enumerate(logC_by_T)
-        sr, ls = _find_scaling_region(logε_ref, logC)
+    for (k, (logε, logC)) in enumerate(zip(logε_by_T, logC_by_T))
+        sr, ls = _find_scaling_region(logε, logC)
         slope_regions[k] = sr
         local_slopes[k]  = ls
     end
-    return d2_vals, logC_by_T, logε_ref, slope_regions, local_slopes
+    return d2_vals, logC_by_T, logε_by_T, slope_regions, local_slopes
 end

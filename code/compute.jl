@@ -96,19 +96,20 @@ tlog("  Running correlation_dimension_multi (n=$n_full, $(length(all_theiler_val
 t0_multi = time()
 d2_multi, logC_multi, logε_multi, sr_multi, ls_multi =
     correlation_dimension_multi(traj, ε_vals, all_theiler_vals; n_subsample=n_full)
-tlog("  correlation_dimension_multi: $(round(time()-t0_multi, digits=1))s")
+t_multi = time() - t0_multi
+tlog("  correlation_dimension_multi: $(round(t_multi, digits=1))s")
 
-# Extract main curves by Theiler value
+# Extract main curves by Theiler value (logε_multi is per-theiler, so each logε matches its logC)
 idx_no = findfirst(==(0),         all_theiler_vals)
 idx_tw = findfirst(==(T_theiler), all_theiler_vals)
 d₂_no,         d₂_tw         = d2_multi[idx_no],  d2_multi[idx_tw]
 logC_no,        logC_tw       = logC_multi[idx_no], logC_multi[idx_tw]
-logε_no,        logε_tw       = logε_multi,         logε_multi
+logε_no,        logε_tw       = logε_multi[idx_no], logε_multi[idx_tw]
 slope_region_no, slope_region_tw = sr_multi[idx_no],  sr_multi[idx_tw]
 local_slope_no,  local_slope_tw  = ls_multi[idx_no],  ls_multi[idx_tw]
 tlog("  d₂ (full-data) = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
-# Extract sweep outputs (SE estimates via separate theiler_sweep at n=5000)
+# SE estimates via separate theiler_sweep at n=5000 (logε_sweep is now per-theiler)
 d2_sweep, d2_se_sweep, logε_sweep, logC_sweep =
     theiler_sweep(traj, ε_vals, theiler_sweep_vals; n_subsample=5000)
 tlog("  Theiler sweep d₂: $(round.(d2_sweep, digits=4))")
@@ -128,7 +129,7 @@ for N in filter(<(n_full), n_subsample_vals)
 end
 # Append n_full result (already computed in multi pass)
 push!(d₂_by_N, d₂_tw)
-push!(time_by_N, time() - t0_multi)
+push!(time_by_N, t_multi)
 tlog("    N=$n_full (100.0%): d₂=$(round(d₂_tw, digits=4))  (from multi pass)")
 
 jldsave(joinpath(DATA_DIR, "deterministic.jld2");
