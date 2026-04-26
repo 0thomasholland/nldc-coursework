@@ -84,7 +84,7 @@ d_max = maximum(dists_sample)
 # We reuse the final (100%) run's full outputs as the "production" dataset for plotting/saving,
 # so we don't pay the O(N²) full-data cost twice.
 n_full = size(traj, 1)
-frac_vals = [0.1, 0.25, 0.5, 0.75, 1.0]
+frac_vals = [0.01, 0.1, 0.2, 0.4, 0.5, 1.0]
 n_subsample_vals = unique(round.(Int, frac_vals .* n_full))
 tlog("  Fraction-based d₂ convergence (n_full=$n_full)...")
 d₂_by_N = Float64[]
