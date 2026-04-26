@@ -1,15 +1,53 @@
 === Spring-Slider Compute Pipeline ===
 
-Started: 2026-04-26 10:46:16
-Threads: 8
+Started: 2026-04-26 13:23:55
+Threads: 32
 
 [1/7] Deterministic Analysis
   Parameters: β₁=1.0, β₂=0.84, ρ=0.048, κ=0.068587, v₀=1.0
   Post-transient trajectory: 496001 steps
   Computing Lyapunov spectrum...
-  λ = [0.00491, -1.0e-5, -0.08116],  sum = -0.076264
-  D_KY = 2.0603,  τ_L = 203.783
+  λ = [0.00462, -1.0e-5, -0.08088],  sum = -0.076266
+  D_KY = 2.057,  τ_L = 216.304
   Computing correlation dimension...
   Theiler window: zero-crossing=92 samples, 1/e crossing=60 samples
   d₂ = 1.3751 (Theiler=92), 1.3753 (no Theiler)
   Fraction-based d₂ convergence (n_full=496001)...
+    N=49600 (10.0%): d₂=1.372  (38.0s)
+    N=124000 (25.0%): d₂=1.3721  (237.7s)
+    N=248000 (50.0%): d₂=1.3723  (999.9s)
+    N=372001 (75.0%): d₂=1.3724  (2021.8s)
+    N=496001 (100.0%): d₂=1.3724  (3574.1s)
+  Theiler sweep: [15, 30, 60, 120, 180, 300, 600, 1200, 2163] samples  (τ_L=2163 samples)
+  Theiler sweep d₂: [1.3749, 1.3738, 1.3701, 1.3719, 1.3744, 1.3683, 1.3715, 1.375, 1.3779]
+  Saved deterministic.jld2
+
+[2/7] SDE Ensemble Analysis
+  Running SDE(x₁) ensembles (t ∈ [400.0, 800.0], N=200)...
+  Running SDE(x₂x₃) ensembles (t ∈ [400.0, 800.0], N=200)...
+  Deterministic: 616 events, mean interval = 80.39
+  SDE(x₁) spread — σ=0.005: σ̄(x₁)=0.39,  σ=0.01: σ̄(x₁)=0.747,  σ=0.02: σ̄(x₁)=0.825
+  SDE(x₂x₃) spread — σ=0.005: σ̄(x₁)=0.853,  σ=0.01: σ̄(x₁)=0.904,  σ=0.02: σ̄(x₁)=0.94
+  Generating 3D divergence trajectories...
+  Phase-plane push (x₁)...
+  Phase-plane push (x₂x₃)...
+  Saved sde_ensembles.jld2
+
+[3/7] Bayesian Data Assimilation
+  Observation window: t ∈ [419.4, 579.4]
+  Grid: 50³ = 125000 points
+
+  ── Deterministic truth ──
+    Reanalysis (T_back=160)...
+    Computing RTS smoother (capped, max_ratio=100)...
+    Computing RTS smoother (uncapped, max_ratio=Inf)...
+  Saved bayes_det.jld2  (mean skill = 0.629)
+
+  ── SDE truth (noise on x₁) ──
+    Reanalysis (T_back=160)...
+    Computing RTS smoother (capped, max_ratio=100)...
+    Computing RTS smoother (uncapped, max_ratio=Inf)...
+  Saved bayes_sde.jld2  (mean skill = 0.339)
+
+  ── SDE truth (noise on x₂, x₃) ──
+    Reanalysis (T_back=160)...
