@@ -5,14 +5,6 @@ CITATIONS NEEDED
 methods.tex
 -----------
 
-
-
-- Euler-Heun scheme \citep{}
-  → Kloeden & Platen (1992), Numerical Solution of Stochastic Differential Equations
-
-- Silverman's bandwidth rule \citep{}
-  → Silverman (1986), Density Estimation for Statistics and Data Analysis
-
 results.tex
 -----------
 - d2 <= D_KY inequality \citep{}
