@@ -71,23 +71,23 @@ tlog("  D_KY = $(round(D_KY, digits=4)),  τ_L = $(round(1/λ_sorted[1], digits=
 
 tlog("  Computing correlation dimension...")
 traj = x_det'
-T_theiler = theiler_window(x_det[1, :])
+T_theiler       = theiler_window(x_det[1, :])
+T_theiler_efold = theiler_window_efold(x_det[1, :])
+tlog("  Theiler window: zero-crossing=$T_theiler samples, 1/e crossing=$T_theiler_efold samples")
 rng_idx = 1:100:size(x_det, 2)
 dists_sample = [norm(x_det[:, i] - x_det[:, j]) for i in rng_idx, j in rng_idx if i != j]
 d_max = maximum(dists_sample)
-# Upper ε extended to d_max (from 0.5*d_max) so the C(ε)→1 plateau is visible in the log-log plot
+# Upper ε extended to d_max so the C(ε)→1 plateau is visible in the log-log plot
 ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 1.0), length=40))
 d₂_tw, logC_tw, logε_tw, slope_region_tw, local_slope_tw = correlation_dimension(traj, ε_vals; theiler=T_theiler)
 d₂_no, logC_no, logε_no, slope_region_no, local_slope_no = correlation_dimension(traj, ε_vals; theiler=0)
 tlog("  d₂ = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
-# Step-N convergence: run at increasing N up to full dataset to quantify finite-sample bias
+# Fraction-based N convergence: 0.1×, 0.25×, 0.5×, 0.75×, 1× of available points
 n_full = size(traj, 1)
-tlog("  Step-N convergence table (N=1k,5k,10k,20k,$n_full)...")
-n_subsample_vals = unique(vcat(
-    round.(Int, exp10.(range(log10(500), log10(n_full), length=12))),
-    n_full
-))
+frac_vals = [0.1, 0.25, 0.5, 0.75, 1.0]
+n_subsample_vals = unique(round.(Int, frac_vals .* n_full))
+tlog("  Fraction-based d₂ convergence (n_full=$n_full)...")
 d₂_by_N = Float64[]
 time_by_N = Float64[]
 for N in n_subsample_vals
@@ -95,16 +95,28 @@ for N in n_subsample_vals
     d₂_N, _, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
     push!(d₂_by_N, d₂_N)
     push!(time_by_N, time() - t0)
-    tlog("    N=$N: d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
+    tlog("    N=$N ($(round(N/n_full*100, digits=1))%): d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
 end
-tlog("  N convergence: $(join(["N=$(n_subsample_vals[i]) → d₂=$(round(d₂_by_N[i],digits=4))" for i in eachindex(n_subsample_vals)], ",  "))")
+
+# Theiler sweep: multiples of T_efold up to 1 Lyapunov time
+τ_L_samples = round(Int, 1 / λ_sorted[1] / DT_SAVE)
+efold_mults = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0]
+theiler_sweep_vals = round.(Int, efold_mults .* T_theiler_efold)
+theiler_sweep_vals = sort(unique(vcat(theiler_sweep_vals, τ_L_samples)))
+theiler_sweep_vals = filter(x -> x <= τ_L_samples, theiler_sweep_vals)
+tlog("  Theiler sweep: $(theiler_sweep_vals) samples  (τ_L=$τ_L_samples samples)")
+d2_sweep, d2_se_sweep, logε_sweep, logC_sweep =
+    theiler_sweep(traj, ε_vals, theiler_sweep_vals; n_subsample=5000)
+tlog("  Theiler sweep d₂: $(round.(d2_sweep, digits=4))")
 
 jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     t=t_det, x=x_det, λ=λ_sorted, λ_history, D_KY,
-    d₂_tw, d₂_no, T_theiler, logC_tw, logε_tw, logC_no, logε_no,
+    d₂_tw, d₂_no, T_theiler, T_theiler_efold,
+    logC_tw, logε_tw, logC_no, logε_no,
     slope_region_tw, slope_region_no,
     local_slope_tw, local_slope_no,
-    d₂_by_N, n_subsample_vals, time_by_N)
+    d₂_by_N, n_subsample_vals, frac_vals, time_by_N,
+    theiler_sweep_vals, d2_sweep, d2_se_sweep, logε_sweep, logC_sweep)
 tlog("  Saved deterministic.jld2")
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -116,3 +116,64 @@ function plot_correlation_dim(logε, logC, slope_region, d₂;
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
+
+"""
+    plot_autocorr(x; theiler_zero, theiler_efold, outpath=nothing) -> Figure
+
+ACF vs lag with horizontal reference lines at 0 and 1/e, and vertical markers
+for both Theiler window choices (zero-crossing and 1/e crossing).
+"""
+function plot_autocorr(x; theiler_zero, theiler_efold, outpath=nothing)
+    n = length(x)
+    max_lag = min(max(theiler_efold * 3, 200), n ÷ 2)
+    x̄ = mean(x); xc = x .- x̄; var_x = dot(xc, xc)
+    lags = 1:max_lag
+    acf  = [dot(@view(xc[1:n-lag]), @view(xc[lag+1:n])) / var_x for lag in lags]
+
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500 / 800)), fontsize=FONT_SIZE)
+    ax  = Axis(fig[1, 1]; xlabel="lag (samples)", ylabel="ACF(x₁)",
+        title="Autocorrelation — Theiler window comparison")
+    lines!(ax, collect(lags), acf; color=COLOR_ODE, linewidth=1.2, label="ACF(x₁)")
+    hlines!(ax, [0.0];        color=:black, linestyle=:dash, linewidth=1,   label="0")
+    hlines!(ax, [1/exp(1)];   color=:gray,  linestyle=:dot,  linewidth=1,   label="1/e")
+    vlines!(ax, [theiler_zero];  color=COLOR_SDE,      linewidth=1.5, linestyle=:dash,
+        label="zero-crossing  T=$theiler_zero")
+    vlines!(ax, [theiler_efold]; color=COLOR_ENSEMBLE, linewidth=1.5, linestyle=:dash,
+        label="1/e crossing  T=$theiler_efold")
+    axislegend(ax; position=:rt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
+    plot_theiler_sweep(theiler_vals, d2_vals, d2_se_vals;
+                       theiler_zero, theiler_efold, τ_L=nothing, outpath=nothing) -> Figure
+
+d₂ vs Theiler window (samples) with ±1σ OLS slope error bars.  Vertical lines
+mark the zero-crossing window, the 1/e window, and optionally the Lyapunov time.
+A plateau in d₂ as Theiler grows indicates the dimension estimate is robust.
+"""
+function plot_theiler_sweep(theiler_vals, d2_vals, d2_se_vals;
+        theiler_zero, theiler_efold, τ_L=nothing, outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500 / 800)), fontsize=FONT_SIZE)
+    ax  = Axis(fig[1, 1]; xlabel="Theiler window (samples)", ylabel="d₂",
+        title="Correlation dimension vs Theiler window")
+
+    valid = .!isnan.(d2_vals)
+    tv    = theiler_vals[valid]
+    dv    = d2_vals[valid]
+    sv    = d2_se_vals[valid]
+    lines!(ax, tv, dv;   color=(COLOR_ODE, 0.4), linewidth=1)
+    scatter!(ax, tv, dv; color=COLOR_ODE, markersize=7)
+    errorbars!(ax, tv, dv, sv; color=(COLOR_ODE, 0.5), whiskerwidth=6)
+
+    vlines!(ax, [theiler_zero];  color=COLOR_SDE,      linewidth=1.5, linestyle=:dash,
+        label="zero-crossing  T=$theiler_zero")
+    vlines!(ax, [theiler_efold]; color=COLOR_ENSEMBLE, linewidth=1.5, linestyle=:dash,
+        label="1/e crossing  T=$theiler_efold")
+    isnothing(τ_L) || vlines!(ax, [τ_L]; color=:gray, linewidth=1.2, linestyle=:dot,
+        label="τ_L ≈ $(round(Int, τ_L)) samples")
+    axislegend(ax; position=:rt)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end

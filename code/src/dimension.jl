@@ -32,6 +32,35 @@ autocorrelation of `x`.
 theiler_window(x, dt=0.1) = autocorr_zero(x)
 
 """
+    autocorr_efold(x; max_lag=nothing) -> Int
+
+Return the lag (in samples) at which the normalised autocorrelation of `x`
+first drops below 1/e.  A more conservative Theiler window than the
+zero-crossing; standard in embedding / dimension estimation literature.
+"""
+function autocorr_efold(x; max_lag=nothing)
+    n = length(x)
+    max_lag = isnothing(max_lag) ? n ÷ 2 : max_lag
+    x̄ = mean(x)
+    xc = x .- x̄
+    var_x = dot(xc, xc)
+    threshold = 1 / exp(1)
+    for lag in 1:max_lag
+        acf = dot(@view(xc[1:n-lag]), @view(xc[lag+1:n])) / var_x
+        acf < threshold && return lag
+    end
+    return max_lag
+end
+
+"""
+    theiler_window_efold(x, dt=0.1) -> Int
+
+Return the Theiler window in samples from the first 1/e crossing of the
+autocorrelation of `x`.
+"""
+theiler_window_efold(x, dt=0.1) = autocorr_efold(x)
+
+"""
     correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     -> (d₂, logC, logε, slope_region, local_slope)
 
@@ -109,21 +138,28 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 end
 
 """
-    _find_scaling_region(logε, logC; min_C=0.005, max_C=0.90, min_points=5)
+    _find_scaling_region(logε, logC; min_C, max_C, min_points, r2_threshold, min_slope, k_frac)
     -> (slope_region::UnitRange, local_slope::Vector)
 
-Detect the power-law scaling region of the correlation integral by finding the
-contiguous window (of width ≈ one-third of the valid ε range) where the local
-slope d(logC)/d(logε) is most stable (minimum standard deviation).
+Detect the power-law scaling region via a Growth & Validation cycle:
+
+  Phase A – sweep all windows of initial size k (≈ k_frac × valid range),
+            computing R², RMSE, and slope for each.
+  Phase B – discard windows where R² < r2_threshold or slope < min_slope
+            (filters saturation tail where slope → 0).
+  Phase C – greedily grow each surviving window rightward while R² and slope
+            constraints hold.
+
+Winner is chosen by quality score  Q = length × R² / (1 + RMSE),
+which rewards long, tight-fitting windows.
 
 Excludes:
-- Small ε: C < min_C  (noise floor — fewer than 0.5% of pairs within ε)
-- Large ε: C > max_C  (saturation — slope is collapsing toward zero as C→1)
-
-Returns the range indices into logε/logC and the full local-slope vector
-(NaN at excluded points, for diagnostic plotting).
+- Small ε: C < min_C  (noise floor)
+- Large ε: C > max_C  (saturation)
 """
-function _find_scaling_region(logε, logC; min_C=0.005, max_C=0.90, min_points=5)
+function _find_scaling_region(logε, logC;
+                               min_C=0.005, max_C=0.90, min_points=5,
+                               r2_threshold=0.99, min_slope=0.5, k_frac=0.25)
     n = length(logε)
     n < 4 && return 1:n, fill(NaN, n)
 
@@ -131,15 +167,13 @@ function _find_scaling_region(logε, logC; min_C=0.005, max_C=0.90, min_points=5
     valid_mask = (C_vals .> min_C) .& (C_vals .< max_C)
     valid_idx  = findall(valid_mask)
 
-    # Local slopes via central differences at every point
+    # Local slopes via central differences (returned for diagnostic plotting)
     local_slope = fill(NaN, n)
     for i in 2:n-1
         local_slope[i] = (logC[i+1] - logC[i-1]) / (logε[i+1] - logε[i-1])
     end
-    # One-sided at endpoints
     n > 1 && (local_slope[1] = (logC[2] - logC[1]) / (logε[2] - logε[1]))
     n > 1 && (local_slope[n] = (logC[n] - logC[n-1]) / (logε[n] - logε[n-1]))
-    # Zero out outside valid range so NaN doesn't propagate into window search
     for i in 1:n
         valid_mask[i] || (local_slope[i] = NaN)
     end
@@ -149,23 +183,64 @@ function _find_scaling_region(logε, logC; min_C=0.005, max_C=0.90, min_points=5
     i_lo, i_hi = valid_idx[1], valid_idx[end]
     n_v = i_hi - i_lo + 1
 
-    # Sliding window of width ≈ n_v/3 (at least min_points wide)
-    win = max(min_points, n_v ÷ 3)
-    win = min(win, n_v)   # can't exceed valid range
+    k = clamp(round(Int, n_v * k_frac), min_points, n_v)
 
-    best_std = Inf
-    best_start = i_lo
-    for k in i_lo:(i_hi - win + 1)
-        window_slopes = local_slope[k:k+win-1]
-        any(isnan, window_slopes) && continue
-        s = std(window_slopes)
-        if s < best_std
-            best_std = s
-            best_start = k
+    # Phase A + B: slide window of size k, keep candidates passing both filters
+    candidates = UnitRange{Int}[]
+    for start in i_lo:(i_hi - k + 1)
+        stop = start + k - 1
+        slope, r2, rmse = _linfit_stats(logε[start:stop], logC[start:stop])
+        r2 >= r2_threshold && slope >= min_slope && push!(candidates, start:stop)
+    end
+
+    # Fallback: if no candidate passes, return middle of valid range
+    if isempty(candidates)
+        mid = i_lo + (n_v - k) ÷ 2
+        return mid:(mid + k - 1), local_slope
+    end
+
+    # Phase C + scoring: greedily grow each candidate, track best Q
+    best_range = candidates[1]
+    best_Q     = -Inf
+
+    for seed in candidates
+        start = first(seed)
+        stop  = last(seed)
+
+        # Grow rightward while constraints hold
+        while stop + 1 <= i_hi
+            slope, r2, _ = _linfit_stats(logε[start:stop+1], logC[start:stop+1])
+            r2 >= r2_threshold && slope >= min_slope ? (stop += 1) : break
+        end
+
+        slope, r2, rmse = _linfit_stats(logε[start:stop], logC[start:stop])
+        Q = (stop - start + 1) * r2 / (1 + rmse)
+        if Q > best_Q
+            best_Q     = Q
+            best_range = start:stop
         end
     end
 
-    return best_start:(best_start + win - 1), local_slope
+    return best_range, local_slope
+end
+
+"""
+    _linfit_stats(x, y) -> (slope, R², RMSE)
+
+OLS slope, coefficient of determination, and root-mean-square residual.
+"""
+function _linfit_stats(x, y)
+    n = length(x)
+    n < 2 && return NaN, 0.0, Inf
+    x̄ = mean(x);  ȳ = mean(y)
+    dx = x .- x̄;  dy = y .- ȳ
+    Sxx = dot(dx, dx);  Sxy = dot(dx, dy);  Syy = dot(dy, dy)
+    slope = Sxy / Sxx
+    ŷ     = slope .* (x .- x̄) .+ ȳ
+    ss_res = sum(abs2, y .- ŷ)
+    r2   = 1 - ss_res / max(Syy, eps())
+    rmse = sqrt(ss_res / n)
+    return slope, r2, rmse
 end
 
 function _linfit_slope(x, y)
@@ -175,4 +250,113 @@ function _linfit_slope(x, y)
     ȳ = mean(y)
     slope = dot(x .- x̄, y .- ȳ) / dot(x .- x̄, x .- x̄)
     return slope
+end
+
+"""
+    _linfit_slope_se(x, y) -> (slope, slope_se)
+
+OLS slope and its standard error: SE = sqrt(MSE / Sxx).
+"""
+function _linfit_slope_se(x, y)
+    n = length(x)
+    n < 3 && return NaN, NaN
+    x̄ = mean(x); ȳ = mean(y)
+    dx = x .- x̄; dy = y .- ȳ
+    Sxx   = dot(dx, dx)
+    slope = dot(dx, dy) / Sxx
+    ss_res = sum(abs2, y .- (slope .* (x .- x̄) .+ ȳ))
+    mse   = ss_res / (n - 2)
+    return slope, sqrt(mse / Sxx)
+end
+
+"""
+    theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
+    -> (d2_vals, d2_se_vals, logε_ref, logC_by_T)
+
+Compute the correlation dimension for a range of Theiler window values in a
+single O(n²) pair-distance pass.  Pairs are binned simultaneously by (ε, Δt),
+so different temporal-exclusion thresholds are applied by cumulative-summing
+the per-interval histograms — avoiding redundant recomputation.
+
+`theiler_vals`: integer sample counts, need not be sorted.
+Returns the OLS slope and its standard error for each Theiler value.
+"""
+function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
+    n = size(traj, 1)
+    if n > n_subsample
+        idx = round.(Int, LinRange(1, n, n_subsample))
+        traj = traj[idx, :]
+        n = n_subsample
+    end
+
+    n_ε  = length(ε_vals)
+    n_T  = length(theiler_vals)
+    ε²_vals = ε_vals .^ 2
+    T_sorted = sort(theiler_vals)
+
+    pts = [SVector(traj[i, 1], traj[i, 2], traj[i, 3]) for i in 1:n]
+
+    # Bin pairs into (n_T + 1) temporal intervals (0-indexed, stored 1-based):
+    #   interval 0      → Δt < T[1]           excluded for all Theiler windows
+    #   interval k      → T[k] ≤ Δt < T[k+1]  included for Theiler ≤ T[k]
+    #   interval n_T    → Δt ≥ T[n_T]          included for all windows
+    # For Theiler T[k_T]: include intervals k_T..n_T  (pairs with Δt ≥ T[k_T]).
+    n_intervals = n_T + 1
+    n_th = Threads.nthreads(:default) + Threads.nthreads(:interactive)
+    C_hists   = [[zeros(n_ε + 1) for _ in 1:n_intervals] for _ in 1:n_th]
+    n_pairs_iv = [zeros(Int, n_intervals) for _ in 1:n_th]
+
+    prog_sw = Progress(n, 1, "  Theiler sweep: ")
+    Threads.@threads for i in 1:n
+        tid = Threads.threadid()
+        hs  = C_hists[tid]
+        nps = n_pairs_iv[tid]
+        @inbounds for j in (i + 1):n
+            Δt = j - i
+            # interval_idx = number of T_sorted values ≤ Δt  (0..n_T)
+            interval_idx = searchsortedfirst(T_sorted, Δt, lt=(<=)) - 1
+            dp = pts[i] - pts[j]
+            d² = dp[1]^2 + dp[2]^2 + dp[3]^2
+            cutoff = searchsortedfirst(ε²_vals, d², lt=(<=))
+            hs[interval_idx + 1][cutoff] += 1.0
+            nps[interval_idx + 1] += 1
+        end
+        next!(prog_sw)
+    end
+
+    # Reduce across threads
+    C_hist_all  = [sum(C_hists[t][k]  for t in 1:n_th) for k in 1:n_intervals]
+    n_pairs_all = [sum(n_pairs_iv[t][k] for t in 1:n_th) for k in 1:n_intervals]
+
+    d2_vals    = Float64[]
+    d2_se_vals = Float64[]
+    logC_by_T  = Vector{Vector{Float64}}()
+    logε_ref   = Float64[]
+
+    for k_T in 1:n_T
+        # Sum intervals k_T..n_T (1-based: k_T+1..n_intervals) → pairs with Δt ≥ T[k_T]
+        C_hist_k  = sum(C_hist_all[k_T + 1 : n_intervals])
+        n_pairs_k = sum(n_pairs_all[k_T + 1 : n_intervals])
+
+        if n_pairs_k == 0
+            push!(d2_vals, NaN); push!(d2_se_vals, NaN); push!(logC_by_T, Float64[])
+            continue
+        end
+
+        C = cumsum(C_hist_k[1:n_ε])
+        C ./= n_pairs_k
+
+        mask   = C .> 0
+        logε_k = log10.(ε_vals[mask])
+        logC_k = log10.(C[mask])
+        isempty(logε_ref) && (logε_ref = logε_k)
+        push!(logC_by_T, logC_k)
+
+        slope_region, _ = _find_scaling_region(logε_k, logC_k)
+        slope, slope_se = _linfit_slope_se(logε_k[slope_region], logC_k[slope_region])
+        push!(d2_vals, slope)
+        push!(d2_se_vals, slope_se)
+    end
+
+    return d2_vals, d2_se_vals, logε_ref, logC_by_T
 end

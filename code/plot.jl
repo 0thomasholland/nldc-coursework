@@ -71,6 +71,18 @@ function plot_section_1_deterministic()::Bool
         outpath=joinpath(FIGURES_DIR, "fig2b_corrDim_noTheiler.png"))
     println("  Saved fig2a, fig2b")
 
+    if haskey(d, "T_theiler_efold")
+        τ_L_samples = round(Int, 1 / d["λ"][1] / DT_SAVE)
+        plot_autocorr(d["x"][1, :];
+            theiler_zero=d["T_theiler"], theiler_efold=d["T_theiler_efold"],
+            outpath=joinpath(FIGURES_DIR, "figE_autocorr.png"))
+        plot_theiler_sweep(d["theiler_sweep_vals"], d["d2_sweep"], d["d2_se_sweep"];
+            theiler_zero=d["T_theiler"], theiler_efold=d["T_theiler_efold"],
+            τ_L=τ_L_samples,
+            outpath=joinpath(FIGURES_DIR, "figE_theiler_sweep.png"))
+        println("  Saved figE_autocorr, figE_theiler_sweep")
+    end
+
     close(d)
     return true
 end
