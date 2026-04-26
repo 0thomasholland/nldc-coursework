@@ -80,55 +80,6 @@ d_max = maximum(dists_sample)
 # Upper ε extended to d_max so the C(ε)→1 plateau is visible in the log-log plot
 ε_vals = exp10.(range(log10(d_max * 0.001), log10(d_max * 1.0), length=40))
 
-# Fraction-based N convergence: 0.1×, 0.25×, 0.5×, 0.75×, 1× of available points.
-# We reuse the final (100%) run's full outputs as the "production" dataset for plotting/saving,
-# so we don't pay the O(N²) full-data cost twice.
-n_full = size(traj, 1)
-frac_vals = [0.01, 0.1, 0.2, 0.4, 0.5, 1.0]
-n_subsample_vals = unique(round.(Int, frac_vals .* n_full))
-tlog("  Fraction-based d₂ convergence (n_full=$n_full)...")
-d₂_by_N = Float64[]
-time_by_N = Float64[]
-
-# Will be populated on the n_full iteration below
-d₂_tw = NaN
-logC_tw = Float64[]
-logε_tw = Float64[]
-slope_region_tw = nothing
-local_slope_tw = nothing
-
-d₂_no = NaN
-logC_no = Float64[]
-logε_no = Float64[]
-slope_region_no = nothing
-local_slope_no = nothing
-
-for N in n_subsample_vals
-    t0 = time()
-    if N == n_full
-        # Full-data run: keep all outputs for plotting/saving later
-        d₂_N, logC_N, logε_N, slope_region_N, local_slope_N =
-            correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
-        d₂_tw = d₂_N
-        logC_tw = logC_N
-        logε_tw = logε_N
-        slope_region_tw = slope_region_N
-        local_slope_tw = local_slope_N
-    else
-        d₂_N, _, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
-    end
-    push!(d₂_by_N, d₂_N)
-    push!(time_by_N, time() - t0)
-    tlog("    N=$N ($(round(N/n_full*100, digits=1))%): d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
-end
-
-# Also compute the full-data no-Theiler curve (needed for fig2b and to keep saved datasets consistent).
-# This is still an O(N²) pass, but we avoid doing TWO full-data passes for Theiler by reusing above.
-d₂_no, logC_no, logε_no, slope_region_no, local_slope_no =
-    correlation_dimension(traj, ε_vals; theiler=0, n_subsample=n_full)
-
-tlog("  d₂ (full-data) = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
-
 # Theiler sweep: multiples of T_efold up to 1 Lyapunov time
 τ_L_samples = round(Int, 1 / λ_sorted[1] / DT_SAVE)
 efold_mults = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0]
@@ -136,9 +87,49 @@ theiler_sweep_vals = round.(Int, efold_mults .* T_theiler_efold)
 theiler_sweep_vals = sort(unique(vcat(theiler_sweep_vals, τ_L_samples)))
 theiler_sweep_vals = filter(x -> x <= τ_L_samples, theiler_sweep_vals)
 tlog("  Theiler sweep: $(theiler_sweep_vals) samples  (τ_L=$τ_L_samples samples)")
+
+# Single O(n²) pass for all theiler values: no-Theiler, production Theiler, and sweep.
+# Replaces 2 separate full-data correlation_dimension calls + theiler_sweep at n=5000.
+n_full = size(traj, 1)
+all_theiler_vals = sort(unique(vcat([0, T_theiler], theiler_sweep_vals)))
+tlog("  Running correlation_dimension_multi (n=$n_full, $(length(all_theiler_vals)) Theiler values)...")
+t0_multi = time()
+d2_multi, logC_multi, logε_multi, sr_multi, ls_multi =
+    correlation_dimension_multi(traj, ε_vals, all_theiler_vals; n_subsample=n_full)
+tlog("  correlation_dimension_multi: $(round(time()-t0_multi, digits=1))s")
+
+# Extract main curves by Theiler value
+idx_no = findfirst(==(0),         all_theiler_vals)
+idx_tw = findfirst(==(T_theiler), all_theiler_vals)
+d₂_no,         d₂_tw         = d2_multi[idx_no],  d2_multi[idx_tw]
+logC_no,        logC_tw       = logC_multi[idx_no], logC_multi[idx_tw]
+logε_no,        logε_tw       = logε_multi,         logε_multi
+slope_region_no, slope_region_tw = sr_multi[idx_no],  sr_multi[idx_tw]
+local_slope_no,  local_slope_tw  = ls_multi[idx_no],  ls_multi[idx_tw]
+tlog("  d₂ (full-data) = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
+
+# Extract sweep outputs (SE estimates via separate theiler_sweep at n=5000)
 d2_sweep, d2_se_sweep, logε_sweep, logC_sweep =
     theiler_sweep(traj, ε_vals, theiler_sweep_vals; n_subsample=5000)
 tlog("  Theiler sweep d₂: $(round.(d2_sweep, digits=4))")
+
+# Fraction-based N convergence (small-N runs only; n_full result comes from multi pass above)
+frac_vals = [0.01, 0.1, 0.2, 0.4, 0.5, 1.0]
+n_subsample_vals = unique(round.(Int, frac_vals .* n_full))
+tlog("  Fraction-based d₂ convergence (n_full=$n_full)...")
+d₂_by_N  = Float64[]
+time_by_N = Float64[]
+for N in filter(<(n_full), n_subsample_vals)
+    t0 = time()
+    d₂_N, _, _, _, _ = correlation_dimension(traj, ε_vals; theiler=T_theiler, n_subsample=N)
+    push!(d₂_by_N, d₂_N)
+    push!(time_by_N, time() - t0)
+    tlog("    N=$N ($(round(N/n_full*100, digits=1))%): d₂=$(round(d₂_N, digits=4))  ($(round(time_by_N[end], digits=1))s)")
+end
+# Append n_full result (already computed in multi pass)
+push!(d₂_by_N, d₂_tw)
+push!(time_by_N, time() - t0_multi)
+tlog("    N=$n_full (100.0%): d₂=$(round(d₂_tw, digits=4))  (from multi pass)")
 
 jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     t=t_det, x=x_det, λ=λ_sorted, λ_history, D_KY,

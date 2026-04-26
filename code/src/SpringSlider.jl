@@ -28,7 +28,7 @@ export
     # dimension.jl
     theiler_window, theiler_window_efold,
     autocorr_zero, autocorr_efold,
-    correlation_dimension, theiler_sweep,
+    correlation_dimension, theiler_sweep, correlation_dimension_multi,
     # bayesian.jl
     make_grid, gaussian_prior, grid_volume, normalise_pdf!,
     predict_step!, analysis_step!, reanalysis,
