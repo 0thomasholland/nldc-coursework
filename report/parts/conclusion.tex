@@ -1,27 +1,9 @@
 
-This project has implemented a grid-based exact Bayesian data assimilation framework for the rate-and-state spring-slider model and evaluated its robustness to model error, observation frequency, and observation strategy. The main findings are:
 
-\begin{enumerate}
-% TODO [x23 SDE]: Update this finding to include both noise models.
-% Report the x₂x₃ tracking skill alongside the x₁ case. Distinguish
-% noise placement (slip velocity vs state variables) as a factor in
-% model-error severity.
+The
 
-  \item \textbf{Model error impact is measurable.}  When truth is stochastic (SDE, $\sigma=0.01$) but the forward model is deterministic, tracking skill degrades: the mean posterior quantile falls from $0.646$ (deterministic truth) to $0.521$ (SDE($x_1$)) and $0.499$ (SDE($x_2 x_3$)), approaching the neutral value of $0.5$. The filter nonetheless remains functional, indicating that the Bayesian update step partially corrects for prior misspecification when observations are informative.
+The limitations of this method are clear, the tractability of grid-based data assimilation is fundamentally constrained by the dimensionality of this problem, and the results here are specific to a low-dimensional chaotic system, as compute costs scale exponentially. Future work could investigate how dimension-reduction techniques could extend the applicability of grid-based methods to higher-dimensional systems.
 
-  \item \textbf{Observation frequency sets the critical scale.}  Filter skill degrades systematically beyond $\Delta t_{\rm obs} / \tau_L \approx 0.16$--$0.32$. The grid-based method remains robust at these long intervals (root mean square error (\textbf{RMSE}) $\approx 0.066$ at $0.32\,\tau_L$), whereas ensemble methods collapse (RMSE $> 1.0$, z-score std $\sim 64$). This advantage reflects the exact propagation of non-Gaussian posterior structure rather than reliance on low-rank ensemble covariances.
+This shows that simplistic implementation of grid-based data assimilation can be robust to model error and long observation intervals in low-dimensional chaotic systems, even with stocastic forcing, but practical application to seismic forecasting will require careful consideration. Most notably future work on this should
 
-  \item \textbf{Reanalysis is fundamentally limited by grid resolution.}  Backward propagation over multiple Lyapunov times causes density leakage at grid boundaries, regardless of whether the truth is deterministic or stochastic. This sets a practical horizon of $\sim 0.5\,\tau_L$ for accurate smoothed estimates in this system.
-
-  \item \textbf{Event-triggered observations are operationally viable.}  Concentrating measurements near stick-slip peaks yields forecast skill horizons of $0.39$--$0.83\,\tau_L$ (trajectory-dependent), ranging from $77$ time units (SDE($x_2 x_3$) truth, $\approx 1$ inter-event interval) to $166$ time units (deterministic truth, $\approx 2$ inter-event intervals).  This approach offers practical benefits for seismic network design (fewer required observations, alignment with network triggering logic).
-
-% TODO [x23 SDE]: Update to mention both noise models. The x₂x₃ case
-% (Gualandi experiment b724) strengthens the argument by showing that even
-% physically small stress perturbations on state variables (σ=0.0005) produce
-% filter degradation — noise placement on unobserved components may matter
-% as much as noise amplitude.
-
-  \item \textbf{Stochastic dynamics cannot be ignored.}  Even at the modest noise level $\sigma = 0.01$ (${\sim}1\%$ of the climatological standard deviation), unobserved stochastic increments consistently degrade filter performance and shorten forecast skill horizons relative to the matched deterministic case. This supports the random attractor framework \citep{} and argues for either higher observation frequencies or explicit stochastic forward models in operational forecasting.
-\end{enumerate}
-
-Future work should investigate (i) hybrid approaches combining grid-based posteriors with stochastic ensemble forecasting to overcome the curse of dimensionality \citep{}, (ii) adaptive observation strategies that concentrate data at dynamically unstable times, and (iii) application to higher-dimensional fault models with spatial heterogeneity, where the grid-based approach becomes prohibitively expensive but dimension-reduction techniques may offer new insights into the role of model error in earthquake forecasting. In particular, ensemble-based filters such as the Ensemble Kalman Filter \citep{} (EnKF) could be revisited in this context as a computationally tractable alternative or complement to the grid-based method once the low-dimensional framework is fully understood.
+Attention to grid resolution, observation strategy, and the stochastic nature of fault dynamics. The results support the view that earthquake forecasting must account for unobserved stress fluctuations and that event-triggered observations offer a promising path forward for operational seismic networks.

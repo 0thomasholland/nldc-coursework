@@ -24,13 +24,7 @@ We adopt parameter values from \citet{beckerDeterministicChaosTwo2000} and A.\ G
 
 where $\kappa_{\rm cr}^{(1)} = \beta_1 - 1$. Physically, $\kappa'$ governs the fault regime. For $\kappa' > 1$, the spring is stiff: the loading rate cannot sustain runaway slip, and the system settles to steady sliding. For $\kappa' < 1$, the spring is compliant: it cannot stop accelerating slip, giving rise to stick-slip instability. The value $\kappa' = 0.8544$ places the system well inside the chaotic regime.
 
-We integrate using the Vern9 algorithm \citep{vernerNumericallyOptimalRunge2010} within \texttt{DifferentialEquations.jl} \citep{rackauckas2017differentialequations}, with absolute and relative tolerances $10^{-10}$, from $t=0$ to $t=4000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. We discard the first 400 time units as transient startup. For stochastic differential equation (\textbf{SDE}) runs, we include a small radiation-damping correction $\nu = 10^{-3}$ in the denominator of $\dot{x}_1$, replacing it with $(1+\nu e^{x_1})$; this regularises near-singular dynamics at high slip velocities. Deterministic runs use $\nu = 0$. This gives the SDE equations the form
-
-\begin{align}
-\dot{x}_1 &= \frac{-\kappa(e^{x_1}-v_0) + e^{x_1}\bigl[x_1(\beta_1-1)+x_2-x_3\bigr] + \rho e^{x_1}(\beta_2 x_1+x_3)}{1+\nu e^{x_1}}, \\
-\dot{x}_2 &= -\kappa(e^{x_1}-v_0), \\
-\dot{x}_3 &= -\rho e^{x_1}(\beta_2 x_1+x_3).
-\end{align}
+We integrate using the Vern9 algorithm \citep{vernerNumericallyOptimalRunge2010} within \texttt{DifferentialEquations.jl} \citep{rackauckas2017differentialequations}, with absolute and relative tolerances $10^{-10}$, from $t=0$ to $t=50\,000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. We discard the first 400 time units as transient startup, yielding a post-transient record of ${\approx}49\,600$ time units (${\approx}2400\,\tau_L$, where $\tau_L = 1/\lambda_1$ is the Lyapunov time). For stochastic differential equation (\textbf{SDE}) runs, we include a small radiation-damping correction $\nu = 10^{-3}$ in the denominator of $\dot{x}_1$, replacing it with $(1+\nu e^{x_1})$; this regularises near-singular dynamics at high slip velocities.
 
 We compute the Lyapunov exponents using Benettin's algorithm \citep{benettinLyapunovCharacteristicExponents1980} via periodic QR re-orthonormalisation. We augment the system state with a $3 \times 3$ tangent frame $Q$, whose columns are perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, we decompose the tangent frame as $Q \to QR$ and re-orthonormalise its columns. This prevents all perturbation directions from collapsing onto the leading Lyapunov vector. We then estimate the Lyapunov exponents by accumulating the logarithms of the diagonal elements of $R$ over the integration:
 
@@ -54,13 +48,13 @@ We also estimate the correlation dimension $d_2$ using the Grassberger–Procacc
 C(\varepsilon) = \frac{2}{N(N-1)} \sum_{i < j} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
 \end{equation}
 
-where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, we apply a Theiler window \citep{theilerSpuriousDimensionCorrelation1986}: we exclude pairs separated by fewer than $w$ time steps, where $w$ is the lag at which the normalised autocorrelation of the trajectory first crosses zero. We then extract the correlation dimension as the scaling exponent
+where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, we apply a Theiler window \citep{theilerSpuriousDimensionCorrelation1986}: we exclude pairs separated by fewer than $w$ time steps. We consider two choices of $w$: the lag at which the normalised autocorrelation of $x_1$ first crosses zero (the minimal defensible value), and the lag at which it first drops below $1/e$ (a more conservative standard commonly used in embedding analyses). We report $d_2$ under the zero-crossing window in the main text; the sensitivity of $d_2$ to the choice of $w$ is examined as a diagnostic in the supplemental material. We then extract the correlation dimension as the scaling exponent
 
 \begin{equation}
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
 \end{equation}
 
-estimated by linear regression over an automatically detected scaling region. We compute the local slope $d(\log C)/d(\log\varepsilon)$ at each $\varepsilon$ via central differences, and exclude points where $C(\varepsilon) < 0.005$ (noise floor) or $C(\varepsilon) > 0.90$ (saturation). We then sweep a sliding window of width $\approx n/3$ (where $n$ is the number of valid points) across the valid range, selecting the window that minimises the standard deviation of local slopes as the scaling region. This plateau-detection approach avoids the saturation and noise-floor regimes that bias a fixed-window regression.
+estimated by linear regression over an automatically detected scaling region. We compute the local slope $d(\log C)/d(\log\varepsilon)$ at each $\varepsilon$ via central differences, and exclude points where $C(\varepsilon) < 0.005$ (noise floor) or $C(\varepsilon) > 0.90$ (saturation). We detect the scaling region using a Growth and Validation cycle. Candidate windows of initial width $k \approx n/4$ (where $n$ is the number of valid points) are swept across the valid range; windows whose OLS slope falls below 0.5 or whose coefficient of determination $R^2$ falls below 0.99 are discarded. Each surviving candidate is then grown rightward while both constraints remain satisfied. The winning window maximises the quality score $Q = \ell R^2 / (1 + \mathrm{RMSE})$, where $\ell$ is the window length, rewarding long, tight-fitting windows. This plateau-detection approach avoids the saturation and noise-floor regimes that bias a fixed-window regression. To assess finite-sample bias, we repeat the estimate at five subsampling fractions of the full post-transient record ($10\%$, $25\%$, $50\%$, $75\%$, $100\%$), selecting points at uniform spacing through the time series. As a further diagnostic, we sweep $w$ across multiples of the $1/e$ autocorrelation time up to one Lyapunov time and record $d_2$ at each value; this sweep is computed in a single pass over pair distances by binning pairs simultaneously by $\varepsilon$ and temporal separation. Both diagnostics are shown in the supplemental material.
 
 
 \subsection{Stochastic implementation}
@@ -74,7 +68,7 @@ In the first case, we apply noise directly to the log slip-velocity $x_1$:
   \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (1,0,0)^\top.
 \end{equation}
 
-In the second case, following \citet{gualandiDeterministicStochasticChaos2023}, we apply noise to the state variables $x_2$ and $x_3$. This represents unresolved stress perturbations acting on the normal-stress and friction state rather than directly on slip velocity:
+In the second case, following the results of \citet{gualandiDeterministicStochasticChaos2023}, we apply noise to the state variables $x_2$ and $x_3$. This represents unresolved stress perturbations acting on the normal-stress and friction state rather than directly on slip velocity:
 
 \begin{equation}
   \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (0,1,1)^\top.
@@ -84,7 +78,7 @@ Both cases use $\sigma = 0.01$ for data-assimilation experiments. This enables a
 
 We integrate both SDE cases with the Euler–Heun scheme \citep{kloedenNumericalSolutionStochastic1992}, using a fixed step $\Delta t = 10^{-3}$ and saving every 0.1 time units.
 
-We generate 200-member ensembles for each SDE case at three noise levels $\sigma \in \{5\times10^{-3},\, 10^{-2},\, 2\times10^{-2}\}$. All members share the same on-attractor initial condition---the first post-transient point of the deterministic trajectory---simulating a settled system.
+We generate 200-member ensembles for each SDE case at three noise levels $\sigma \in \{5\times10^{-3},\, 10^{-2},\, 2\times10^{-2}\}$. All members share the same on-attractor initial condition, the first post-transient point of the deterministic trajectory, simulating a settled system.
 
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:methods_da_det}
@@ -97,23 +91,17 @@ At each assimilation step, we propagate the density forward by backward-integrat
   \frac{\mathrm{d}(\log|J|)}{\mathrm{d}t} = -\mathrm{tr}\!\left(\frac{\partial f}{\partial\mathbf{x}}\right), \label{eq:logJ}
 \end{equation}
 
-during backward integration. The pushed-forward density is then \citep{jazwinskiStochasticProcessesFiltering2007}
+during backward integration. The pushed-forward density is then
 
 \begin{equation}
   p_t(\mathbf{x}_t) = p_{t-1}(\mathbf{x}_0)\exp(\log|J|), \label{eq:pushforward}
 \end{equation}
 
-with trilinear interpolation for off-node pre-images. We assign zero density to grid points whose pre-image falls outside the grid. We note that $J_{22} = \partial\dot{x}_2/\partial x_2 = 0$ in the quasi-static limit ($\nu=0$, used for the forward model), since $\dot{x}_2 = -\kappa(e^{x_1}-v_0)$ depends only on $x_1$; the trace in \eqref{eq:logJ} therefore reduces to $J_{11} + J_{33}$.
+with trilinear interpolation for off-node pre-images \citep{jazwinskiStochasticProcessesFiltering2007}. We assign zero density to grid points whose pre-image falls outside the grid. We note that $J_{22} = \partial\dot{x}_2/\partial x_2 = 0$ in the quasi-static limit ($\nu=0$, used for the forward model), since $\dot{x}_2 = -\kappa(e^{x_1}-v_0)$ depends only on $x_1$; the trace in \eqref{eq:logJ} therefore reduces to $J_{11} + J_{33}$.
 
 We generate synthetic observations of $x_1$ by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise ($\sigma_{\rm obs}=0.05$) to the true deterministic trajectory at $N_{\rm obs}=40$ equally spaced times. At each step, we obtain the posterior by pointwise multiplication of the prior by the Gaussian likelihood, then renormalise.
 
 At each analysis step, we record a skill score $q \in [0,1]$: the fraction of total probability mass below the density at the nearest grid point to the true state. A value $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
-% NOTE: Under a perfectly calibrated posterior, E[q] = 0.5 (the true state
-% is equally likely to fall anywhere in the distribution by density). Persistent
-% q > 0.5 means the filter concentrates mass near the truth (good tracking);
-% q falling toward 0.5 under SDE truth indicates degraded tracking due to
-% model-truth mismatch. This metric should be interpreted as a tracking quality
-% indicator, not a classical calibration score.
 
 We apply the RTS smoother as a backward pass over the stored filter and prediction marginals. At each step, we multiply the filter posterior by the ratio of the backward-propagated smoothed density to the one-step-ahead prediction, then renormalise. To avoid numerical blow-up from near-zero prediction densities, we cap the ratio at $r_{\rm max} = 100$. This limits the smoother's ability to sharply revise past estimates. The backward pass yields a sequence of smoothed marginal PDFs that incorporate information from all future observations.
 
@@ -123,15 +111,15 @@ We apply the filter and smoother to all three cases: the deterministic ODE truth
   z_n = \frac{x_1^{\rm true}(t_n) - \mu_n}{\sigma_n},
 \end{equation}
 
-where $\mu_n$ and $\sigma_n$ are the posterior mean and standard deviation of $x_1$ at $t_n$. We visualise the distribution of z-scores using a kernel density estimate (\textbf{KDE}) with a Gaussian kernel and Silverman's bandwidth rule \citep{}:
+where $\mu_n$ and $\sigma_n$ are the posterior mean and standard deviation of $x_1$ at $t_n$. We visualise the distribution of z-scores using a kernel density estimate (\textbf{KDE}) with a Gaussian kernel and Silverman's bandwidth rule \citep{silvermanDensityEstimationStatistics1986}:
 
 \begin{equation}
   h = 1.06\,\hat\sigma\,n^{-1/5},
 \end{equation}
 
-where $\hat\sigma = \min(\mathrm{std}(z),\, \mathrm{IQR}(z)/1.34)$ is a robust scale estimate based on the interquartile range (\textbf{IQR}). We compute this diagnostic for both the filter and smoother posteriors. In all cases, the forward model uses the deterministic ODE, which is a deliberate model--truth mismatch for the SDE cases.
+where $\hat\sigma = \min(\mathrm{std}(z),\, \mathrm{IQR}(z)/1.34)$ is a robust scale estimate based on the interquartile range (\textbf{IQR}). We compute this diagnostic for both the filter and smoother posteriors. In all cases, the forward model uses the deterministic ODE, which is a deliberate model-truth mismatch for the SDE cases.
 
-\subsection{Event-triggered Bayesian forecasting}
+\subsection{Bayesian forecasting}
 \label{sec:methods_event_forecast}
 
 A variant observation strategy uses regularly spaced measurements over an assimilation window spanning multiple stick-slip events. This mimics a continuously recording seismic network operating at a fixed sampling rate.
@@ -142,4 +130,4 @@ We collect noisy scalar observations of $x_1$ at a fixed interval $\Delta t_{\rm
 
 The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid. We then propagate the final posterior forward without further observations over the next $N_{\rm forecast} = 5$ events, with sub-steps of $\Delta t_{\rm sub} = 1.0$ time units. At each forecast sub-step, we record the posterior mean and spread of $x_1$.
 
-The chaotic stick-slip dynamics generate large but transient phase errors at event peaks, where a small timing mismatch between the forecast and truth produces a brief spike in $|\mathrm{error}|$ even when the forecast is otherwise skilful. We define the skill horizon as the lead time at which a rolling mean absolute error (smoothed over one inter-event cycle, $\approx 80$ time units) first exceeds the climatological standard deviation $\sigma_{\rm clim}$, estimated from the spread of $x_1$ over the post-transient trajectory. We prefer this rolling-mean criterion to a na\"ive first-crossing rule: it accounts for transient phase-error spikes at stick-slip events without penalising an otherwise skilful forecast.
+The chaotic stick-slip dynamics generate large but transient phase errors at event peaks, where a small timing mismatch between the forecast and truth produces a brief spike in $|\mathrm{error}|$ even when the forecast is otherwise skilful. We define the skill horizon as the lead time at which a rolling mean absolute error (smoothed over one inter-event cycle, $\approx 80$ time units) first exceeds the climatological standard deviation $\sigma_{\rm clim}$, estimated from the spread of $x_1$ over the post-transient trajectory. We prefer this rolling-mean criterion to a na\"ive first-crossing rule: it accounts for transient phase-error spikes at stick-slip events without penalising an otherwise skilful forecast. This also favours correct phase forecasts over systematically early or late forecasts, which are less useful operationally. We compute the skill horizon for all three cases: deterministic ODE truth, SDE($x_1$) truth, and SDE($x_2 x_3$) truth.
