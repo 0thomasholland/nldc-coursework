@@ -91,10 +91,6 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 
     n_ε = length(ε_vals)
 
-    # Work in squared-distance space — eliminates sqrt per pair
-    # ε_vals assumed sorted ascending (true for all callers using exp10.(range(...)))
-    ε²_vals = ε_vals .^ 2
-
     # Cache-friendly: SVector{3} for each point (contiguous, SIMD-friendly)
     pts = [SVector(traj[i, 1], traj[i, 2], traj[i, 3]) for i in 1:n]
 
@@ -105,17 +101,19 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
     C_hist = [zeros(n_ε + 1) for _ in 1:n_th]
     n_pairs_local = zeros(Int, n_th)
 
+    # Precompute log-spacing constants for O(1) bin index (ε_vals is log-uniform)
+    ε_log_min  = log10(ε_vals[1])
+    ε_log_step = log10(ε_vals[2] / ε_vals[1])
+
     prog_dim = Progress(n, 1, "  Correlation dim: ")
     Threads.@threads for i in 1:n
         tid = Threads.threadid()
         h = C_hist[tid]
-        @inbounds for j in (i + 1):n
-            j - i < theiler && continue
+        @inbounds for j in (i + max(1, theiler)):n
             dp = pts[i] - pts[j]
             d² = dp[1]^2 + dp[2]^2 + dp[3]^2
             n_pairs_local[tid] += 1
-            # O(log n_ε) binary search: first k where ε²[k] > d² (i.e. d < ε[k])
-            cutoff = searchsortedfirst(ε²_vals, d², lt = (<=))
+            cutoff = d² > 0 ? clamp(floor(Int, (log10(d²) * 0.5 - ε_log_min) / ε_log_step) + 2, 1, n_ε + 1) : 1
             h[cutoff] += 1.0
         end
         next!(prog_dim)
@@ -302,8 +300,11 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
 
     n_ε  = length(ε_vals)
     n_T  = length(theiler_vals)
-    ε²_vals = ε_vals .^ 2
     T_sorted = sort(theiler_vals)
+
+    # Precompute log-spacing constants for O(1) bin index (ε_vals is log-uniform)
+    ε_log_min  = log10(ε_vals[1])
+    ε_log_step = log10(ε_vals[2] / ε_vals[1])
 
     pts = [SVector(traj[i, 1], traj[i, 2], traj[i, 3]) for i in 1:n]
 
@@ -328,7 +329,7 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
             interval_idx = searchsortedfirst(T_sorted, Δt, lt=(<=)) - 1
             dp = pts[i] - pts[j]
             d² = dp[1]^2 + dp[2]^2 + dp[3]^2
-            cutoff = searchsortedfirst(ε²_vals, d², lt=(<=))
+            cutoff = d² > 0 ? clamp(floor(Int, (log10(d²) * 0.5 - ε_log_min) / ε_log_step) + 2, 1, n_ε + 1) : 1
             hs[interval_idx + 1][cutoff] += 1.0
             nps[interval_idx + 1] += 1
         end
@@ -370,4 +371,30 @@ function theiler_sweep(traj, ε_vals, theiler_vals; n_subsample=5000)
     end
 
     return d2_vals, d2_se_vals, logε_ref, logC_by_T
+end
+
+"""
+    correlation_dimension_multi(traj, ε_vals, theiler_vals; n_subsample=5000)
+    -> (d2_vals, logC_by_T, logε_ref, slope_regions, local_slopes)
+
+Single O(n²) pass for multiple Theiler windows, returning full plotting outputs.
+Wraps `theiler_sweep` and post-processes each logC curve with `_find_scaling_region`.
+
+Returns:
+- `d2_vals`:      correlation dimension estimate for each theiler value
+- `logC_by_T`:    logC curves, one per theiler value
+- `logε_ref`:     shared log₁₀(ε) axis
+- `slope_regions`: scaling-region UnitRanges, one per theiler value
+- `local_slopes`:  local slope vectors (for diagnostic plots), one per theiler value
+"""
+function correlation_dimension_multi(traj, ε_vals, theiler_vals; n_subsample=5000)
+    d2_vals, _, logε_ref, logC_by_T = theiler_sweep(traj, ε_vals, theiler_vals; n_subsample)
+    slope_regions = Vector{UnitRange{Int}}(undef, length(theiler_vals))
+    local_slopes  = Vector{Vector{Float64}}(undef, length(theiler_vals))
+    for (k, logC) in enumerate(logC_by_T)
+        sr, ls = _find_scaling_region(logε_ref, logC)
+        slope_regions[k] = sr
+        local_slopes[k]  = ls
+    end
+    return d2_vals, logC_by_T, logε_ref, slope_regions, local_slopes
 end
