@@ -23,6 +23,9 @@
 The three Lyapunov exponents were found to converge to values which as consistent with a dissipative system ($\lambda_1 = +5.01\times10^{-3}$, $\lambda_2 = -2.8\times10^{-4}$, $\lambda_3 = -8.11\times10^{-2}$: sum $= -0.0763 < 0$). The positive leading exponent confirms deterministic chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
 
 % Kaplan-Yorke dimension and Grassberger--Procaccia estimate
+% - D_KY = 2.058 (Kaplan-Yorke formula from Lyapunov spectrum): attractor dimension slightly above 2
+% - d_2 = 1.631 (Grassberger-Procaccia, Theiler window 92 steps): satisfies d_2 <= D_KY \citep{youngDimensionEntropyDynamical1982 or Ott 1993}
+% - fractal dimension < 3 confirms non-integer attractor geometry, consistent with Fig.~\ref{fig:lyapunov_sub}
 
 %  summary
 The post-transient trajectory produces 44 events with a mean inter-event interval of 80.4 time units. Slip events appear as large-amplitude upward spikes in $x_1$ (log slip velocity), separated by slow inter-seismic creep during which $x_1$ decays quasi-monotonically (Fig.~\ref{fig:deterministic_group}).
@@ -95,12 +98,20 @@ The assimilation is run over 40 observations spaced $\Delta t_{\rm obs} = 4$ tim
 stick-slip cycles.
 
 For the ODE case, the filter calibrates well after a few stages (mean tracking skill $= 0.646$). The smoother performs well, constraining the posterior to the true path. However, during larger slip events, there is a loss of tracking with the filter, though the smoother recovers.
+% - mention heatmap figure (Fig.~\ref{fig:assim_heatmap_group}): marginal PDFs show non-Gaussian structure during slip events
+% - z-score distribution (Fig.~\ref{fig:zscore_kde}): filter z-scores approximately N(0,1) for ODE truth (well-calibrated); smoother tighter
+% - note specific slip events where filter loses contact (visible in Fig.~\ref{fig:det_ass} top panel)
+% - quantify: 40 obs at dt=4 (0.02 tau_L), sigma_obs=0.05, grid 50^3
 
 \subsection{Bayesian data assimilation: SDE truth with deterministic model}
 \label{sec:results_da_sde}
 
-
-
+% - SDE(x1) truth, deterministic model: mean tracking skill = 0.521 (vs 0.646 matched); visible loss of contact in Fig.~\ref{fig:sde_x1_ass}
+% - SDE(x2x3) truth, deterministic model: mean tracking skill = 0.499, near neutral (0.5); worst case, Fig.~\ref{fig:sde_x23_ass}
+% - smoother partially recovers tracking in both SDE cases but posterior mean occasionally diverges from truth between obs
+% - z-score KDEs (Fig.~\ref{fig:zscore_kde}): SDE(x1) and SDE(x2x3) both show broadened tails vs N(0,1); SDE(x2x3) worst
+% - note the same obs setup as det case: 40 obs, dt=4, sigma_obs=0.05, 50^3 grid
+% - just report numbers and observations, no interpretation
 
 \subsection{Event-triggered forecasting}
 \label{sec:results_event_forecast}
@@ -112,7 +123,19 @@ For the ODE case, the filter calibrates well after a few stages (mean tracking s
   \label{fig:forecast}
 \end{figure*}
 
+% FORECAST RESULTS PARAGRAPH:
+% - 115 obs at dt=10 (0.05 tau_L) spanning 15 events, t in [430,1550] (~5.6 tau_L); sigma_obs=0.05; 50^3 grid, then interpolated to 30^3 for forward push
+% - skill horizon (smoothed error crosses sigma_clim=0.98): ODE 166 t.u. (0.83 tau_L); SDE(x1) 148 t.u. (0.74 tau_L); SDE(x2x3) 77 t.u. (0.39 tau_L)
+% - coverage horizon (68% level): ODE 158 t.u. (0.79 tau_L); SDE(x1) 140 t.u. (0.7 tau_L); SDE(x2x3) 250 t.u. (1.25 tau_L) [note: coverage can persist after skill is lost due to spread inflating]
+% - posterior spread grows monotonically in all cases; skill loss precedes coverage loss for ODE/SDE(x1)
+% - rank/order of skill degradation mirrors assimilation skill: ODE > SDE(x1) > SDE(x2x3)
 
+% INTERVAL SENSITIVITY PARAGRAPH (old log, 30^3 grid):
+% - dt_obs sweep: {1,2,4,8,16,32,64} time units
+% - best RMSE at dt=8 (0.04 tau_L): RMSE=0.040; worst at dt=32: RMSE=0.077
+% - spread consistently below RMSE at all intervals (z-std >> 1: range 4.6 to 15.3), indicating underdispersed posteriors throughout
+% - no monotonic degradation with dt: intermediate intervals (dt=4,8) outperform both short and long
+% - summarise in a sentence referencing the table in the figure caption
 
 \begin{figure*}
   \centering
