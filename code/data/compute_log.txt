@@ -13,3 +13,5 @@ Threads: 8
   Theiler window: zero-crossing=92 samples, 1/e crossing=60 samples
   d₂ = 1.3751 (Theiler=92), 1.3753 (no Theiler)
   Fraction-based d₂ convergence (n_full=496001)...
+    N=49600 (10.0%): d₂=1.372  (114.9s)
+    N=124000 (25.0%): d₂=1.3721  (711.5s)
