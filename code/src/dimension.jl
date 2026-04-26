@@ -138,28 +138,35 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 end
 
 """
-    _find_scaling_region(logε, logC; min_C, max_C, min_points, r2_threshold, min_slope, k_frac)
+    _find_scaling_region(logε, logC; min_C, max_C, min_points, r2_threshold, min_slope, k_frac,
+                         flatness_threshold, α)
     -> (slope_region::UnitRange, local_slope::Vector)
 
 Detect the power-law scaling region via a Growth & Validation cycle:
 
   Phase A – sweep all windows of initial size k (≈ k_frac × valid range),
-            computing R², RMSE, and slope for each.
-  Phase B – discard windows where R² < r2_threshold or slope < min_slope
-            (filters saturation tail where slope → 0).
-  Phase C – greedily grow each surviving window rightward while R² and slope
-            constraints hold.
+            computing R², slope, and slope_std for each.
+  Phase B – discard windows where R² < r2_threshold, slope < min_slope,
+            or std(local_slope) ≥ flatness_threshold.  The flatness filter
+            directly rejects curved transition regions (scaling → saturation)
+            that high R² alone cannot distinguish from a true plateau.
+  Phase C – greedily grow each surviving window rightward while all three
+            constraints continue to hold.
 
-Winner is chosen by quality score  Q = length × R² / (1 + RMSE),
-which rewards long, tight-fitting windows.
+Winner is chosen by quality score  Q = length / (1 + α × slope_std),
+which rewards long, flat plateaux rather than long, well-fitted-by-a-line
+regions (the old R²-based score admitted slowly curving transitions).
+R² ≥ r2_threshold and slope ≥ min_slope act as hard gates, not objectives.
 
 Excludes:
 - Small ε: C < min_C  (noise floor)
-- Large ε: C > max_C  (saturation)
+- Large ε: C > max_C  (saturation + transition; keep this ≤ 0.20 to stay
+           inside the genuine scaling regime)
 """
 function _find_scaling_region(logε, logC;
-                               min_C=0.005, max_C=0.90, min_points=5,
-                               r2_threshold=0.99, min_slope=0.5, k_frac=0.25)
+                               min_C=0.005, max_C=0.20, min_points=5,
+                               r2_threshold=0.99, min_slope=0.5, k_frac=0.25,
+                               flatness_threshold=0.10, α=10.0)
     n = length(logε)
     n < 4 && return 1:n, fill(NaN, n)
 
@@ -185,12 +192,14 @@ function _find_scaling_region(logε, logC;
 
     k = clamp(round(Int, n_v * k_frac), min_points, n_v)
 
-    # Phase A + B: slide window of size k, keep candidates passing both filters
+    # Phase A + B: slide window of size k, keep candidates passing all filters
     candidates = UnitRange{Int}[]
     for start in i_lo:(i_hi - k + 1)
         stop = start + k - 1
-        slope, r2, rmse = _linfit_stats(logε[start:stop], logC[start:stop])
-        r2 >= r2_threshold && slope >= min_slope && push!(candidates, start:stop)
+        slope, r2, _ = _linfit_stats(logε[start:stop], logC[start:stop])
+        slope_std = std(filter(!isnan, local_slope[start:stop]))
+        r2 >= r2_threshold && slope >= min_slope && slope_std < flatness_threshold &&
+            push!(candidates, start:stop)
     end
 
     # Fallback: if no candidate passes, return middle of valid range
@@ -207,14 +216,16 @@ function _find_scaling_region(logε, logC;
         start = first(seed)
         stop  = last(seed)
 
-        # Grow rightward while constraints hold
+        # Grow rightward while all constraints hold
         while stop + 1 <= i_hi
             slope, r2, _ = _linfit_stats(logε[start:stop+1], logC[start:stop+1])
-            r2 >= r2_threshold && slope >= min_slope ? (stop += 1) : break
+            slope_std = std(filter(!isnan, local_slope[start:stop+1]))
+            r2 >= r2_threshold && slope >= min_slope && slope_std < flatness_threshold ?
+                (stop += 1) : break
         end
 
-        slope, r2, rmse = _linfit_stats(logε[start:stop], logC[start:stop])
-        Q = (stop - start + 1) * r2 / (1 + rmse)
+        slope_std = std(filter(!isnan, local_slope[start:stop]))
+        Q = (stop - start + 1) / (1 + α * slope_std)
         if Q > best_Q
             best_Q     = Q
             best_range = start:stop
