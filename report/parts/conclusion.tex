@@ -5,9 +5,9 @@
 
 This paper demonstrates grid-based exact Bayesian filtering and RTS smoothing for state estimation and forecasting in a low-dimensional chaotic system, achieving meaningful skill (0.32--0.67\,$\tau_L$) under model-truth mismatch for both seen and unseen stochastic forcing. The robustness of the filter to unresolved stochastic forcing supports its use for historic state estimation on weakly chaotic fault systems.
 
-The results are consistent with \citet{gualandiDeterministicStochasticChaos2023}: stochastic stress perturbations on slow fault-state variables reduce predictability more than equivalent noise on slip velocity. For real fault systems, unobserved slow creep fluctuations ($x_2$, $x_3$ analogues) are therefore the primary limit on forecast skill, not observation noise on seismic velocity alone.
+The results are consistent with \citet{gualandiDeterministicStochasticChaos2023} in that stochastic stress perturbations on slow fault-state variables reduce predictability more than equivalent noise on slip velocity. For real fault systems, unobserved slow creep fluctuations ($x_2$, $x_3$ analogues) are therefore the primary limit on forecast skill, not stochastic fluctuations in seismic velocity alone.
 
-Forecast horizons of up to 0.67\,$\tau_L$ (SDE($x_1$) case) with a deliberately simple grid method suggest that exact Bayesian propagation of non-Gaussian posteriors is competitive with ensemble approaches, at least in the low-dimensional limit \citep{diab-monteroEstimatingOccurrenceSlow2023, vandintherEnsembleDataAssimilation2019}.
+Forecast horizons of up to 0.67\,$\tau_L$ (SDE($x_1$) case) with a deliberately simple grid method suggest that exact Bayesian propagation of non-Gaussian posteriors show that these methods can be used on these systems, at least in the low-dimensional limit.
 
 The primary limitation is the exponential scaling of grid-based assimilation with state-space dimension; dimension-reduction techniques would be required to extend this approach beyond low-dimensional systems.
 

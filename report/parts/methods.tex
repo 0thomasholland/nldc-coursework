@@ -72,7 +72,7 @@ In the first case, noise is applied directly to the log slip-velocity $x_1$:
   \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (1,0,0)^\top.
 \end{equation}
 
-In the second case, following \citet{gualandiDeterministicStochasticChaos2023}, noise is applied to the state variables $x_2$ and $x_3$. This represents unresolved stress perturbations acting on the normal-stress and friction state rather than directly on slip velocity:
+In the second case, following the motivations outlined in \citet{gualandiDeterministicStochasticChaos2023}, noise is applied to the state variables $x_2$ and $x_3$. This represents unresolved stress perturbations acting on the normal-stress and friction state rather than directly on slip velocity:
 
 \begin{equation}
   \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (0,1,1)^\top.
@@ -105,11 +105,11 @@ Equations (\ref{eq:chapman})--(\ref{eq:bayes}) define the optimal filter and are
 The posterior is discretised on a regular $50^3$ grid covering the attractor's bounding box with a $20\%$ margin per axis. The prior is a broad isotropic Gaussian, $\mathcal{N}(\mathbf{0},\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, centred away from the true initial state. This ensures convergence reflects the filter's assimilation skill rather than a tuned initial guess.
 
 \paragraph{Prediction step under deterministic flow.} Because the forward model is a deterministic ODE $\dot{\mathbf{x}} = f(\mathbf{x})$ with flow $\Phi_{\Delta t}$, the transition kernel collapses to a delta distribution, $p(\mathbf{x}_t\mid \mathbf{x}_{t-1}) = \delta(\mathbf{x}_t - \Phi_{\Delta t}(\mathbf{x}_{t-1}))$. The convolution in (\ref{eq:chapman}) then reduces to a change of variables:
-\begin{equation}
-  p(\mathbf{x}_t\mid\mathbf{y}_{1:t-1}) \;=\; p(\mathbf{x}_0\mid\mathbf{y}_{1:t-1})\,\bigl|\det(\partial\Phi_{\Delta t}^{-1}/\partial\mathbf{x}_t)\bigr|,
-  \qquad \mathbf{x}_0 \equiv \Phi_{\Delta t}^{-1}(\mathbf{x}_t).
+\begin{align}
+  p(\mathbf{x}_t\mid\mathbf{y}_{1:t-1}) \;&=\; p(\mathbf{x}_0\mid\mathbf{y}_{1:t-1})\,\bigl|\det(\partial\Phi_{\Delta t}^{-1}/\partial\mathbf{x}_t)\bigr|,\\
+  \qquad \mathbf{x}_0 &\equiv \Phi_{\Delta t}^{-1}(\mathbf{x}_t).
   \label{eq:pushforward_general}
-\end{equation}
+\end{align}
 For each grid point $\mathbf{x}_t$, we therefore (i) integrate the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$, ten sub-steps of $0.4$) to obtain the pre-image $\mathbf{x}_0$, and (ii) accumulate the inverse-Jacobian determinant simultaneously. Letting $J(t) \equiv |\det(\partial\Phi_t^{-1}/\partial\mathbf{x}_t)|$, Liouville's theorem applied to the inverse flow gives
 \begin{equation}
   \frac{\mathrm{d}\log J}{\mathrm{d}t} \;=\; -\,\mathrm{tr}\!\left(\frac{\partial f}{\partial \mathbf{x}}\right),
@@ -180,4 +180,4 @@ smooth it with a moving average over a quarter of the median inter-event cycle (
 
 This is complemented by the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; the lead time at which $\bar z$ first reaches $1$ marks the point where forecast error and posterior spread agree on average.
 
-\paragraph{Coverage fraction.} A complementary calibration diagnostic tracks the running $\pm 1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat x_1(t) - x_1^{\rm true}(t)| \leq \sigma_{\rm post}(t)$. For a well-calibrated Gaussian posterior, this should remain at the nominal $68\%$ level. The \emph{coverage horizon} $T_{\rm cov}$ is defined as the last time at which the running fraction remains $\geq 68\%$; it measures how long the posterior spread provides honest coverage of the true trajectory, and is less sensitive to isolated phase-error spikes than the instantaneous z-score threshold. All three diagnostics — posterior mean and spread, z-score, and coverage fraction — are shown in Figs.~\ref{fig:forecast} and \ref{fig:calibration}.
+\paragraph{Coverage fraction.} A complementary calibration diagnostic tracks the running $\pm 1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat x_1(t) - x_1^{\rm true}(t)| \leq \sigma_{\rm post}(t)$. For a well-calibrated Gaussian posterior, this should remain at the nominal $68\%$ level. The \emph{coverage horizon} $T_{\rm cov}$ is defined as the last time at which the running fraction remains $\geq 68\%$; it measures how long the posterior spread provides honest coverage of the true trajectory, and is less sensitive to isolated phase-error spikes than the instantaneous z-score threshold. The posterior mean and spread, z-score, and coverage fraction make the three diagnostics used and are shown in Figs.~\ref{fig:forecast} and \ref{fig:calibration}.
