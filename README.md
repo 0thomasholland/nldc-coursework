@@ -1,107 +1,144 @@
+# NLDC Coursework — Deterministic and Stochastic Chaos in a Rate-and-State Spring-Slider
 
-                     ______  _       _____    ______
-                    |  ___ \| |     (____ \  / _____)                ▒▒
-                    | |   | | |      _   \ \| /                      ▒▒
-                    | |   | | |     | |   | | |                      ▒▒
-                    | |   | | |_____| |__/ /| \_____                 ▒▒
-                    |_|   |_|_______)_____/  \______)                ▒▒
-                                                                     ▒▒
-        ______                                              _        ▒▒
-       / _____)                                            | |       ▒▒
-      | /      ___  _   _  ____ ___  ____ _ _ _  ___   ____| |  _    ▒▒
-      | |     / _ \| | | |/ ___)___)/ _  ) | | |/ _ \ / ___) | / )   ▒▒
-      | \____| |_| | |_| | |  |___ ( (/ /| | | | |_| | |   | |< (    ▒▒
-       \______)___/ \____|_|  (___/ \____)\____|\___/|_|   |_| \_)   ▒▒
-                                                                     ▒▒
-     ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
-     ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+This repository contains Julia code and a LaTeX report for a project studying deterministic and stochastic chaos in a low-dimensional rate-and-state spring-slider model, with a focus on grid-based exact Bayesian filtering, RTS smoothing, and forecasting skill under model–truth mismatch (deterministic forward model vs stochastic truth).
 
-# Report on Deterministic and Stochastic Chaos
+- Report PDF: `report/report.pdf`
+- Main Julia entrypoint: `code/compute.jl`
+- Reusable Julia modules: `code/src/`
+- Figures:
+  - publication-ready PDFs: `report/figures/`
+  - quick-look PNGs: `figures/`
 
-**Summary:**
+---
 
-**Plain language summary:**
+## Project at a glance
 
-**Keywords:** Friction; Non-linear differential equations; Bayesian inference; Instability analysis; Probabilistic forecasting; Earthquake interaction, forecasting, and prediction.
+### Scientific aim
+This project studies a quasi-static, two-state-variable rate-and-state friction spring-slider system (three-dimensional state), which exhibits weak deterministic chaos. This project then assesses how stochastic forcing (SDE truth) impacts:
 
-## Aims
+- attractor geometry and instability diagnostics,
+- Bayesian state estimation (filter + RTS smoother),
+- forecast skill and calibration.
 
-The primary aim of this project is to investigate the chaotic dynamics of friction and earthquake interactions using non-linear differential equations. This includes applying Bayesian inference for parameter estimation and exploring probabilistic forecasting methods for system predictability.
+### Methodological aim
+This project implements an exact, grid-based Bayesian filter and Rauch–Tung–Striebel (RTS) smoother on a regular grid over the 3D state space. This avoids Gaussian closure assumptions (common in ensemble Kalman methods) and can represent strongly non-Gaussian posteriors, at the expense of scaling poorly with dimension (feasible here because the system is 3D).
 
-## Outcomes
+---
 
-* A comprehensive analysis detailing deterministic and stochastic behaviours in chaotic systems.
-* Implementation of Bayesian inference on deterministic and stochastic differential equations (SDEs).
-* Evaluation of system predictability, bifurcation, and event forecasting capabilities.
+## Key findings (from the report)
 
-## Key references
+### Deterministic dynamics
+- Leading Lyapunov exponent is positive, confirming chaos; the system is weakly chaotic (Lyapunov time of order a few hundred model time units).
+- Attractor geometry is close to 2D within the 3D state space (Kaplan–Yorke dimension just above 2; correlation dimension ≈ 1.5).
+- This near-2D geometry supports the tractability of grid-based assimilation on a moderate grid (used in the report: `50^3`).
 
-- Becker, Thorsten W. ‘Deterministic Chaos in Two State-Variable Friction Sliders and the Effect of Elastic Interactions’. In Geophysical Monograph Series, vol. 120, edited by John B. Rundle, Donald L. Turcotte, and William Klein. American Geophysical Union, 2000. https://doi.org/10.1029/GM120p0005.
-- Gualandi, A., D. Faranda, C. Marone, M. Cocco, and G. Mengaldo. ‘Deterministic and Stochastic Chaos Characterize Laboratory Earthquakes’. Earth and Planetary Science Letters 604 (February 2023): 117995. https://doi.org/10.1016/j.epsl.2023.117995.
+### Stochastic forcing sensitivity
+Stochastic forcing reduces predictability, and noise in slow state variables degrades forecast skill more severely than comparable noise applied directly to slip velocity. This is consistent with a “random attractor” picture in which small stochastic perturbations are amplified by the nonlinear dynamics.
 
-<p align="center">
-  <img src="https://github.com/0thomasholland/nldc-coursework/blob/main/.figures/code_example.png?raw=true" width="49%">
-  <img src="https://github.com/0thomasholland/nldc-coursework/blob/main/figures/fig5_bayes_sde_assimilation_x123.png?raw=true" width="49%">
-</p>
+### Data assimilation and forecasting
+- In the matched deterministic case, the grid filter and RTS smoother achieve reliable tracking and good calibration.
+- Under deterministic-model / stochastic-truth mismatch, tracking skill remains comparable across cases, but calibration and forecast horizons depend on where the noise enters the system.
+- Free forecasts after assimilation retain meaningful skill on timescales that are a fraction of the Lyapunov time (order `0.3–0.7 τ_L`, depending on truth scenario and metric).
 
-## Code structure
+For details, see `report/parts/{introduction,methods,results,discussion,conclusion}.tex` and the compiled `report/report.pdf`.
 
-The code is structured as follows:
+---
 
-* `code/`: Contains all Julia source code and project environments (`Project.toml`, `Manifest.toml`).
-  * `src/`: Core functions and reusable code.
-  * `data/`: Datasets used for inference and analysis.
-  * `*.jl`: Top-level analysis scripts such as:
-    * `deterministic_analysis.jl` & `sde_analysis.jl`: Core dynamical system analysis.
-    * `bayes_deterministic.jl` & `bayes_sde_truth.jl`: Bayesian inference implementations.
-    * `bifurcation.jl`: Instability and bifurcation analysis.
-    * `event_forecasting.jl` & `predictability.jl`: Probabilistic forecasting models.
+## Repository layout
 
+### `code/`
+Julia project environment and all computation.
 
-All the figures are outputted to `report/figures/` as .pdf files for use in the report and to `figures/` as .png files for quick reference.
+- `code/Project.toml`, `code/Manifest.toml`  
+  Pinned Julia environment.
+- `code/compute.jl`  
+  Main driver script: runs analyses and generates figures.
+- `code/params.jl`  
+  Central parameters used across experiments.
+- `code/plot.jl`  
+  Plot orchestration / figure generation.
 
-## Getting started
+#### `code/src/`
+Reusable library code (model, diagnostics, assimilation, plotting utilities).
 
-### Cloning
+- `code/src/system.jl`  
+  Core system definition / integration utilities.
+- `code/src/SpringSlider.jl`  
+  Spring-slider model implementation.
+- `code/src/lyapunov.jl`  
+  Lyapunov exponent computation.
+- `code/src/dimension.jl`  
+  Attractor dimension estimation (e.g. correlation dimension).
+- `code/src/bayesian.jl`  
+  Grid-based Bayesian filtering + RTS smoothing + forecasting utilities.
+- `code/src/plots*.jl`  
+  Plotting helpers split by analysis type:
+  - `plots_deterministic.jl`
+  - `plots_sde.jl`
+  - `plots_assimilation.jl`
+  - `plots_forecast.jl`
+  - `plots.jl` (shared)
 
-The repo uses Git LFS for large files (JLD2 datasets, figures). Make sure you have [Git LFS installed](https://git-lfs.com) (e.g. for macOS `brew install git-lfs`) before cloning:
+#### `code/data/`
+Datasets and intermediate outputs used by the analyses (some may be large).
 
-```bash
-git lfs install
-git clone https://github.com/0thomasholland/nldc-coursework.git
-```
-or
-```bash
-git clone git@github.com:0thomasholland/nldc-coursework.git
-```
+#### `code/profiling/`
+Profiling artifacts / scripts (performance investigation).
 
-If you've already cloned without LFS, run `git lfs pull` to fetch the tracked files.
-### Julia environment
+---
 
-The project uses a pinned Julia environment. From the code/ directory, instantiate it with:
-```bash
+## Running the code
+
+### 1) Clone (Large File Support)
+This repository uses Git LFS for large artifacts (e.g. figures and datasets). Make sure Git LFS is installed before cloning.
+
+If you already cloned without LFS, run `git lfs pull` afterwards.
+
+### 2) Instantiate the Julia environment
+From `code/`:
+
+```/dev/null/bash#L1-L3
 julia --project=. -e "using Pkg; Pkg.instantiate()"
 ```
 
-Scripts can then be run from code/ as, for example:
-```bash
-julia --project --threads=auto compute_1_deterministic.jl
+### 3) Run the full pipeline
+The entry point is:
+
+```/dev/null/bash#L1-L2
+julia --project=. --threads=auto compute.jl
 ```
 
-However, all the scripts can be run in the correct order via a single bash script:
+Running everything (including figure generation) may take on the order of a couple of hours depending on the compute power of the machine (9950X with 128 GB ram ~ 2 hours, 20 minutes).
 
-```bash
-cd code
-chmod +x ./run.sh
-./run.sh
-```
+---
 
-But this takes on order of ~ 20-30 mins (M2 Pro).
+## Outputs
 
-## Disclosure and Acknowledgements
+- `report/figures/*.pdf`  
+  Figures used by the LaTeX report.
+- `figures/*.png`  
+  Quick-look versions of figures for easy browsing.
 
-I declare that the work is my own, except where acknowledgement is given. I used contextual autocomplete within Zed for programming and Claude (Anthropic) for broad assists with improving clarity and structure in writing as well as documenting my own code.
+---
+
+## Report
+
+- Main TeX: `report/report.tex`
+- Sections: `report/parts/*.tex`
+- Bibliography: `report/references.bib`
+- Compiled PDF: `report/report.pdf`
+
+---
+
+## Notes and limitations
+
+- Grid-based Bayesian methods scale exponentially with state dimension; this approach is intentionally limited to low-dimensional systems.
+- Forecast horizons and calibration can be sensitive to grid resolution, observation cadence, stochastic realisations, and initial conditions; see the report discussion for suggested robustness extensions.
+
+---
+
+## Disclosure and acknowledgements
+
+I declare that the work is my own, except where acknowledgement is given. I used contextual autocomplete within Zed for programming assistance and Claude (Anthropic) for broad assistance with improving clarity and structure in writing and documenting my own code.
 
 All substantive ideas, analyses, and conclusions are my own.
-
-<!--I would like to thank Adriano Gualandi for his help in understanding Becker 2000 paper as well as some context to his 2023 paper. I would like to thank him for providing some useful feedback at the start of the work. I would like to thank X, Y, and Z, for reading and providing feedback on the report.-->
