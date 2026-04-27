@@ -54,11 +54,11 @@ where $\Theta$ is the Heaviside function and $N$ is the number of trajectory poi
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
 \end{equation}
 
-estimated by linear regression over an automatically detected scaling region. The local slope $d(\log C)/d(\log\varepsilon)$ is computed at each $\varepsilon$ via central differences; points where $C(\varepsilon) < 0.005$ (noise floor) or $C(\varepsilon) > 0.20$ (saturation and transition to the plateau) are excluded. The scaling region is detected using a Growth and Validation cycle. Candidate windows of initial width $k \approx n/4$ (where $n$ is the number of valid points) are swept across the valid range, discarding those whose OLS slope falls below 0.5, whose $R^2$ falls below 0.99, or whose local-slope standard deviation $\sigma_s$ exceeds 0.10. The flatness filter ($\sigma_s < 0.10$) directly rejects curved transition regions that a high $R^2$ alone cannot distinguish from a true power-law plateau. Each surviving candidate is grown rightward while all three constraints remain satisfied. The winning window maximises the quality score
+estimated by linear regression over an automatically detected scaling region. The local slope $d(\log C)/d(\log\varepsilon)$ is computed at each $\varepsilon$ via central differences; points where $C(\varepsilon) < 0.005$ (noise floor) or $C(\varepsilon) > 0.20$ (saturation and transition to the plateau) are excluded. The scaling region is detected automatically: candidate windows of initial width $k \approx n/4$ are discarded if the OLS slope falls below 0.5, $R^2$ below 0.99, or local-slope standard deviation $\sigma_s$ exceeds 0.10; surviving candidates are grown rightward while all three constraints hold and ranked by
 \begin{equation}
 Q = \frac{\ell}{1 + \alpha\,\sigma_s}, \qquad \alpha = 10,
 \end{equation}
-where $\ell$ is the window length. This rewards long, flat plateaux rather than long, well-fitted-by-a-line regions. This plateau-detection approach avoids the saturation and noise-floor regimes that bias a fixed-window regression. To assess finite-sample bias, the estimate is repeated at six subsampling fractions of the full post-transient record ($1\%$, $10\%$, $20\%$, $40\%$, $50\%$, $100\%$), selecting points at uniform spacing through the time series. As a further diagnostic, $w$ is swept across multiples of the $1/e$ autocorrelation time up to one Lyapunov time, recording $d_2$ at each value. All Theiler-window evaluations — including the two main curves ($w=0$ and $w=w_{\rm zero}$) and the diagnostic sweep — share a single O$(N^2)$ pass over pair distances, binning each pair simultaneously by $\varepsilon$ and temporal separation $\Delta t$. Both diagnostics are shown in the supplemental material (Figs.~\ref{fig:autocorr} and \ref{fig:theiler_sweep}).
+where $\ell$ is window length, favouring long, flat plateaux over curved transition regions. Finite-sample convergence is assessed at six subsampling fractions (1--100\%) and $d_2$ is recorded as $w$ is swept up to one Lyapunov time; all evaluations share a single $\mathcal{O}(N^2)$ pass over pair distances (Figs.~\ref{fig:autocorr} and \ref{fig:theiler_sweep}).
 
 
 \subsection{Stochastic implementation}
@@ -145,10 +145,29 @@ Under deterministic flow, the transition kernel collapses again and the integral
 
 Filter and smoother are applied to all three truth cases (deterministic ODE; $x_1$-noise SDE; $x_2/x_3$-noise SDE) using the same deterministic forward model throughout, so that the SDE cases probe robustness to unresolved stochastic forcing.
 
+
+\begin{figure*}
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+ \centering
+ \includegraphics[width=\linewidth]{figures/fig1a_timeseries.pdf}
+ \caption{Post-transient time series of the three state variables over $t \in [400, 650]$, spanning approximately three stick-slip cycles. $x_1$ (log slip velocity) exhibits sharp seismic spikes separated by slow inter-seismic loading; $x_2$ and $x_3$ evolve more gradually. System parameters: $\kappa' = 0.8544$, $\beta_1 = 1.0$, $\beta_2 = 0.84$, $\rho = 0.048$.}
+ \label{fig:timeseries_sub}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+ \centering
+ \includegraphics[width=\linewidth]{figures/fig1b_attractor.pdf}
+ \caption{Strange attractor of the spring-slider ODE in $(x_1, x_2, x_3)$ phase space, computed from the full post-transient trajectory ($t \in [400, 50000]$). The trajectory never closes, consistent with the fractal Kaplan--Yorke dimension $D_{\rm KY} = 2.057$ and correlation dimension $d_2 = 1.507$ (Grassberger--Procaccia with Theiler window).}
+ \label{fig:lyapunov_sub}
+  \end{subfigure}\hfill
+  \caption{Characterisation of the deterministic spring-slider system ($\kappa' = 0.8544$, leading Lyapunov exponent $\lambda_1 = +4.62\times10^{-3}$, Lyapunov time $\tau_L \approx 216$ time units). \textit{Left:} representative time series showing the stick-slip rhythm. \textit{Right:} phase-space attractor confirming weakly fractal chaotic geometry ($D_{\rm KY} = 2.057$, $d_2 = 1.507$).}
+  \label{fig:deterministic_group}
+\end{figure*}
+
 \subsection{Bayesian forecasting}
 \label{sec:methods_event_forecast}
 
-A second observation strategy is used, designed to mimic a continuously recording seismic network. Events are detected as local maxima of $x_1 \geq 2.0$ in the post-transient deterministic trajectory; the first $N_{\rm events} = 15$ define an assimilation window and the next $N_{\rm forecast} = 6$ provide ground truth for verification. Within the window, observations are taken at fixed interval $\Delta t_{\rm obs} = 10$, yielding $N_{\rm obs} = 115$ observations over $t\in[430, 1550]$ ($\approx 5.2\,\tau_L$), with the same noise model as before.
+The assimilation window spans 15 stick-slip cycles ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$), identified as local maxima of $x_1 \geq 2.0$ in the post-transient trajectory. Within this window, observations are taken at fixed interval $\Delta t_{\rm obs} = 10$, yielding $N_{\rm obs} = 115$ observations with the same noise model as before. The following $N_{\rm forecast} = 6$ cycles provide ground truth for forecast verification.
 
 After assimilating all $N_{\rm obs}$ observations on the $50^3$ grid, the final posterior is propagated forward by repeated application of (\ref{eq:pushforward}) without further updates, with sub-steps of $\Delta t_{\rm sub} = 1.0$. At each sub-step, the posterior mean $\hat x_1(t)$ and standard deviation $\sigma_{\rm post}(t)$ are recorded.
 
@@ -159,4 +178,6 @@ After assimilating all $N_{\rm obs}$ observations on the $50^3$ grid, the final 
 \end{equation}
 smooth it with a moving average over a quarter of the median inter-event cycle ($\approx 20$ time units), and define the \emph{skill horizon} as the lead time at which the smoothed $z$ first exceeds $1.5$. For a calibrated forecast, $|z| > 1.5$ corresponds to the truth leaving the central $\approx 87\%$ of posterior mass, a natural threshold for ``the forecast has drifted outside its own claimed uncertainty''. Normalising by $\sigma_{\rm post}$ rather than a fixed climatological scale automatically accommodates the growth of forecast spread with lead time.
 
-This is complemented by the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; the lead time at which $\bar z$ first reaches $1$ marks the point where forecast error and posterior spread agree on average. Both traces are shown in Fig.~\ref{fig:calibration}; the posterior mean, spread, and z-score for each truth case appear in Fig.~\ref{fig:forecast}.
+This is complemented by the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; the lead time at which $\bar z$ first reaches $1$ marks the point where forecast error and posterior spread agree on average.
+
+\paragraph{Coverage fraction.} A complementary calibration diagnostic tracks the running $\pm 1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat x_1(t) - x_1^{\rm true}(t)| \leq \sigma_{\rm post}(t)$. For a well-calibrated Gaussian posterior, this should remain at the nominal $68\%$ level. The \emph{coverage horizon} $T_{\rm cov}$ is defined as the last time at which the running fraction remains $\geq 68\%$; it measures how long the posterior spread provides honest coverage of the true trajectory, and is less sensitive to isolated phase-error spikes than the instantaneous z-score threshold. All three diagnostics — posterior mean and spread, z-score, and coverage fraction — are shown in Figs.~\ref{fig:forecast} and \ref{fig:calibration}.
