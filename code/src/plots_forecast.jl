@@ -746,6 +746,57 @@ function plot_forecast_skill_horizon(ode_T, sde_T, τ_L; sde_x23_T=nothing, outp
 end
 
 """
+    plot_coverage_fraction(datasets, labels, colors, lyapunov_time;
+                           coverage_level=0.68, outpath=nothing) -> Figure
+
+Running coverage fraction: at each lead time T, the fraction of all forecast steps
+up to T for which the truth lies within the posterior ±1σ interval.
+
+One coloured line per case. Horizontal dashed line at `coverage_level` (default 0.68).
+Vertical coloured lines at each case's T_coverage (last time running fraction ≥ 68%).
+Vertical black dashed line at τ_L.
+"""
+function plot_coverage_fraction(datasets, labels, colors, lyapunov_time;
+                                coverage_level=0.68, outpath=nothing)
+    fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 420 / 1000)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1];
+        xlabel="Lead time (t.u.)",
+        ylabel="Running coverage fraction",
+        title="Forecast ±1σ coverage fraction vs lead time")
+
+    for (ds, label, col) in zip(datasets, labels, colors)
+        t_assim_end = isempty(ds.t_assim_dense) ? 0.0 : ds.t_assim_dense[end]
+        lead_times = ds.t_forecast .- t_assim_end
+        isempty(lead_times) && continue
+
+        in_sigma = abs.(ds.mean_x1_forecast .- ds.x1_true_forecast) .<= ds.std_x1_forecast
+        running_cov = cumsum(in_sigma) ./ (1:length(in_sigma))
+
+        # Find last crossing ≥ coverage_level (T_coverage)
+        t_cov = hasproperty(ds, :T_coverage) ? ds.T_coverage : NaN
+
+        lines!(ax, lead_times, running_cov; color=col, linewidth=2.0, label=label)
+
+        if !isnan(t_cov) && t_cov > 0.0
+            vlines!(ax, [t_cov]; color=(col, 0.8), linewidth=1.2, linestyle=:solid)
+        end
+    end
+
+    hlines!(ax, [coverage_level];
+        color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
+        label="$(round(Int, coverage_level*100))% nominal")
+    vlines!(ax, [lyapunov_time];
+        color=(:black, 0.5), linewidth=1.5, linestyle=:dash,
+        label="Lyapunov time τ_L")
+
+    ylims!(ax, 0, 1.05)
+    axislegend(ax; position=:rt)
+
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end
+
+"""
     plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
                          outpath=nothing) -> Figure
 
