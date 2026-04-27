@@ -496,7 +496,7 @@ function plot_section_5_event_forecast()::Bool
     plot_event_forecast_comparison(ode, sde, event_times, future_event_times, σ_climate;
         sde_x23_data=sde_x23,
         outpath=joinpath(FIGURES_DIR, "figE_forecast_comparison.png"),
-        max_lead_time=max_lt)
+        max_lead_time=max_lt, min_lead_time=-400.0)
     println("  Saved figE_forecast_comparison")
 
     plot_event_forecast_rmse_comparison(ode, sde, event_times, future_event_times, σ_climate;
@@ -510,6 +510,12 @@ function plot_section_5_event_forecast()::Bool
         outpath=joinpath(FIGURES_DIR, "figE_forecast_pdf_comparison.png"),
         max_lead_time=max_lt, min_lead_time=-400.0)
     println("  Saved figE_forecast_pdf_comparison")
+
+    plot_event_forecast_pdf_zscore_comparison(ode, sde, event_times, future_event_times, σ_climate;
+        sde_x23_data=sde_x23,
+        outpath=joinpath(FIGURES_DIR, "figE_forecast_pdf_zscore_comparison.png"),
+        max_lead_time=max_lt, min_lead_time=-400.0)
+    println("  Saved figE_forecast_pdf_zscore_comparison")
 
     cov_datasets = [ode, sde]
     cov_labels   = ["ODE truth", "SDE(x₁) truth"]

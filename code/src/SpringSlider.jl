@@ -52,8 +52,8 @@ export
     plot_phase_plane_push, plot_interval_sensitivity, plot_bifurcation,
     kl_divergence, plot_kl_divergence, plot_predictability,
     plot_event_forecast_heatmap, plot_event_forecast_comparison, plot_event_forecast_rmse_comparison,
-    plot_event_forecast_pdf_comparison,
-    plot_forecast_skill_horizon, plot_coverage_zscore,
+    plot_event_forecast_pdf_comparison, plot_event_forecast_pdf_zscore_comparison,
+    plot_forecast_skill_horizon, plot_coverage_zscore, plot_coverage_fraction,
     attractor_entropy, differential_entropy
 
 end
