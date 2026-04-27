@@ -238,7 +238,7 @@ function plot_event_forecast_heatmap(
     hlines!(ax4, [1.5]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash, label="skill threshold")
     ylims!(ax4, 0, 5)
 
-    Legend(fig[3, 1], [ax2, ax4]; orientation=:horizontal, framevisible=true,
+    Legend(fig[3, 1], ax4; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
 
     isnothing(outpath) || save_figure(fig, outpath)
@@ -387,7 +387,7 @@ function plot_event_forecast_comparison(
         xlims!(ax1, x_lo, x_hi)
     end
 
-    Legend(fig[n_cases+1, :], [ax1_ref, ax2_ref]; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth",
@@ -879,7 +879,7 @@ function plot_event_forecast_pdf_zscore_comparison(
         xlims!(ax1, vspan_lo, x_hi)
     end
 
-    Legend(fig[n_cases+1, :], [ax1_ref, ax2_ref]; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth (PDF + Z-score)",
@@ -1026,8 +1026,6 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
 
     hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
         label="z = 1 (ideal)")
-    hlines!(ax, [1.5]; color=(:black, 0.4), linewidth=1.5, linestyle=:dot,
-        label="z = 1.5 (skill threshold)")
     vlines!(ax, [lyapunov_time]; color=(:black, 0.5), linewidth=1.5, linestyle=:dash,
         label="Lyapunov time τ_L")
 

@@ -16,6 +16,7 @@
 \usepackage{pdflscape}
 \usepackage{afterpage}
 \setcounter{secnumdepth}{3}
+\usepackage{placeins}
 
 % Define the custom format
 \DeclareCaptionLabelFormat{continued}{Figure #1~#2 (cont.)}
@@ -140,6 +141,21 @@ All code and data is viewable at \url{https://github.com/0thomasholland/nldc-cou
 \onecolumn
 \appendix
 \section{Supplementary Figures}
+\FloatBarrier
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/figE_autocorr.pdf}
+  \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the zero-crossing lag $w = T_{\rm zero}$ (used in the main text) and the $1/e$-crossing lag $w = T_{1/e}$ (more conservative). The zero-crossing window is the minimal defensible Theiler correction; the $1/e$ window provides the upper reference for the sensitivity sweep in Fig.~\ref{fig:theiler_sweep}.}
+  \label{fig:autocorr}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/figE_theiler_sweep.pdf}
+  \caption{Sensitivity of the correlation dimension estimate $d_2$ to the Theiler window $w$, with $\pm 1\sigma$ OLS slope uncertainty. Vertical lines mark the zero-crossing window (used in the main text), the $1/e$-crossing window, and the Lyapunov time $\tau_L$. The plateau in $d_2$ across $[T_{\rm zero},\,\tau_L]$ confirms robustness to the precise window choice.}
+  \label{fig:theiler_sweep}
+\end{figure}
 
 \begin{figure}
   \centering
