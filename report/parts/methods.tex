@@ -84,62 +84,79 @@ We integrate both SDE cases with the Euler–Heun scheme \citep{kloedenNumerical
 
 We generate 200-member ensembles for each SDE case at three noise levels $\sigma \in \{5\times10^{-3},\, 10^{-2},\, 2\times10^{-2}\}$. All members share the same on-attractor initial condition, the first post-transient point of the deterministic trajectory, simulating a settled system.
 
+\subsection{Bayesian filtering and smoothing: framework}
+\label{sec:methods_da_framework}
+
+Bayesian state estimation for a dynamical system alternates two operations. Given the posterior density $p(\mathbf{x}_{t-1}\mid \mathbf{y}_{1:t-1})$ at the previous observation time, the \emph{prediction} step propagates it forward in time using the model dynamics,
+\begin{equation}
+  p(\mathbf{x}_t\mid \mathbf{y}_{1:t-1}) \;=\; \int p(\mathbf{x}_t\mid \mathbf{x}_{t-1})\,p(\mathbf{x}_{t-1}\mid \mathbf{y}_{1:t-1})\,\mathrm{d}\mathbf{x}_{t-1},
+  \label{eq:chapman}
+\end{equation}
+and the \emph{analysis} step conditions on the new observation $\mathbf{y}_t$ via Bayes' rule,
+\begin{equation}
+  p(\mathbf{x}_t\mid \mathbf{y}_{1:t}) \;\propto\; p(\mathbf{y}_t\mid \mathbf{x}_t)\,p(\mathbf{x}_t\mid \mathbf{y}_{1:t-1}).
+  \label{eq:bayes}
+\end{equation}
+Equations (\ref{eq:chapman})--(\ref{eq:bayes}) define the optimal filter and are exact: every choice that follows is a representational decision about how to evaluate them. Ensemble methods replace $p$ with a finite sample; Kalman methods assume Gaussianity and propagate only mean and covariance. Following \citet{al-attarDa380QCES_data_assimilation2026}, we instead represent $p$ as gridded values on a fixed lattice covering the attractor and evaluate (\ref{eq:chapman})--(\ref{eq:bayes}) directly. This is feasible only because the spring-slider state space is three-dimensional; the cost is $\mathcal{O}(N^3)$ per step, but no closure is imposed on the shape of $p$.
+
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:methods_da_det}
 
-We implement the grid-based exact Bayesian framework of \citet{al-attarDa380QCES_data_assimilation2026} in Julia. We represent the state-space probability density function (\textbf{PDF}) on a regular $50^3$ grid covering the attractor bounding box, with a 20\% margin in each dimension. We initialise with a trivariate isotropic Gaussian $\mathcal{N}(\mathbf{0},\,\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, centred away from the true initial state to test whether the filter converges from an uninformative prior.
+We discretise the posterior on a regular $50^3$ grid covering the attractor's bounding box with a $20\%$ margin per axis. The prior is an isotropic Gaussian $\mathcal{N}(\mathbf{0},\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, deliberately broad and centred away from the true initial state, so that convergence reflects the filter's ability to assimilate information rather than agreement with a tuned guess.
 
-At each assimilation step, we propagate the density forward by backward-integrating the ODE. For each grid point $\mathbf{x}_t$ at the new observation time, we find the pre-image $\mathbf{x}_0$ by integrating the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$), with $\Delta t_{\rm obs}/10 = 0.4$ sub-steps. We accumulate the log-Jacobian determinant simultaneously via the scalar auxiliary ODE
-
+\paragraph{Prediction step under deterministic flow.} Because the forward model is a deterministic ODE $\dot{\mathbf{x}} = f(\mathbf{x})$ with flow $\Phi_{\Delta t}$, the transition kernel collapses to a delta distribution, $p(\mathbf{x}_t\mid \mathbf{x}_{t-1}) = \delta(\mathbf{x}_t - \Phi_{\Delta t}(\mathbf{x}_{t-1}))$. The convolution in (\ref{eq:chapman}) then reduces to a change of variables:
 \begin{equation}
-  \frac{\mathrm{d}(\log|J|)}{\mathrm{d}t} = -\mathrm{tr}\!\left(\frac{\partial f}{\partial\mathbf{x}}\right), \label{eq:logJ}
+  p(\mathbf{x}_t\mid\mathbf{y}_{1:t-1}) \;=\; p(\mathbf{x}_0\mid\mathbf{y}_{1:t-1})\,\bigl|\det(\partial\Phi_{\Delta t}^{-1}/\partial\mathbf{x}_t)\bigr|,
+  \qquad \mathbf{x}_0 \equiv \Phi_{\Delta t}^{-1}(\mathbf{x}_t).
+  \label{eq:pushforward_general}
 \end{equation}
-
-during backward integration. The pushed-forward density is then
-
+For each grid point $\mathbf{x}_t$, we therefore (i) integrate the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$, ten sub-steps of $0.4$) to obtain the pre-image $\mathbf{x}_0$, and (ii) accumulate the inverse-Jacobian determinant simultaneously. Letting $J(t) \equiv |\det(\partial\Phi_t^{-1}/\partial\mathbf{x}_t)|$, Liouville's theorem applied to the inverse flow gives
 \begin{equation}
-  p_t(\mathbf{x}_t) = p_{t-1}(\mathbf{x}_0)\exp(\log|J|), \label{eq:pushforward}
+  \frac{\mathrm{d}\log J}{\mathrm{d}t} \;=\; -\,\mathrm{tr}\!\left(\frac{\partial f}{\partial \mathbf{x}}\right),
+  \label{eq:logJ}
 \end{equation}
-
-with trilinear interpolation for off-node pre-images \citep{jazwinskiStochasticProcessesFiltering2007}. We assign zero density to grid points whose pre-image falls outside the grid. We note that $J_{22} = \partial\dot{x}_2/\partial x_2 = 0$ in the quasi-static limit ($\nu=0$, used for the forward model), since $\dot{x}_2 = -\kappa(e^{x_1}-v_0)$ depends only on $x_1$; the trace in \eqref{eq:logJ} therefore reduces to $J_{11} + J_{33}$.
-
-We generate synthetic observations of $x_1$ by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise ($\sigma_{\rm obs}=0.05$) to the true deterministic trajectory at $N_{\rm obs}=40$ equally spaced times. At each step, we obtain the posterior by pointwise multiplication of the prior by the Gaussian likelihood, then renormalise.
-
-At each analysis step, we record a skill score $q \in [0,1]$: the fraction of total probability mass below the density at the nearest grid point to the true state. A value $q > 0.5$ indicates the true state lies in the high-probability region of the posterior.
-
-We apply the RTS smoother as a backward pass over the stored filter and prediction marginals. At each step, we multiply the filter posterior by the ratio of the backward-propagated smoothed density to the one-step-ahead prediction, then renormalise. To avoid numerical blow-up from near-zero prediction densities, we cap the ratio at $r_{\rm max} = 100$. This limits the smoother's ability to sharply revise past estimates. The backward pass yields a sequence of smoothed marginal PDFs that incorporate information from all future observations.
-
-We apply the filter and smoother to all three cases: the deterministic ODE truth and both SDE truths ($x_1$ noise and $x_2$/$x_3$ noise). At each observation time $t_n$, we define the filter z-score as
-
+which is integrated along the backward trajectory as a fourth augmented state. The pushed-forward density is then
 \begin{equation}
-  z_n = \frac{x_1^{\rm true}(t_n) - \mu_n}{\sigma_n},
+  p_t(\mathbf{x}_t) \;=\; p_{t-1}(\mathbf{x}_0)\,\exp(\log J),
+  \label{eq:pushforward}
 \end{equation}
+with trilinear interpolation for off-node pre-images \citep{jazwinskiStochasticProcessesFiltering2007}; grid points whose pre-images leave the domain are assigned zero density. In the quasi-static limit ($\nu = 0$, used for the forward model), $\dot{x}_2 = -\kappa(e^{x_1}-v_0)$ depends only on $x_1$, so $J_{22} = \partial\dot{x}_2/\partial x_2 = 0$ and the trace in (\ref{eq:logJ}) reduces to $J_{11} + J_{33}$. The truth integration uses $\nu = 10^{-3}$; this small mismatch makes even the ``deterministic'' case a mild model-truth mismatch experiment rather than a perfect-model one.
 
-where $\mu_n$ and $\sigma_n$ are the posterior mean and standard deviation of $x_1$ at $t_n$. We visualise the distribution of z-scores using a kernel density estimate (\textbf{KDE}) with a Gaussian kernel and Silverman's bandwidth rule \citep{silvermanDensityEstimationStatistics1986}:
+\paragraph{Analysis step.} Synthetic scalar observations of $x_1$ are generated by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise with $\sigma_{\rm obs} = 0.05$ to the true trajectory at $N_{\rm obs} = 40$ equally spaced times. The likelihood factorises across grid points, so (\ref{eq:bayes}) is implemented as pointwise multiplication of the predicted density by $\exp\!\bigl[-(y_t - x_1)^2/(2\sigma_{\rm obs}^2)\bigr]$, followed by renormalisation against the grid quadrature.
 
+\paragraph{Skill diagnostics.} At each analysis we record a probability-mass score $q\in[0,1]$, the fraction of total posterior mass at grid points with density \emph{below} that at the nearest grid point to the truth. For a Gaussian, $q > 0.5$ corresponds approximately to the truth lying within the $1\sigma$ contour; values near $1$ indicate the truth sits at a density mode. We also compute the standardised innovation
 \begin{equation}
-  h = 1.06\,\hat\sigma\,n^{-1/5},
+  z_n \;=\; \frac{x_1^{\rm true}(t_n) - \mu_n}{\sigma_n},
+  \label{eq:zscore}
 \end{equation}
+where $\mu_n,\sigma_n$ are the posterior mean and standard deviation. A well-calibrated filter produces $z_n \sim \mathcal{N}(0,1)$; deviations diagnose under- or over-confidence. We summarise the empirical $z$ distribution with a Gaussian-kernel KDE using Silverman's rule \citep[][p.~48, eq.~3.31]{silvermanDensityEstimationStatistics1986},
+\begin{equation}
+  h \;=\; 0.9\,\hat\sigma\,n^{-1/5}, \qquad \hat\sigma = \min\!\bigl(\mathrm{std}(z),\,\mathrm{IQR}(z)/1.34\bigr),
+  \label{eq:silverman}
+\end{equation}
+which is robust to outliers in the IQR-based scale estimator.
 
-where $\hat\sigma = \min(\mathrm{std}(z),\, \mathrm{IQR}(z)/1.34)$ is a robust scale estimate based on the interquartile range (\textbf{IQR}). We compute this diagnostic for both the filter and smoother posteriors. In all cases, the forward model uses the deterministic ODE, which is a deliberate model-truth mismatch for the SDE cases.
+\paragraph{RTS smoother.} The fixed-interval smoother $p(\mathbf{x}_t\mid\mathbf{y}_{1:T})$ ($T \gg t$) is constructed via the standard \citet{rauchMaximumLikelihoodEstimates1965} recursion, which under the Markov assumption on the dynamics takes the form
+\begin{equation}
+  p(\mathbf{x}_t\mid\mathbf{y}_{1:T}) \;=\; p(\mathbf{x}_t\mid\mathbf{y}_{1:t})\int \frac{p(\mathbf{x}_{t+1}\mid\mathbf{y}_{1:T})\,p(\mathbf{x}_{t+1}\mid\mathbf{x}_t)}{p(\mathbf{x}_{t+1}\mid\mathbf{y}_{1:t})}\,\mathrm{d}\mathbf{x}_{t+1}.
+  \label{eq:rts}
+\end{equation}
+Under deterministic flow, the transition kernel collapses again and the integral reduces to a pointwise ratio: the smoothed posterior at $\mathbf{x}_t$ is the filter posterior multiplied by $p_{\rm smooth}(\Phi_{\Delta t}(\mathbf{x}_t))/p_{\rm pred}(\Phi_{\Delta t}(\mathbf{x}_t))$. We implement this as a backward pass over stored filter and prediction marginals. Where $p_{\rm pred}$ is small the ratio can blow up; we run two variants, one capped at $r_{\max} = 100$ and one uncapped, and report both as a robustness check on the smoother's behaviour under model-truth mismatch.
+
+We apply filter and smoother to all three truth cases (deterministic ODE; $x_1$-noise SDE; $x_2/x_3$-noise SDE) using the same deterministic forward model throughout, so that the SDE cases probe robustness to unresolved stochastic forcing.
 
 \subsection{Bayesian forecasting}
 \label{sec:methods_event_forecast}
 
-A variant observation strategy uses regularly spaced measurements over an assimilation window spanning multiple stick-slip events. This mimics a continuously recording seismic network operating at a fixed sampling rate.
+We use a second observation strategy designed to mimic a continuously recording seismic network. Events are detected as local maxima of $x_1 \geq 2.0$ in the post-transient deterministic trajectory; the first $N_{\rm events} = 15$ define an assimilation window and the next $N_{\rm forecast} = 6$ provide ground truth for verification. Within the window, observations are taken at fixed interval $\Delta t_{\rm obs} = 10$, yielding $N_{\rm obs} = 115$ observations over $t\in[430, 1550]$ ($\approx 5.2\,\tau_L$), with the same noise model as before.
 
-We detect events as local maxima of $x_1 \geq 2.0$ in the post-transient deterministic trajectory and mark the peak of each (maximum $x_1$ within a sliding window) as the event time. The first $N_{\rm events} = 15$ events define the assimilation window. The subsequent $N_{\rm forecast} = 6$ events serve as ground truth for forecast verification.
+After assimilating all $N_{\rm obs}$ observations on the $50^3$ grid, we propagate the final posterior forward by repeated application of (\ref{eq:pushforward}) without further updates, with sub-steps of $\Delta t_{\rm sub} = 1.0$. At each sub-step we record the posterior mean $\hat x_1(t)$ and standard deviation $\sigma_{\rm post}(t)$.
 
-We collect noisy scalar observations of $x_1$ at a fixed interval $\Delta t_{\rm obs} = 10$ time units throughout the assimilation window, yielding $N_{\rm obs} = 115$ observations over $t \in [430, 1550]$ ($\approx 5.2\,\tau_L$). The observation noise is $\mathcal{N}(0, \sigma_{\rm obs}^2)$ with $\sigma_{\rm obs} = 0.05$, as in the fixed-interval experiments.
-
-The grid-based Bayesian filter (Section~\ref{sec:methods_da_det}) assimilates all $N_{\rm obs}$ observations on a $50^3$ grid. We then propagate the final posterior forward without further observations over the next $N_{\rm forecast} = 5$ events, with sub-steps of $\Delta t_{\rm sub} = 1.0$ time units. At each forecast sub-step, we record the posterior mean and spread of $x_1$.
-
-The chaotic stick-slip dynamics generate large but transient phase errors at event peaks, where a small timing mismatch between the forecast and truth produces a brief spike in the normalised error even when the forecast is otherwise skilful. We define the skill horizon as the lead time at which the smoothed z-score
+\paragraph{Skill horizon.} Chaotic stick-slip dynamics cause large but transient phase errors at event peaks: a small timing mismatch produces a brief spike in normalised error even when the forecast is otherwise skilful. To filter these spikes, we define the absolute, posterior-normalised error
 \begin{equation}
-  z(t) = \frac{|\hat{x}_1(t) - x_1^{\rm true}(t)|}{\sigma_{\rm post}(t)},
+  z(t) \;=\; \frac{|\hat x_1(t) - x_1^{\rm true}(t)|}{\sigma_{\rm post}(t)},
+  \label{eq:zforecast}
 \end{equation}
-smoothed over a quarter of the median inter-event cycle ($\approx 20$ time units), first exceeds 1.5. Normalising by the posterior spread $\sigma_{\rm post}$ rather than a fixed climatological threshold accounts for the growing uncertainty of the forecast as lead time increases, and smoothing suppresses transient phase-error spikes at slip events.
+smooth it with a moving average over a quarter of the median inter-event cycle ($\approx 20$ time units), and define the \emph{skill horizon} as the lead time at which the smoothed $z$ first exceeds $1.5$. For a calibrated forecast, $|z| > 1.5$ corresponds to the truth leaving the central $\approx 87\%$ of posterior mass, a natural threshold for ``the forecast has drifted outside its own claimed uncertainty''. Normalising by $\sigma_{\rm post}$ rather than a fixed climatological scale automatically accommodates the growth of forecast spread with lead time.
 
-We additionally track the cumulative mean z-score $\bar{z}(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$ as a running calibration diagnostic. The lead time at which $\bar{z}$ first reaches 1.0 marks the point at which the forecast error, on average, equals the posterior spread — a natural calibration crossing. Both the raw and cumulative z-score traces are shown in Fig.~\ref{fig:calibration} (bottom panel) for all three truth cases.
-
-The absolute posterior mean and spread of $x_1$ during both assimilation and free forecast are shown in Fig.~\ref{fig:forecast} (left column), with the corresponding raw and smoothed absolute error in the right column.
+We complement this with the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; the lead time at which $\bar z$ first reaches $1$ marks the point where forecast error and posterior spread agree on average. Both traces are shown in Fig.~\ref{fig:calibration}; the posterior mean, spread, and z-score for each truth case are shown in Fig.~\ref{fig:forecast}.
