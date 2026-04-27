@@ -25,6 +25,35 @@ The attractor geometry is characterised by a Kaplan--Yorke dimension of $D_{\rm 
 
 The negligible difference in $d_2$ with and without the Theiler window (1.506 vs 1.507) confirms that temporal correlations do not significantly bias the dimension estimate, and convergence analysis shows that $d_2$ stabilises from around 10\% of the trajectory length onward. These results confirm that the attractor has a weakly fractal, near-2D geometry, which supports the feasibility of applying grid-based data assimilation on a $50^3$ grid to resolve the relevant state space effectively.
 
+\subsection{SDE ensemble behaviour}\label{sec:results_sde}
+
+Ensemble realisations of the spring-slider SDE, shown in Figure~\ref{fig:sde_group}, reveal that the location of the stochastic forcing has a significant impact on the spread of the slip velocity $x_1$. When additive noise is applied directly to $x_1$, the mean ensemble spread $\bar{\sigma}(x_1)$ over $t \in [400, 800]$ ranges from 0.39 to 0.83 as the noise amplitude $\sigma$ increases from $5 \times 10^{-3}$ to $2 \times 10^{-2}$. In contrast, when the same amplitude of noise is applied to the slow variables $(x_2, x_3)$, the mean spread in $x_1$ is substantially larger, ranging from 0.85 to 0.94 across the same noise amplitudes. This indicates that perturbations entering through the slow loading variables amplify due to the nonlinear relationship between the state variables and the slip velocity.
+
+
+
+\subsection{Bayesian data assimilation}
+\label{sec:results_da_det}
+\label{sec:results_da_sde}
+
+% BASELINE (matched ODE): mean skill q=0.629; z-score std=1.018 ~ N(0,1) -- filter well-calibrated, no ensemble collapse; establishes reference performance
+Figure \ref{fig:assim_ba_group} shows the grid-based Bayesian filter and RTS smoother posterior mean $\pm 1\sigma$ for all three state variables under three truth scenarios with observations on $x_1$ alone.
+
+The ODE case with matched deterministic truth (Fig. \ref{fig:det_ass}) achieves a mean tracking skill of 0.629, with a z-score standard deviation of 1.018, indicating that the filter is well-calibrated and does not suffer from ensemble collapse or underdispersion. This establishes a baseline reference for the performance of the grid-based Bayesian filter and smoother under ideal conditions.
+% MODEL-TRUTH MISMATCH: introduce SDE(x1) and SDE(x2x3) truth cases with deterministic forward model
+% SKILL ORDERING: SDE(x1) 0.646 > ODE 0.629 > SDE(x2x3) 0.622 -- mismatch does not monotonically degrade skill; all cluster within 0.62-0.65
+The introduction of model-truth mismatch through the SDE($x_1$) (Fig. \ref{fig:sde_x1_ass}) and SDE($x_2 x_3$) (Fig. \ref{fig:sde_x23_ass}) cases with a deterministic forward model yields mean tracking skills of 0.646 and 0.622 respectively. Notably, the SDE($x_1$) case outperforms the matched ODE case, while the SDE($x_2 x_3$) case has the lowest skill. This indicates that model-truth mismatch does not degrade skill, and all three cases cluster within a narrow skill range of 0.62 to 0.65.
+% Z-SCORE CALIBRATION: det=1.018 (well-calibrated); SDE(x1)=1.435 (overdispersed -- filter over-hedges despite high nominal skill); SDE(x2x3)=1.090 (mildly overdispersed)
+
+However, the z-score standard deviations, shown in Figure~\ref{fig:zscore_kde}, reveal differences in calibration: the ODE case is well-calibrated with a z-score std of 1.018, while the SDE($x_1$) case is overdispersed with a z-score std of 1.435, suggesting that the filter is over-hedging due to the unmodelled stochastic increments. The SDE($x_2 x_3$) case is near well-calibrated with a z-score std of 1.090.
+% SMOOTHER: RTS backward pass improves posteriors at coseismic peaks across all three cases by incorporating post-event observations
+In all cases, the RTS smoother's backward pass improves the posterior estimates.
+% FIG 4/5: three-panel landscape showing filter/smoother posterior mean +/-1sigma for all state variables under all three truth cases
+% FIG 7: z-score KDE for filter and smoother -- SDE tails broader than N(0,1); matched case nearly ideal
+% KEY TAKEAWAY: slow-variable noise most damaging to analysis quality; fast-variable noise inflates spread without greatly reducing point skill; exact Bayesian propagation preserves non-Gaussian structure at coseismic transitions
+
+In constraining the $x_2$ and $x_3$ posteriors, the smoother has a large impact on the accuracy of the unobserved variables. For the ODE and SDE($x_1$) cases, the filter and to a greater extent the smoother constrains the unobserved variables well, with a good estimation of uncertainty in the posterior. However, in the SDE($x_2 x_3$) case, when there is a large jump in the slow variables to outside the typical attractor bounds, the filter PDF for these loses contact with the true trajectory, leading to larger errors. The smoother helps to partially recover the true state during these episodes.
+
+
 
 
 \begin{figure*}
@@ -51,9 +80,6 @@ The negligible difference in $d_2$ with and without the Theiler window (1.506 vs
   \label{fig:sde_group}
 \end{figure*}
 
-\subsection{SDE ensemble behaviour}\label{sec:results_sde}
-
-Ensemble realisations of the spring-slider SDE, shown in Figure~\ref{fig:sde_group}, reveal that the location of the stochastic forcing has a significant impact on the spread of the slip velocity $x_1$. When additive noise is applied directly to $x_1$, the mean ensemble spread $\bar{\sigma}(x_1)$ over $t \in [400, 800]$ ranges from 0.39 to 0.83 as the noise amplitude $\sigma$ increases from $5 \times 10^{-3}$ to $2 \times 10^{-2}$. In contrast, when the same amplitude of noise is applied to the slow variables $(x_2, x_3)$, the mean spread in $x_1$ is substantially larger, ranging from 0.85 to 0.94 across the same noise amplitudes. This indicates that perturbations entering through the slow loading variables amplify due to the nonlinear relationship between the state variables and the slip velocity.
 
 \afterpage{%
   \clearpage
@@ -88,36 +114,6 @@ Ensemble realisations of the spring-slider SDE, shown in Figure~\ref{fig:sde_gro
   \twocolumn
 }
 
-\subsection{Bayesian data assimilation}
-\label{sec:results_da_det}
-\label{sec:results_da_sde}
-
-% BASELINE (matched ODE): mean skill q=0.629; z-score std=1.018 ~ N(0,1) -- filter well-calibrated, no ensemble collapse; establishes reference performance
-Figure \ref{fig:assim_ba_group} shows the grid-based Bayesian filter and RTS smoother posterior mean $\pm 1\sigma$ for all three state variables under three truth scenarios with observations on $x_1$ alone.
-
-The ODE case with matched deterministic truth (Fig. \ref{fig:det_ass}) achieves a mean tracking skill of 0.629, with a z-score standard deviation of 1.018, indicating that the filter is well-calibrated and does not suffer from ensemble collapse or underdispersion. This establishes a baseline reference for the performance of the grid-based Bayesian filter and smoother under ideal conditions.
-% MODEL-TRUTH MISMATCH: introduce SDE(x1) and SDE(x2x3) truth cases with deterministic forward model
-% SKILL ORDERING: SDE(x1) 0.646 > ODE 0.629 > SDE(x2x3) 0.622 -- mismatch does not monotonically degrade skill; all cluster within 0.62-0.65
-The introduction of model-truth mismatch through the SDE($x_1$) (Fig. \ref{fig:sde_x1_ass}) and SDE($x_2 x_3$) (Fig. \ref{fig:sde_x23_ass}) cases with a deterministic forward model yields mean tracking skills of 0.646 and 0.622 respectively. Notably, the SDE($x_1$) case outperforms the matched ODE case, while the SDE($x_2 x_3$) case has the lowest skill. This indicates that model-truth mismatch does not degrade skill, and all three cases cluster within a narrow skill range of 0.62 to 0.65.
-% Z-SCORE CALIBRATION: det=1.018 (well-calibrated); SDE(x1)=1.435 (overdispersed -- filter over-hedges despite high nominal skill); SDE(x2x3)=1.090 (mildly overdispersed)
-
-However, the z-score standard deviations, shown in Figure~\ref{fig:zscore_kde}, reveal differences in calibration: the ODE case is well-calibrated with a z-score std of 1.018, while the SDE($x_1$) case is overdispersed with a z-score std of 1.435, suggesting that the filter is over-hedging due to the unmodelled stochastic increments. The SDE($x_2 x_3$) case is near well-calibrated with a z-score std of 1.090.
-% SMOOTHER: RTS backward pass improves posteriors at coseismic peaks across all three cases by incorporating post-event observations
-In all cases, the RTS smoother's backward pass improves the posterior estimates.
-% FIG 4/5: three-panel landscape showing filter/smoother posterior mean +/-1sigma for all state variables under all three truth cases
-% FIG 7: z-score KDE for filter and smoother -- SDE tails broader than N(0,1); matched case nearly ideal
-% KEY TAKEAWAY: slow-variable noise most damaging to analysis quality; fast-variable noise inflates spread without greatly reducing point skill; exact Bayesian propagation preserves non-Gaussian structure at coseismic transitions
-
-In constraining the $x_2$ and $x_3$ posteriors, the smoother has a large impact on the accuracy of the unobserved variables. For the ODE and SDE($x_1$) cases, the filter and to a greater extent the smoother constrains the unobserved variables well, with a good estimation of uncertainty in the posterior. However, in the SDE($x_2 x_3$) case, when there is a large jump in the slow variables to outside the typical attractor bounds, the filter PDF for these loses contact with the true trajectory, leading to larger errors. The smoother helps to partially recover the true state during these episodes.
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\linewidth]{figures/figE_forecast_comparison.pdf}
-  \caption{Event-conditioned Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row corresponds to one truth case. \textit{Left:} posterior mean $\pm 1\sigma$ of $x_1$ vs lead time; grey shading marks the assimilation window (lead time $< 0$); observations (dots) and true $x_1$ (solid) are overlaid. \textit{Right:} posterior-normalised z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint: instantaneous; solid: rolling-mean smoothed over $\approx 20$ time units); dashed horizontal line at $z = 1.5$ marks the skill horizon threshold. Skill horizons (smoothed $z$ first exceeding 1.5): ODE truth 83 time units ($0.38\,\tau_L$); SDE($x_1$) truth 145 time units ($0.67\,\tau_L$); SDE($x_2 x_3$) truth 69 time units ($0.32\,\tau_L$). The running calibration diagnostics are shown in Fig.~\ref{fig:calibration}; full marginal probability distributions are in Fig.~\ref{fig:full-marginal-forecast}.}
-  \label{fig:forecast}
-\end{figure*}
-
-
 \subsection{Forecasting}
 \label{sec:results_event_forecast}
 
@@ -125,6 +121,13 @@ Figure \ref{fig:forecast} shows the Bayesian forecast of $x_1$ following assimil
 
 The smoothed z-score $z(t)$, shown in the right column of Figure~\ref{fig:forecast}, crosses the skill threshold of 1.5 at skill horizons of 83 time units ($0.38\,\tau_L$) for the ODE truth, 145 time units ($0.67\,\tau_L$) for the SDE($x_1$) truth, and 69 time units ($0.32\,\tau_L$) for the SDE($x_2 x_3$) truth. The coverage horizons (Fig.~\ref{fig:calibration}), defined as the last time the running $\pm 1\sigma$ coverage fraction remains $\geq 68\%$, are 122 time units ($0.56\,\tau_L$) for the ODE case, 120 time units ($0.55\,\tau_L$) for the SDE($x_1$) case, and 80 time units ($0.37\,\tau_L$) for the SDE($x_2 x_3$) case.
 
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\linewidth]{figures/figE_forecast_comparison.pdf}
+  \caption{Event-conditioned Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row corresponds to one truth case. \textit{Left:} posterior mean $\pm 1\sigma$ of $x_1$ vs lead time; grey shading marks the assimilation window (lead time $< 0$); observations (dots) and true $x_1$ (solid) are overlaid. \textit{Right:} posterior-normalised z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint: instantaneous; solid: rolling-mean smoothed over $\approx 20$ time units); dashed horizontal line at $z = 1.5$ marks the skill horizon threshold. Skill horizons (smoothed $z$ first exceeding 1.5): ODE truth 83 time units ($0.38\,\tau_L$); SDE($x_1$) truth 145 time units ($0.67\,\tau_L$); SDE($x_2 x_3$) truth 69 time units ($0.32\,\tau_L$). The running calibration diagnostics are shown in Fig.~\ref{fig:calibration}; full marginal probability distributions are in Fig.~\ref{fig:full-marginal-forecast}.}
+  \label{fig:forecast}
+\end{figure*}
 
 \begin{figure*}
   \centering
