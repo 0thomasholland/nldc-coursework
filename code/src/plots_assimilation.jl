@@ -63,7 +63,6 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
     else
         scatter!(ax_prior, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
     end
-    axislegend(ax_prior)
 
     # ── Panel 2: smoother posterior marginal ───────────────────────────────
     ax_post = Axis(fig[2, 1]; xlabel="t", ylabel="x₁",
@@ -82,7 +81,9 @@ function plot_assimilation(t_obs, post_marg_history, smoother_marg_history,
     else
         scatter!(ax_post, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
     end
-    axislegend(ax_post)
+
+    Legend(fig[3, 1], ax_prior; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
 
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
@@ -121,6 +122,7 @@ function plot_assimilation_lines(t_obs, post_marg_history, smoother_marg_history
         yhi = maximum(all_mu .+ all_sig) + pad
     end
 
+    ax_ref = nothing
     for (panel, t_hm, mus, sigs, panel_title) in (
             (1, t_prior_hm, mus_f, sigs_f, "Filter posterior mean ± std x₁$title_suffix"),
             (2, t_post_hm,  mus_s, sigs_s, "Smoother mean ± std x₁$title_suffix"))
@@ -137,8 +139,11 @@ function plot_assimilation_lines(t_obs, post_marg_history, smoother_marg_history
         end
         scatter!(ax, t_obs, x_true_x1; color=truth_color, markersize=5, label="true x₁")
         ylims!(ax, ylo, yhi)
-        axislegend(ax; position=:lt)
+        isnothing(ax_ref) && (ax_ref = ax)
     end
+
+    !isnothing(ax_ref) && Legend(fig[3, 1], ax_ref; orientation=:horizontal,
+        framevisible=true, tellwidth=false, tellheight=true)
 
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
@@ -180,6 +185,7 @@ function plot_assimilation_x123(t_obs,
         (3, "x₃", x3_nodes, post_marg_x3_dense, smoother_marg_x3, 3, nothing),
     )
 
+    ax_ref = nothing
     for (row, varname, nodes, filt_marg, smooth_marg, obs_row, ylims_hint) in vars
         # Compute y-limits from probability mass
         if !isnothing(ylims_hint)
@@ -212,9 +218,16 @@ function plot_assimilation_x123(t_obs,
                 lines!(ax, sde_line[1], sde_line[2]; color=(truth_color, 0.8), linewidth=1.2, label=truth_label)
             end
             scatter!(ax, t_obs, x_true_obs[obs_row, :]; color=truth_color, markersize=5,
-                label=row == 1 ? "true $varname" : nothing)
-            row == 1 && axislegend(ax)
+                label=row == 1 ? "true state" : nothing)
+            if row == 1 && col == 1
+                ax_ref = ax
+            end
         end
+    end
+
+    if !isnothing(ax_ref)
+        Legend(fig[4, 1:2], ax_ref; orientation=:horizontal, framevisible=true,
+            tellwidth=false, tellheight=true)
     end
 
     isnothing(outpath) || save_figure(fig, outpath)
@@ -255,6 +268,7 @@ function plot_assimilation_lines_x123(t_obs,
         (3, "x₃", x3_nodes, post_marg_x3_dense, smoother_marg_x3, 3, nothing),
     )
 
+    ax_ref = nothing
     for (row, varname, nodes, filt_marg, smooth_marg, obs_row, ylims_hint) in vars
         mus_f, sigs_f = _marg_moments(filt_marg,   nodes)
         mus_s, sigs_s = _marg_moments(smooth_marg, nodes)
@@ -284,10 +298,17 @@ function plot_assimilation_lines_x123(t_obs,
                 lines!(ax, sde_line[1], sde_line[2]; color=(truth_color, 0.5), linewidth=1.2,
                     linestyle=:dash, label=truth_label)
             end
-            scatter!(ax, t_obs, x_true_obs[obs_row, :]; color=truth_color, markersize=5, label="true $varname")
+            scatter!(ax, t_obs, x_true_obs[obs_row, :]; color=truth_color, markersize=5, label="true state")
             ylims!(ax, ylo, yhi)
-            axislegend(ax; position=:lt)
+            if isnothing(ax_ref)
+                ax_ref = ax
+            end
         end
+    end
+
+    if !isnothing(ax_ref)
+        Legend(fig[4, 1:2], ax_ref; orientation=:horizontal, framevisible=true,
+            tellwidth=false, tellheight=true)
     end
 
     isnothing(outpath) || save_figure(fig, outpath)

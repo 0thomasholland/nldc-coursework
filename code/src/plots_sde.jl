@@ -11,6 +11,7 @@ Overlay deterministic trajectory with SDE ensembles at different noise levels
 function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; ensemble_color=COLOR_SDE, outpath=nothing)
     n_σ = length(σ_vals)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 350 * n_σ / 1200)), fontsize=FONT_SIZE)
+    ax_ref = nothing
     for (iσ, σ) in enumerate(σ_vals)
         ax = Axis(fig[iσ, 1]; xlabel="t", ylabel="x₁",
             title="SDE ensemble, σ = $σ  (N=$(size(ensemble[iσ],2)))")
@@ -19,8 +20,10 @@ function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; ensemble_color=COLOR_S
             any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(ensemble_color, 0.3))
         end
         lines!(ax, t, sol_det; linewidth=1.5, color=COLOR_TRUTH, linestyle=:dash, label="deterministic")
-        axislegend(ax; position=:lt)
+        isnothing(ax_ref) && (ax_ref = ax)
     end
+    !isnothing(ax_ref) && Legend(fig[n_σ+1, 1], ax_ref; orientation=:horizontal,
+        framevisible=true, tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -55,7 +58,8 @@ function plot_sde_divergence_3d(ensemble_trajs, det_traj=nothing; ensemble_color
             color=COLOR_MARKER, strokecolor=:black, strokewidth=2, markersize=16, label="start")
     end
 
-    axislegend(ax)
+    Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -83,7 +87,8 @@ function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
         lines!(ax, t[valid], spread[valid]; color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[iσ]), linewidth=1.5,
             label="σ=$σ")
     end
-    axislegend(ax; position=:lt)
+    Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
@@ -100,7 +105,8 @@ function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpat
     for (i, ivls) in enumerate(intervals_sde_list)
         hist!(ax, ivls; bins=edges, color=(COLOR_ENSEMBLE, ENSEMBLE_ALPHAS[i]), label="σ=$(σ_vals[i])")
     end
-    axislegend(ax)
+    Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
