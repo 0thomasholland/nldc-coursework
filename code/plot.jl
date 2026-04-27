@@ -523,6 +523,10 @@ function plot_section_5_event_forecast()::Bool
         outpath=joinpath(FIGURES_DIR, "figE_coverage_zscore.png"))
     println("  Saved figE_coverage_zscore")
 
+    plot_coverage_fraction(cov_datasets, cov_labels, cov_colors, lyapunov_time;
+        outpath=joinpath(FIGURES_DIR, "figE_coverage_fraction.png"))
+    println("  Saved figE_coverage_fraction")
+
     close(d)
     return true
 end

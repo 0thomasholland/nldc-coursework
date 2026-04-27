@@ -4,40 +4,48 @@
 % ============================================================
 
 % PARA 1 — Attractor geometry and feasibility of grid-based DA
-% - D_KY=2.058 < 3: attractor dimension below state-space dimension; confirms grid on 50^3 adequately resolves the relevant subspace
-% - d_2=1.631 satisfies d_2 <= D_KY (Young 1982); both estimates consistent with weakly fractal, near-2D geometry
+% - D_KY=2.057 < 3: attractor dimension below state-space dimension; confirms grid on 50^3 adequately resolves the relevant subspace
+% - d_2=1.507 satisfies d_2 <= D_KY (Young 1982); both estimates consistent with weakly fractal, near-2D geometry
+% *** d_2 dropped from 1.631 to 1.507: attractor geometry more compact than previously estimated — strengthens feasibility argument for grid-based DA
 % - fractal dimension sets practical ceiling for grid resolution: finer grids give diminishing returns once dx < attractor thickness
 % - this is the regime where grid-based methods are tractable; contrast with ensemble methods which do not exploit low effective dimension explicitly
 
 % PARA 2 — Filter/smoother performance in matched case
-% - skill=0.646 with ODE truth: competitive with EnKF results on related spring-slider problems \citep{diab-monteroEstimatingOccurrenceSlow2023}
-% - z-scores ~N(0,1): exact Bayesian propagation avoids ensemble collapse / Gaussian closure errors at coseismic transitions
+% - skill=0.629 with ODE truth: competitive with EnKF results on related spring-slider problems \citep{diab-monteroEstimatingOccurrenceSlow2023}
+% - z-score std=1.018 (~N(0,1)): exact Bayesian propagation avoids ensemble collapse / Gaussian closure errors at coseismic transitions
 % - RTS smoother recovers filter losses during large slip events: backward pass supplies future obs information, constraining the spike onset
 % - argue that loss of filter contact during slip events is expected: sharp non-Gaussian spike not well-represented by the pre-event grid density; smoother uses post-event obs to partially reconstruct the peak
-% - note RTS smoother theoretically questionable on chaotic systems \citep{al-attarDa380QCES_data_assimilation2026, carrassiDataAssimilationChaotic2022}: unstable subspace resists backward integration; but here lambda_1 is small (tau_L~200) so Lyapunov instability is mild within the obs window length (~160 t.u. = 0.8 tau_L)
+% - note RTS smoother theoretically questionable on chaotic systems \citep{al-attarDa380QCES_data_assimilation2026, carrassiDataAssimilationChaotic2022}: unstable subspace resists backward integration; but here lambda_1 is small (tau_L~216) so Lyapunov instability is mild within the obs window length (~160 t.u. = 0.74 tau_L)
 
 % PARA 3 — Model-truth mismatch under SDE forcing
-% - skill drop: 0.646 -> 0.521 (SDE x1) -> 0.499 (SDE x2x3): ordered by noise location, not noise amplitude
-% - slow-variable noise (x2,x3) more damaging than velocity noise (x1) at equal amplitude: consistent with SDE ensemble spread ratios (0.85 vs 0.39 at sigma=0.005); slow vars control inter-seismic loading, so perturbations accumulate over the full inter-event interval rather than being partially smoothed by fast dynamics
-% - near-neutral skill (0.499) for SDE(x2x3) case: deterministic prior model cannot track a stochastically forced truth when the noise channel is unobserved
-% - broadened z-score tails: model-truth mismatch creates systematic prediction errors not captured by the posterior variance; the deterministic model is overconfident given an SDE truth
-% - this is analogous to model error / system noise in classical Kalman filtering: Q-matrix inflation would be appropriate but is not applied here \citep{al-attarDa380QCES_data_assimilation2026}
+% *** MAJOR CHANGE: skill ordering reversed — det=0.629, SDE(x1)=0.646, SDE(x2x3)=0.622
+% *** SDE(x1) now outperforms the matched ODE case; all three cases cluster in 0.62-0.65 range
+% *** Previous narrative "mismatch consistently degrades skill" is NO LONGER SUPPORTED
+% - slow-variable noise (x2,x3) still produces the lowest skill (0.622 vs 0.629/0.646), ordering by noise location partially preserved
+% - but the effect is small; argument about slow vars controlling inter-seismic loading still qualitatively valid but quantitatively weaker
+% - z-score std: det=1.018 (well-calibrated), SDE(x1)=1.435 (overdispersed), SDE(x2x3)=1.090 (slightly overdispersed)
+% *** IMPLICATION: SDE(x1) filter is overdispersed (spread > RMSE) despite high nominal skill — the filter may be over-hedging due to the unmodelled stochastic increment
+% - Q-matrix inflation would still be appropriate but effect on skill may be small given the small spread overhead
 
 % PARA 4 — Forecast skill horizon in context
-% - skill horizons 0.39--0.83 tau_L: span a substantial fraction of the Lyapunov time; comparable to ensemble methods on related systems \citep{diab-monteroEstimatingOccurrenceSlow2023, vandintherEnsembleDataAssimilation2019}
-% - theoretical limit set by lambda_1: initial uncertainty delta_0 grows as delta_0 exp(lambda_1 t); skill lost when sigma_posterior ~ sigma_clim; implies T* ~ tau_L log(sigma_clim/delta_0), consistent with observed horizons given typical posterior spread after assimilation
-% - ODE horizon (0.83 tau_L) approaches theoretical ceiling; SDE(x2x3) horizon (0.39 tau_L) ~half this, consistent with additional randomness from unmodelled noise
-% - coverage anomaly for SDE(x2x3): coverage horizon (1.25 tau_L) much longer than skill horizon (0.39 tau_L) because posterior spread inflates faster than error; the interval contains the truth but is too wide to be informative
-% - operational interpretation: for tau_L~199 time units scaling to seismic cycle lengths (years to decades \citep{lapusta2000 or similar}), a skill horizon of 0.4--0.8 tau_L represents meaningful intermediate-term predictability
+% - skill horizons 0.32--0.67 tau_L (tau_L=216 t.u.): span a substantial fraction of the Lyapunov time; comparable to ensemble methods on related systems \citep{diab-monteroEstimatingOccurrenceSlow2023, vandintherEnsembleDataAssimilation2019}
+% - theoretical limit set by lambda_1=0.00462: initial uncertainty delta_0 grows as delta_0 exp(lambda_1 t); skill lost when sigma_posterior ~ sigma_clim; implies T* ~ tau_L log(sigma_clim/delta_0)
+% *** IMPLICATION: ODE forecast horizon (0.38 tau_L) is now BELOW SDE(x1) (0.67 tau_L) — unexpected; possible causes: (a) specific SDE(x1) realisation happened to start from a favourable attractor region, (b) slight overdispersion in SDE(x1) filter (z-std=1.435) delays error exceeding sigma_clim
+% *** IMPLICATION: coverage anomaly for SDE(x2x3) is GONE — coverage horizon (0.37 tau_L) now close to skill horizon (0.32 tau_L); the previous "spread-inflation masking" effect no longer observed
+% - SDE(x2x3) still has shortest skill horizon, consistent with prior conclusion that slow-variable noise most damaging to forecast
+% - operational interpretation: for tau_L~216 time units scaling to seismic cycle lengths (years to decades), a skill horizon of 0.3--0.7 tau_L represents meaningful intermediate-term predictability
 
 % PARA 5 — Interval sensitivity and optimal obs spacing
-% - non-monotonic RMSE vs dt_obs: best at dt=8 (0.04 tau_L), not shortest dt=1; too-frequent observations bring redundant information but also accumulate numerical errors from the grid push
-% - underdispersion (z-std >> 1 across all dt): posterior spread consistently narrower than RMSE; root cause is finite grid resolution: grid cells average over fine-scale density structure, producing posteriors that are too confident
-% - this underdispersion is a known limitation of grid-based Bayesian filters for chaotic systems \citep{miller1994 or andersonAnderson1999}: the curse of dimensionality manifests here as insufficient resolution to represent the posterior tails
-% - practical implication: error bars from the grid filter should be treated as lower bounds; ensemble methods or inflation strategies would give better-calibrated spread
+% - non-monotonic RMSE vs dt_obs: best at dt=1 (0.005 tau_L): RMSE=0.0356; worst at dt=2: RMSE=0.0658; non-monotonic pattern persists
+% *** MAJOR CHANGE: z-std now close to 1 across most intervals (range 0.84--1.75 vs. old 4.6--15.3 on 30^3 grid)
+% *** IMPLICATION: previous conclusion of "severe underdispersion" for grid-based filter is NO LONGER VALID at 50^3 resolution
+% *** The 50^3 grid is sufficiently fine to represent posterior tails — the old underdispersion was a resolution artefact of the 30^3 grid
+% - slight overdispersion at dt=2 (z-std=1.75); mild underdispersion at dt=8 (z-std=0.84); both within acceptable calibration range
+% - practical implication: at 50^3, grid-filter spread is a reliable uncertainty estimate rather than a lower bound
 
 % PARA 6 — Theiler window and correlation dimension robustness
-% - Theiler window of 92 steps applied to Grassberger-Procaccia: removes spurious correlations from temporally adjacent trajectory points \citep{theilerSpuriousDimensionCorrelation1986}
-% - d_2 changes from 1.631 (with Theiler) to 1.640 (without): small correction, confirming trajectory is well-sampled and Theiler window is not dominating the estimate
-% - both values < D_KY = 2.058, consistent with theory
+% - Theiler window of 92 steps (zero-crossing of x1 autocorrelation) applied to Grassberger-Procaccia
+% - d_2 changes from 1.5068 (with Theiler) to 1.5059 (without): tiny correction (0.0009), confirming well-sampled trajectory and minimal temporal correlation contamination
+% - both values < D_KY = 2.057, consistent with theory
+% *** d_2 decreased significantly from previous run (1.631→1.507): may reflect longer trajectory (496001 steps) improving the GP estimate convergence; fraction-based sweep confirms convergence from N=10% onward
 

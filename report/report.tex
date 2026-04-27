@@ -140,12 +140,12 @@ All code and data is viewable at \url{https://github.com/0thomasholland/nldc-cou
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation.pdf}
-    \caption{Matched deterministic ODE truth (tracking skill 0.646). \textit{Top:} filter posterior marginal $p(x_1 \mid y_1,\ldots,y_t)$; \textit{bottom:} smoother posterior. The posterior sharpens at each observation (analysis step) and spreads during free integration (forecast step).}
+    \caption{Matched deterministic ODE truth (tracking skill 0.629). \textit{Top:} filter posterior marginal $p(x_1 \mid y_1,\ldots,y_t)$; \textit{bottom:} smoother posterior. The posterior sharpens at each observation (analysis step) and spreads during free integration (forecast step).}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation.pdf}
-    \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.521). Broader and occasionally displaced posterior compared to (a) reflects unmodelled stochastic increments.}
+    \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.646). Broader and occasionally displaced posterior compared to (a) reflects unmodelled stochastic increments.}
   \end{subfigure}
   \caption{Full marginal posterior PDFs corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian structure and multi-modal episodes during large slip events are visible in the full PDF but not recoverable from the mean $\pm 1\sigma$ summary shown in the main text.}\label{fig:assim_heatmap_group}
 \end{figure}
@@ -156,7 +156,7 @@ All code and data is viewable at \url{https://github.com/0thomasholland/nldc-cou
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation.pdf}
-    \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.499). Near-neutral skill; the filter PDF frequently loses contact with the true trajectory.}
+    \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.622). The filter PDF occasionally loses contact with the true trajectory.}
   \end{subfigure}
   \caption{Full marginal posterior PDFs corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian structure and multi-modal episodes during large slip events are visible in the full PDF but not recoverable from the mean $\pm 1\sigma$ summary shown in the main text.}
 \end{figure}

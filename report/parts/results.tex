@@ -12,15 +12,15 @@
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig1b_attractor.pdf}
- \caption{Strange attractor of the spring-slider ODE in $(x_1, x_2, x_3)$ phase space, computed from the full post-transient trajectory ($t \in [400, 4000]$, 44 events). The trajectory never closes, consistent with the fractal Kaplan--Yorke dimension $D_{\rm KY} = 2.058$ and correlation dimension $d_2 = 1.631$ (Grassberger--Procaccia with Theiler window).}
+ \caption{Strange attractor of the spring-slider ODE in $(x_1, x_2, x_3)$ phase space, computed from the full post-transient trajectory ($t \in [400, 4000]$, 44 events). The trajectory never closes, consistent with the fractal Kaplan--Yorke dimension $D_{\rm KY} = 2.057$ and correlation dimension $d_2 = 1.507$ (Grassberger--Procaccia with Theiler window).}
  \label{fig:lyapunov_sub}
   \end{subfigure}\hfill
-  \caption{Characterisation of the deterministic spring-slider system ($\kappa' = 0.854$, leading Lyapunov exponent $\lambda_1 = +5.01\times10^{-3}$, Lyapunov time $\tau_L \approx 199$ time units). \textit{Left:} representative time series showing the stick-slip rhythm. \textit{Right:} phase-space attractor confirming weakly fractal chaotic geometry ($D_{\rm KY} = 2.058$, $d_2 = 1.631$).}
+  \caption{Characterisation of the deterministic spring-slider system ($\kappa' = 0.854$, leading Lyapunov exponent $\lambda_1 = +4.62\times10^{-3}$, Lyapunov time $\tau_L \approx 216$ time units). \textit{Left:} representative time series showing the stick-slip rhythm. \textit{Right:} phase-space attractor confirming weakly fractal chaotic geometry ($D_{\rm KY} = 2.057$, $d_2 = 1.507$).}
   \label{fig:deterministic_group}
 \end{figure*}
 
 % Lyapunov exponents and Lyapunov time
-The three Lyapunov exponents were found to converge to values which as consistent with a dissipative system ($\lambda_1 = +5.01\times10^{-3}$, $\lambda_2 = -2.8\times10^{-4}$, $\lambda_3 = -8.11\times10^{-2}$: sum $= -0.0763 < 0$). The positive leading exponent confirms deterministic chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 199$ time units.
+The three Lyapunov exponents were found to converge to values which as consistent with a dissipative system ($\lambda_1 = +4.62\times10^{-3}$, $\lambda_2 = -1.0\times10^{-5}$, $\lambda_3 = -8.09\times10^{-2}$: sum $= -0.0763 < 0$). The positive leading exponent confirms deterministic chaos, with a Lyapunov time $\tau_L = 1/\lambda_1 \approx 216$ time units.
 
 % Kaplan-Yorke dimension and Grassberger--Procaccia estimate
 % - D_KY = 2.058 (Kaplan-Yorke formula from Lyapunov spectrum): attractor dimension slightly above 2
@@ -38,7 +38,7 @@ The post-transient trajectory produces 44 events with a mean inter-event interva
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig3_sde_ensemble.pdf}
- \caption{200-member SDE ensemble ($x_1$ component, additive noise on $x_1$) at three noise amplitudes $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$ (light to dark), overlaid on the deterministic reference (black dashed). Mean ensemble spread $\bar{\sigma}(x_1) = 0.39,\, 0.75,\, 0.82$ respectively over $t \in [400, 800]$.}
+ \caption{200-member SDE ensemble ($x_1$ component, additive noise on $x_1$) at three noise amplitudes $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$ (light to dark), overlaid on the deterministic reference (black dashed). Mean ensemble spread $\bar{\sigma}(x_1) = 0.39,\, 0.75,\, 0.83$ respectively over $t \in [400, 800]$.}
  \label{fig:sde_ensemble_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.48\textwidth}
@@ -50,14 +50,14 @@ The post-transient trajectory produces 44 events with a mean inter-event interva
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig3c_divergence_3d.pdf}
- \caption{Three individual SDE realisations ($\sigma = 10^{-2}$ on $x_1$, coloured) launched from identical initial conditions in $(x_1, x_2, x_3)$ phase space, alongside the deterministic reference (black). Trajectories diverge within one inter-event cycle ($\approx 80$ time units), illustrating how noise amplifies the underlying chaotic instability ($\tau_L \approx 199$ time units).}
+ \caption{Three individual SDE realisations ($\sigma = 10^{-2}$ on $x_1$, coloured) launched from identical initial conditions in $(x_1, x_2, x_3)$ phase space, alongside the deterministic reference (black). Trajectories diverge within one inter-event cycle ($\approx 80$ time units), illustrating how noise amplifies the underlying chaotic instability ($\tau_L \approx 216$ time units).}
  \label{fig:sde_ensemble_3d}
   \end{subfigure}
   \caption{Stochastic ensemble behaviour of the spring-slider SDE ($N = 200$ members). \textit{Top left/right:} $x_1$ spread under noise on $x_1$ vs.\ noise on $(x_2, x_3)$ at $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$; slow-variable noise produces greater spread at all amplitudes. \textit{Bottom left:} phase-space divergence of three individual realisations ($\sigma = 10^{-2}$, $x_1$ noise) from a shared initial condition, demonstrating chaotic amplification of stochastic perturbations.}
   \label{fig:sde_group}
 \end{figure*}
 
-For the additive noise on $x_1$, standard deviation of $x_1$ across the 200-member ensemble over $t \in [400, 800]$ increases with noise amplitude: $\bar\sigma(x_1) = 0.39$ at $\sigma = 5\times10^{-3}$, $0.75$ at $\sigma = 10^{-2}$, and $0.82$ at $\sigma = 2\times10^{-2}$. At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the deterministic trajectory over the full 400 time-unit window; at $\sigma = 10^{-2}$ the members diverge visibly within a few inter-seismic phases (Fig.~\ref{fig:sde_ensemble_sub}). Qualitatively, the event recurrence time grouping decreases as the noise levels increase, with $\sigma = 5\times10^{-3}$ having groupings for four to five events compared to $\sigma = 2\times10^{-2}$ losing a clear group after the second event.
+For the additive noise on $x_1$, standard deviation of $x_1$ across the 200-member ensemble over $t \in [400, 800]$ increases with noise amplitude: $\bar\sigma(x_1) = 0.39$ at $\sigma = 5\times10^{-3}$, $0.75$ at $\sigma = 10^{-2}$, and $0.83$ at $\sigma = 2\times10^{-2}$. At $\sigma = 5\times10^{-3}$ the ensemble remains relatively tight around the deterministic trajectory over the full 400 time-unit window; at $\sigma = 10^{-2}$ the members diverge visibly within a few inter-seismic phases (Fig.~\ref{fig:sde_ensemble_sub}). Qualitatively, the event recurrence time grouping decreases as the noise levels increase, with $\sigma = 5\times10^{-3}$ having groupings for four to five events compared to $\sigma = 2\times10^{-2}$ losing a clear group after the second event.
 
 For additive noise on $x_2$ and $x_3$, the ensemble spread in $x_1$ is markedly larger than for equivalent noise on $x_1$ alone: $\bar\sigma(x_1) = 0.85$ at $\sigma = 5\times10^{-3}$, $0.90$ at $\sigma = 10^{-2}$, and $0.94$ at $\sigma = 2\times10^{-2}$. The spread saturates rapidly with noise amplitude, with even the lowest noise level producing a spread comparable to the highest-amplitude $x_1$-noise case. This suggests that slow-variable perturbations on $x_2$ and $x_3$ project efficiently onto the slip-velocity component, making the system's chaotic phase more sensitive to model error in these variables.
 
@@ -67,28 +67,28 @@ For additive noise on $x_2$ and $x_3$, the ensemble spread in $x_1$ is markedly 
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:results_da_det}
 
-
+% UPDATE THESE TO USE THE x1/2/3 plots
 \begin{figure*}
   \centering
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation_lines.pdf}
- \caption{Grid-based Bayesian assimilation with matched deterministic ODE truth (mean tracking skill 0.646). \textit{Top:} filter posterior mean $\pm 1\sigma$; \textit{bottom:} Rauch--Tung--Striebel smoother mean $\pm 1\sigma$. Observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
+ \caption{Grid-based Bayesian assimilation with matched deterministic ODE truth (mean tracking skill 0.629). \textit{Top:} filter posterior mean $\pm 1\sigma$; \textit{bottom:} Rauch--Tung--Striebel smoother mean $\pm 1\sigma$. Observations (dots, $\sigma_{\rm obs} = 0.05$) and true $x_1$ (solid) overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
  \label{fig:det_ass}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation_lines.pdf}
- \caption{Same layout as (a) but with SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) and a deterministic forward model (model--truth mismatch). Mean tracking skill falls to 0.521; occasional loss of contact visible as the truth departing the $\pm 1\sigma$ band.}
+ \caption{Same layout as (a) but with SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) and a deterministic forward model (model--truth mismatch). Mean tracking skill 0.646; occasional loss of contact visible as the truth departing the $\pm 1\sigma$ band. % *** IMPLICATION: skill higher than matched ODE case (0.629); z-score std=1.435 indicates slight overdispersion despite good nominal skill}
  \label{fig:sde_x1_ass}
   \end{subfigure}\\
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation_lines.pdf}
- \caption{Same layout as (a) but with SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) and a deterministic forward model. Mean tracking skill 0.499, near the neutral value of 0.5; slow-variable noise is more damaging than equivalent noise on $x_1$ alone.}
+ \caption{Same layout as (a) but with SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) and a deterministic forward model. Mean tracking skill 0.622; slow-variable noise marginally more damaging than equivalent noise on $x_1$ alone.}
  \label{fig:sde_x23_ass}
   \end{subfigure}
-  \caption{Grid-based Bayesian filter and smoother posterior mean $\pm 1\sigma$ ($50^3$ grid, $N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units, $\sigma_{\rm obs} = 0.05$) for three truth scenarios. \textit{(a)} Matched ODE model (skill 0.646). \textit{(b)} SDE($x_1$) truth with deterministic model (skill 0.521). \textit{(c)} SDE($x_2 x_3$) truth with deterministic model (skill 0.499). Model--truth mismatch consistently degrades tracking, with slow-variable noise producing the greatest skill loss. Full marginal PDFs are shown in Fig.~\ref{fig:assim_heatmap_group}.}
+  \caption{Grid-based Bayesian filter and smoother posterior mean $\pm 1\sigma$ ($50^3$ grid, $N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units, $\sigma_{\rm obs} = 0.05$) for three truth scenarios. \textit{(a)} Matched ODE model (skill 0.629). \textit{(b)} SDE($x_1$) truth with deterministic model (skill 0.646). \textit{(c)} SDE($x_2 x_3$) truth with deterministic model (skill 0.622). Skill differences between cases are small; SDE($x_2, x_3$) truth produces the lowest tracking skill. % *** IMPLICATION: SDE(x1) now outperforms matched ODE case — prior narrative of "mismatch consistently degrades" needs revision in discussion. Full marginal PDFs are shown in Fig.~\ref{fig:assim_heatmap_group}.}
   \label{fig:assim_ba_group}
 \end{figure*}
 
@@ -97,7 +97,7 @@ The assimilation is run over 40 observations spaced $\Delta t_{\rm obs} = 4$ tim
 ($\approx 0.02\,\tau_L$) from $t = 419.4$ to $t = 579.4$, spanning approximately three full
 stick-slip cycles.
 
-For the ODE case, the filter calibrates well after a few stages (mean tracking skill $= 0.646$). The smoother performs well, constraining the posterior to the true path. However, during larger slip events, there is a loss of tracking with the filter, though the smoother recovers.
+For the ODE case, the filter calibrates well after a few stages (mean tracking skill $= 0.629$). The smoother performs well, constraining the posterior to the true path. However, during larger slip events, there is a loss of tracking with the filter, though the smoother recovers.
 % - mention heatmap figure (Fig.~\ref{fig:assim_heatmap_group}): marginal PDFs show non-Gaussian structure during slip events
 % - z-score distribution (Fig.~\ref{fig:zscore_kde}): filter z-scores approximately N(0,1) for ODE truth (well-calibrated); smoother tighter
 % - note specific slip events where filter loses contact (visible in Fig.~\ref{fig:det_ass} top panel)
@@ -119,23 +119,30 @@ For the ODE case, the filter calibrates well after a few stages (mean tracking s
 \begin{figure*}
   \centering
   \includegraphics[width=\linewidth]{figures/figE_forecast_rmse_comparison.pdf}
-  \caption{Event-conditioned Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.6\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row shows one assimilation--forecast cycle: the grey region (lead time $< 0$) is the assimilation window; lead time $= 0$ is forecast initialisation. \textit{Left:} posterior predictive mean $\pm$ one standard deviation, with observations (dots) and true trajectory (dashed) overlaid. \textit{Right:} absolute error $|\hat{x}_1 - x_1^{\rm true}|$ (faint: raw; solid: rolling-mean smoothed over $\approx 80$ time units); dashed horizontal line is the climatological standard deviation $\sigma_{\rm clim} = 0.98$, above which the forecast has no skill. Skill horizons (smoothed error crossing $\sigma_{\rm clim}$): ODE truth 166 time units ($0.83\,\tau_L$); SDE($x_1$) truth 148 time units ($0.74\,\tau_L$); SDE($x_2 x_3$) truth 77 time units ($0.39\,\tau_L$). Full marginal probability distributions are shown in the supplementary information (Figure~\ref{fig:full-marginal-forecast}).}
+  \caption{Event-conditioned Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row corresponds to one truth case. \textit{Left:} posterior mean $\pm 1\sigma$ of $x_1$ vs lead time; grey shading marks the assimilation window (lead time $< 0$); observations (dots) and true $x_1$ (solid) are overlaid. \textit{Right:} absolute error $|\hat{x}_1 - x_1^{\rm true}|$ (faint: instantaneous; solid: rolling-mean smoothed over $\approx 20$ time units). Skill horizons (smoothed z-score $|\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ crossing 1.5): ODE truth 83 time units ($0.38\,\tau_L$); SDE($x_1$) truth 145 time units ($0.67\,\tau_L$); SDE($x_2 x_3$) truth 69 time units ($0.32\,\tau_L$). % *** IMPLICATION: ODE skill horizon nearly halved; SDE(x1) now outperforms ODE in forecast — see discussion Para 4
+  The running z-score calibration is shown in Fig.~\ref{fig:calibration}; full marginal probability distributions are in Fig.~\ref{fig:full-marginal-forecast}.}
   \label{fig:forecast}
 \end{figure*}
 
-% FORECAST RESULTS PARAGRAPH:
-% - 115 obs at dt=10 (0.05 tau_L) spanning 15 events, t in [430,1550] (~5.6 tau_L); sigma_obs=0.05; 50^3 grid, then interpolated to 30^3 for forward push
-% - skill horizon (smoothed error crosses sigma_clim=0.98): ODE 166 t.u. (0.83 tau_L); SDE(x1) 148 t.u. (0.74 tau_L); SDE(x2x3) 77 t.u. (0.39 tau_L)
-% - coverage horizon (68% level): ODE 158 t.u. (0.79 tau_L); SDE(x1) 140 t.u. (0.7 tau_L); SDE(x2x3) 250 t.u. (1.25 tau_L) [note: coverage can persist after skill is lost due to spread inflating]
-% - posterior spread grows monotonically in all cases; skill loss precedes coverage loss for ODE/SDE(x1)
-% - rank/order of skill degradation mirrors assimilation skill: ODE > SDE(x1) > SDE(x2x3)
+% FORECAST RESULTS PARAGRAPH (write this):
+% - 115 obs at dt=10 (0.046 tau_L) spanning 15 events, t in [430,1550] (~5.2 tau_L); sigma_obs=0.05; 50^3 grid
+% - skill horizon (smoothed z-score |error|/sigma_post crossing 1.5, smoothed over ~20 t.u.):
+%     ODE 83 t.u. (0.38 tau_L); SDE(x1) 145 t.u. (0.67 tau_L); SDE(x2x3) 69 t.u. (0.32 tau_L)
+% - z-score calibration crossing (cumulative mean z = 1.0):
+%     ODE 122 t.u. (0.56 tau_L); SDE(x1) 120 t.u. (0.55 tau_L); SDE(x2x3) 80 t.u. (0.37 tau_L)
+% *** IMPLICATION: SDE(x1) has LONGEST skill horizon, ODE shortest — rank order reversed from previous results
+% *** IMPLICATION: ODE and SDE(x1) have near-identical calibration crossing times (~120 t.u.); SDE(x2x3) earliest at 80 t.u.
+% - refer to Fig. ref{fig:forecast} for error traces, Fig. ref{fig:calibration} for z-score calibration
 
-% INTERVAL SENSITIVITY PARAGRAPH (old log, 30^3 grid):
+The posterior mean and spread during both assimilation and free forecast are shown in Fig.~\ref{fig:forecast} (left column for each case), with the raw and smoothed absolute error in the right column. Following assimilation of 115 observations, the free forecast skill — measured as the lead time at which the smoothed z-score $|\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ first exceeds 1.5 — reaches 83, 145, and 69 time units ($0.38$, $0.67$, and $0.32\,\tau_L$) for the ODE, SDE($x_1$), and SDE($x_2 x_3$) cases respectively. The running z-score calibration in Fig.~\ref{fig:calibration} (bottom) shows that the cumulative mean z-score first reaches 1.0 at 122, 120, and 80 time units for the three cases: ODE and SDE($x_1$) have nearly identical calibration crossing times, while SDE($x_2 x_3$) loses calibration earliest.
+
+% INTERVAL SENSITIVITY PARAGRAPH (50^3 grid):
 % - dt_obs sweep: {1,2,4,8,16,32,64} time units
-% - best RMSE at dt=8 (0.04 tau_L): RMSE=0.040; worst at dt=32: RMSE=0.077
-% - spread consistently below RMSE at all intervals (z-std >> 1: range 4.6 to 15.3), indicating underdispersed posteriors throughout
-% - no monotonic degradation with dt: intermediate intervals (dt=4,8) outperform both short and long
-% - summarise in a sentence referencing the table in the figure caption
+% - best RMSE at dt=1 (0.005 tau_L): RMSE=0.0356; worst at dt=2: RMSE=0.0658
+% - z-std near 1 at most intervals (range 0.84 to 1.75): posteriors now well-calibrated at 50^3
+% *** IMPLICATION: previous conclusion about "severe underdispersion throughout" (z-std 4.6-15.3) is GONE — 50^3 grid resolves posterior tails adequately; discussion Para 5 needs complete revision
+% - slight overdispersion at dt=2 (z-std=1.75); slight underdispersion at dt=8 (z-std=0.84)
+% - no monotonic degradation with dt: non-monotonic pattern persists
 
 \begin{figure*}
   \centering
@@ -145,7 +152,7 @@ For the ODE case, the filter calibrates well after a few stages (mean tracking s
   \end{subfigure}
   \begin{subfigure}[b]{\textwidth}
   \includegraphics[width=\linewidth]{figures/figE_coverage_zscore.pdf}
-  \caption{Forecast coverage as a function of lead time for three truth configurations. Curves show the fraction of forecast time steps for which the posterior $\pm 1\sigma$ interval contains the true $x_1$; the dashed line indicates the nominal 68\% level. Coverage collapses faster under SDE truth, with the SDE($x_2 x_3$) case degrading most rapidly, consistent with its shorter skill horizon of 77 time units ($0.39\,\tau_L$).}
+  \caption{Instantaneous z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint) and cumulative mean z-score $\bar{z}(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$ (solid) during the free forecast phase for three truth configurations. Vertical coloured lines mark where $\bar{z}$ first reaches 1.0 (the point at which forecast error, on average, equals the posterior spread); the horizontal dashed line is the $z = 1$ reference. Curves are faded after the crossing. The Lyapunov time $\tau_L$ is indicated by the black dashed vertical line.}
   \end{subfigure}
-  \caption{Calibration diagnostics synthesising the assimilation and forecasting results. \textit{Top:} z-score distributions at observation times quantify filter and smoother fidelity during the assimilation phase ($N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units); model--truth mismatch broadens the tails relative to the ideal $\mathcal{N}(0,1)$. \textit{Bottom:} forecast coverage vs.\ lead time quantifies predictive reliability during the forward integration phase ($N_{\rm obs} = 115$, $\Delta t_{\rm obs} = 10$ time units); coverage collapses sooner under SDE truth. Together, the two panels show that slow-variable model error ($x_2, x_3$ noise) degrades both analysis quality and forecast reliability more severely than equivalent noise on $x_1$.}
+  \caption{Calibration diagnostics synthesising the assimilation and forecasting results. \textit{Top:} z-score distributions at observation times quantify filter and smoother fidelity during the assimilation phase ($N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units); model--truth mismatch broadens the tails relative to the ideal $\mathcal{N}(0,1)$. \textit{Bottom:} cumulative mean z-score vs.\ lead time during the free forecast ($N_{\rm obs} = 115$, $\Delta t_{\rm obs} = 10$ time units); the calibration crossing ($\bar{z} = 1$) arrives sooner under SDE truth. Together, the panels show that slow-variable model error ($x_2, x_3$ noise) degrades both analysis quality and forecast calibration more severely than equivalent noise on $x_1$.}\label{fig:calibration}
 \end{figure*}
