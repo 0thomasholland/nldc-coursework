@@ -17,6 +17,14 @@
 \usepackage{afterpage}
 \setcounter{secnumdepth}{3}
 \usepackage{placeins}
+\usepackage{verbatim}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+    }
 
 % Define the custom format
 \DeclareCaptionLabelFormat{continued}{Figure #1~#2 (cont.)}
@@ -70,10 +78,11 @@
   {Deterministic and Stochastic Dynamics of the Two-State-Variable Spring-Slider with Bayesian Data Assimilation and Forecasting}
 
 \author[BGN 4311F]
-  {BGN 4311F$^1$,
+  {BGN 4311F
    \\
-   $^1$ University of Cambridge, UK \\
-   Correspondence:
+   % $^1$ University of Cambridge, UK \\
+   % Correspondence:
+   Word count: TKTK
   }
 
 \date{Received April 2026}
@@ -85,14 +94,22 @@
 
 \maketitle
 
-% ---- Summary (≤500 words for Research Papers) ----
 \begin{summary}
+We apply a grid-based exact Bayesian filter and Rauch--Tung--Striebel (RTS) smoother to the two-state-variable quasi-static spring-slider of \citet{beckerDeterministicChaosTwo2000}, a low-dimensional chaotic model of frictional fault slip. The system is weakly chaotic, with Lyapunov time $\tau_L \approx 216$ time units and Kaplan--Yorke dimension $D_{\rm KY} = 2.057$. The near-2D attractor supports exact propagation of the posterior on a $50^3$ grid.
 
+State estimation and forecasting are evaluated under three truth scenarios using a deterministic forward model: a matched ODE, an SDE with additive noise on slip velocity ($x_1$), and an SDE with additive noise on the slow state variables ($x_2, x_3$). Scalar observations of $x_1$ are assimilated at $\Delta t_{\rm obs} = 4$ with $\sigma_{\rm obs} = 0.05$.
+
+Tracking skills remain within 0.62--0.65 across all cases, but calibration diverges: SDE($x_1$) is overdispersed (z-score std 1.435), while SDE($x_2 x_3$) is near-calibrated (1.090). The RTS smoother improves posterior accuracy throughout, especially for unobserved variables.
+
+Propagating the final posterior forward without updates yields skill horizons of $0.3$--$0.7\,\tau_L$ and coverage horizons of $0.4$--$0.6\,\tau_L$, with SDE($x_2 x_3$) shortest on both. This is consistent with the random-attractor picture of \citet{gualandiDeterministicStochasticChaos2023} and this study finds noise on slow fault-state variables damages forecast skill more than equivalent noise on slip velocity. The grid approach scales exponentially with dimension, but within its regime sustains skill horizons approaching the Lyapunov limit.
 \end{summary}
 
-% ---- Plain Language Summary ----
 \begin{plainsummary}
+Earthquakes are hard to predict because fault systems are chaotic: tiny uncertainties grow rapidly until forecasts become meaningless. This sets a hard ceiling on predictability, called the Lyapunov time. We ask how close we can get to it using a simple model of a fault, the spring-slider, and whether the small random stress fluctuations acting on real faults push the useful forecast window even shorter.
 
+Rather than tracking a single best guess of the fault's state, we track the full range of plausible states and update that range exactly as the system evolves. Even when our model ignores the random forcing on the true fault, it tracks behaviour reliably and produces useful forecasts across roughly two-thirds of the theoretical predictability window.
+
+For real seismic monitoring, the implication is that slow, hidden changes in fault friction are the main bottleneck on forecasting, more so than noise in our measurements of how fast the fault is slipping. When a forecasting system fails to account for these unseen disturbances, its forecasts degrade much faster, suggesting that unobserved creep is the real limit on earthquake prediction.
 \end{plainsummary}
 
 % ---- Keywords (3–6 from GJI keywords list) ----
@@ -100,7 +117,8 @@
 Friction; Non-linear differential equations; Bayesian inference; Instability analysis; Probabilistic forecasting; Earthquake interaction, forecasting, and prediction.
 \end{keywords}
 
-
+% new page
+\clearpage
 % ----------------------------------------------------------------
 \section{Introduction}
 % ----------------------------------------------------------------
@@ -132,7 +150,7 @@ Friction; Non-linear differential equations; Bayesian inference; Instability ana
 
 % Data Availability Statement:
 
-All code and data is viewable at \url{https://github.com/0thomasholland/nldc-coursework}
+All code and data is viewable on \href{https://github.com/0thomasholland/nldc-coursework}{Github} with the output log files with the results in \href{https://github.com/0thomasholland/nldc-coursework/blob/main/code/data/compute_log.txt}{compute\_log.txt}. Details on how to download and run the code contained within the \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}}.
 
 \bibliographystyle{gji}
 \bibliography{references}
@@ -193,4 +211,14 @@ All code and data is viewable at \url{https://github.com/0thomasholland/nldc-cou
   \label{fig:full-marginal-forecast}
 \end{figure}
 \label{lastpage}
+
+\clearpage
+\section{Compute Log}
+
+The following is the complete terminal output from the seven-stage Julia compute pipeline. It records the key numerical results at each stage and serves as a reproducibility record for the figures and statistics reported in the main text.
+
+The same (within numerical precision) results should be reproducible by running the code contained in the Github repository. More details of how to run the code and how the codebase is structured are provided in the \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}} file on Github.
+
+{\small\verbatiminput{../code/data/compute_log.txt}}
+
 \end{document}
