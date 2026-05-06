@@ -25,7 +25,7 @@
     citecolor=black,
     urlcolor=blue
     }
-
+\pdfvariable inclusioncopyfonts 0
 % Define the custom format
 \DeclareCaptionLabelFormat{continued}{Figure #1~#2 (cont.)}
 
@@ -162,14 +162,14 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.75\textwidth]{figures/figE_autocorr.pdf}
+  \includegraphics[width=0.75\textwidth]{figures/png/figE_autocorr.jpg}
   \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the zero-crossing lag $w = T_{\rm zero}$ (used in the main text) and the $1/e$-crossing lag $w = T_{1/e}$ (more conservative). The zero-crossing window is the minimal defensible Theiler correction; the $1/e$ window provides the upper reference for the sensitivity sweep in Fig.~\ref{fig:theiler_sweep}.}
   \label{fig:autocorr}
 \end{figure}
 
 \begin{figure}
   \centering
-  \includegraphics[width=0.75\textwidth]{figures/figE_theiler_sweep.pdf}
+  \includegraphics[width=0.75\textwidth]{figures/png/figE_theiler_sweep.jpg}
   \caption{Sensitivity of the correlation dimension estimate $d_2$ to the Theiler window $w$, with $\pm 1\sigma$ OLS slope uncertainty. Vertical lines mark the zero-crossing window (used in the main text), the $1/e$-crossing window, and the Lyapunov time $\tau_L$. The plateau in $d_2$ across $[T_{\rm zero},\,\tau_L]$ confirms robustness to the precise window choice.}
   \label{fig:theiler_sweep}
 \end{figure}
@@ -178,7 +178,7 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation_x123.pdf}
+    \includegraphics[width=\linewidth]{figures/png/fig4_bayes_det_assimilation_x123.jpg}
     \caption{Matched deterministic ODE truth (tracking skill 0.629). Rows: $x_1$, $x_2$, $x_3$ marginals; columns: filter posterior $p(x_i \mid y_1,\ldots,y_t)$ (left) and smoother posterior (right). The posterior sharpens at each observation and spreads during free integration.}
   \end{subfigure}
     \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}\label{fig:assim_heatmap_group}
@@ -187,7 +187,7 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation_x123.pdf}
+    \includegraphics[width=\linewidth]{figures/png/fig5_bayes_sde_assimilation_x123.jpg}
     \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.646). Same layout as (a). Broader $x_1$ posterior reflects unmodelled stochastic increments; $x_2$, $x_3$ posteriors remain relatively tight as noise does not enter those channels.}
   \end{subfigure}
   \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}
@@ -197,7 +197,7 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
   \captionsetup{labelformat=continued}\centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation_x123.pdf}
+    \includegraphics[width=\linewidth]{figures/png/fig5_bayes_sde_x23_assimilation_x123.jpg}
     \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) with deterministic forward model (skill 0.622). Same layout as (a). Broader $x_2$, $x_3$ posteriors reflect noise entering through those channels; the filter PDF for $x_1$ occasionally loses contact with the true trajectory.}
   \end{subfigure}
   \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}
@@ -205,7 +205,7 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
 
 \begin{figure}
   \centering
-  \includegraphics[width=\textwidth]{figures/figE_forecast_pdf_comparison.pdf}
+  \includegraphics[width=\textwidth]{figures/png/figE_forecast_pdf_comparison.jpg}
   \caption{Full marginal forecast distributions corresponding to Fig.~\ref{fig:forecast}. Colour encodes probability density $p(x_1 \mid y_1, \dots, y_T)$ during assimilation (left of dashed line) and the forecast density thereafter, revealing non-Gaussian spreading and multi-modal structure that the mean $\pm$ std summary in the main text cannot capture.}
   \label{fig:full-marginal-forecast}
 \end{figure}
