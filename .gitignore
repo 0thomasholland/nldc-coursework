@@ -43,3 +43,6 @@ ideas/**
 *.pdfsync
 
 **/old/**
+
+# Nix
+.direnv/
