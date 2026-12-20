@@ -18,6 +18,34 @@
 \setcounter{secnumdepth}{3}
 \usepackage{placeins}
 \usepackage{verbatim}
+% Characters in the compute log (code/data/compute_log.txt) that pdfLaTeX has
+% no glyph for. Each is set one typewriter character wide so the log's columns
+% stay aligned.
+\newcommand{\logchar}[1]{\makebox[\fontcharwd\font`\m][c]{#1}}
+\DeclareUnicodeCharacter{2501}{\logchar{\rule[0.5ex]{\fontcharwd\font`\m}{0.8pt}}}
+\DeclareUnicodeCharacter{2500}{\logchar{\rule[0.5ex]{\fontcharwd\font`\m}{0.4pt}}}
+\DeclareUnicodeCharacter{03C4}{\logchar{$\tau$}}
+\DeclareUnicodeCharacter{03C3}{\logchar{$\sigma$}}
+\DeclareUnicodeCharacter{03BA}{\logchar{$\kappa$}}
+\DeclareUnicodeCharacter{03BB}{\logchar{$\lambda$}}
+\DeclareUnicodeCharacter{03B2}{\logchar{$\beta$}}
+\DeclareUnicodeCharacter{03C1}{\logchar{$\rho$}}
+\DeclareUnicodeCharacter{03BC}{\logchar{$\mu$}}
+\DeclareUnicodeCharacter{0394}{\logchar{$\Delta$}}
+\DeclareUnicodeCharacter{2080}{\logchar{$_0$}}
+\DeclareUnicodeCharacter{2081}{\logchar{$_1$}}
+\DeclareUnicodeCharacter{2082}{\logchar{$_2$}}
+\DeclareUnicodeCharacter{2083}{\logchar{$_3$}}
+\DeclareUnicodeCharacter{00B3}{\logchar{$^3$}}
+\DeclareUnicodeCharacter{2032}{\logchar{$^{\prime}$}}
+\DeclareUnicodeCharacter{2208}{\logchar{$\in$}}
+\DeclareUnicodeCharacter{2192}{\logchar{$\rightarrow$}}
+\DeclareUnicodeCharacter{2265}{\logchar{$\geq$}}
+\DeclareUnicodeCharacter{221E}{\logchar{$\infty$}}
+\DeclareUnicodeCharacter{2605}{\logchar{$\bigstar$}}
+\DeclareUnicodeCharacter{2014}{\logchar{--}}
+% A combining macron follows its letter, so it is drawn back over it.
+\DeclareUnicodeCharacter{0304}{\llap{\logchar{\raisebox{0.2ex}{\={}}}}}
 \usepackage{hyperref}
 \hypersetup{
     colorlinks=true,
