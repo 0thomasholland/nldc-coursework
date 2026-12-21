@@ -6,18 +6,23 @@
     plot_sde_ensemble(t, sol_det, ensemble, σ_vals; outpath=nothing) -> Figure
 
 Overlay deterministic trajectory with SDE ensembles at different noise levels
-(x₁ component). One panel per noise amplitude.
+(x₁ component). One panel per noise amplitude, shaded light to dark with increasing σ.
 """
 function plot_sde_ensemble(t, sol_det, ensemble, σ_vals; ensemble_color=COLOR_SDE, outpath=nothing)
     n_σ = length(σ_vals)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 350 * n_σ / 1200)), fontsize=FONT_SIZE)
+    # Mix the case colour towards white (w < 0) or black (w > 0): light to dark with σ
+    base = Makie.to_color(ensemble_color)
+    rgb = (base.r, base.g, base.b)
+    shades = [Makie.RGBf(((1 - abs(w)) .* rgb .+ max(-w, 0))...)
+              for w in range(-0.6, 0.45; length=n_σ)]
     ax_ref = nothing
     for (iσ, σ) in enumerate(σ_vals)
-        ax = Axis(fig[iσ, 1]; xlabel="t", ylabel="x₁",
+        ax = Axis(fig[iσ, 1]; xlabel="t (t.u.)", ylabel="x₁",
             title="SDE ensemble, σ = $σ  (N=$(size(ensemble[iσ],2)))")
         for traj in eachcol(ensemble[iσ])
             valid = .!isnan.(traj)
-            any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(ensemble_color, 0.3))
+            any(valid) && lines!(ax, t[valid], traj[valid]; linewidth=0.5, color=(shades[iσ], 0.3))
         end
         lines!(ax, t, sol_det; linewidth=1.5, color=COLOR_TRUTH, linestyle=:dash, label="deterministic")
         isnothing(ax_ref) && (ax_ref = ax)
@@ -72,7 +77,7 @@ Log-scale y-axis shows the exponential divergence phase and saturation.
 """
 function plot_sde_spread(t, ensemble_x1, σ_vals; outpath=nothing)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 450/900)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="t", ylabel="std(x₁) over ensemble",
+    ax = Axis(fig[1, 1]; xlabel="t (t.u.)", ylabel="std(x₁) over ensemble",
         title="Ensemble spread vs time (log scale)",
         yscale=log10)
     for (iσ, σ) in enumerate(σ_vals)
@@ -98,7 +103,7 @@ end
 """
 function plot_recurrence_hist(intervals_det, intervals_sde_list, σ_vals; outpath=nothing)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 400/1200)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="Inter-event interval", ylabel="Count",
+    ax = Axis(fig[1, 1]; xlabel="Inter-event interval (t.u.)", ylabel="Count",
         title="Stick-slip recurrence statistics")
     edges = range(0, maximum(intervals_det) * 1.5; length=40)
     hist!(ax, intervals_det; bins=edges, color=(COLOR_ODE, 0.7), label="deterministic")

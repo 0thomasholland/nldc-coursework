@@ -109,7 +109,7 @@ function plot_kl_divergence(t_obs, kl_vals, x_true_x1;
     title_sfx = isempty(title) ? "" : " — $title"
 
     ax_kl = Axis(fig[1, 1];
-        xlabel="Observation time",
+        xlabel="Observation time (t.u.)",
         ylabel="D_KL(post ‖ prior)",
         title="Per-observation information gain$title_sfx")
     lines!(ax_kl, t_obs, kl_vals; color=(COLOR_ODE, 0.5), linewidth=1.5)
@@ -129,7 +129,7 @@ function plot_predictability(t_vals, entropy_vals, lambda1, H_climate;
     outpath=nothing)
     fig = Figure(; size=(PDF_COL, round(Int, PDF_COL * 520 / 900)), fontsize=FONT_SIZE)
     ax = Axis(fig[1, 1];
-        xlabel="Forecast lead time  t",
+        xlabel="Forecast lead time  t (t.u.)",
         ylabel="Differential entropy  H(t)",
         title="Predictability horizon: entropy growth vs Lyapunov rate")
 
@@ -154,6 +154,35 @@ end
 # ---------------------------------------------------------------------------
 # Event-based forecasting
 # ---------------------------------------------------------------------------
+
+"""
+    _smooth_vs_lead(v, lead, event_times) -> Vector
+
+Rolling mean with the window that compute.jl uses for the skill horizon: a quarter of
+the median inter-event time, in forecast steps, with half a window on each side. The
+assimilation (lead ≤ 0) and forecast (lead > 0) parts are smoothed separately, because
+their time steps differ and the skill horizon uses forecast steps only.
+"""
+function _smooth_vs_lead(v, lead, event_times)
+    event_cycle = length(event_times) > 1 ? median(diff(event_times)) : 80.0
+    n_smooth = max(1, round(Int, (event_cycle / 4.0) / DT_FORECAST_SUB))
+    out = similar(v)
+    for idx in (findall(<=(0), lead), findall(>(0), lead))
+        isempty(idx) && continue
+        is_forecast = lead[idx[1]] > 0
+        n = is_forecast || length(idx) < 2 ? n_smooth :
+            max(1, round(Int, n_smooth * DT_FORECAST_SUB / (lead[idx[2]] - lead[idx[1]])))
+        seg = v[idx]
+        out[idx] = [mean(seg[max(1, i - n ÷ 2):min(end, i + n ÷ 2)]) for i in eachindex(seg)]
+    end
+    return out
+end
+
+# Labelled plots of several axes and their labels, for one shared legend.
+function _labelled(axes...)
+    entries = [Makie.get_labeled_plots(ax; merge=false, unique=false) for ax in axes]
+    return reduce(vcat, first.(entries)), reduce(vcat, last.(entries))
+end
 
 """
     plot_event_forecast_heatmap(...) -> Figure
@@ -196,7 +225,7 @@ function plot_event_forecast_heatmap(
 
     # ── Panel 2: Posterior mean ± std vs lead time ─────────────────────
     ax2 = Axis(fig[1, 1];
-        xlabel="Lead time (t - t_end_obs)",
+        xlabel="Lead time, t − t_end_obs (t.u.)",
         ylabel="x₁",
         title="Posterior mean x₁ with ±1σ band")
     t_assim_plot = isnothing(t_assim) ? t_obs_all : t_assim
@@ -222,16 +251,13 @@ function plot_event_forecast_heatmap(
 
     # ── Panel 3: Z-score vs lead time ───────────────────────────
     ax4 = Axis(fig[2, 1];
-        xlabel="Lead time (t - t_end_obs)",
+        xlabel="Lead time, t − t_end_obs (t.u.)",
         ylabel="Z-score (x₁)",
         title="Forecast Error (Z-score)")
     if !isempty(lead_times)
         z_score = abs.(mean_x1_forecast .- x1_true_forecast) ./ max.(std_x1_forecast, 1e-6)
         lines!(ax4, lead_times, z_score; color=COLOR_ODE, linewidth=0.8, alpha=0.4)
-        dt_fc = length(lead_times) > 1 ? lead_times[2] - lead_times[1] : 1.0
-        n_sm = max(1, round(Int, 20.0 / dt_fc))
-        sm_z = [mean(z_score[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
-                for i in eachindex(z_score)]
+        sm_z = _smooth_vs_lead(z_score, lead_times, event_times)
         lines!(ax4, lead_times, sm_z; color=COLOR_ODE, linewidth=2.0,
             label="smoothed Z-score")
     end
@@ -301,7 +327,7 @@ function plot_event_forecast_comparison(
 
         # Column 1: mean ± std
         ax1 = Axis(fig[row, 1];
-            xlabel="Lead time", ylabel="x₁",
+            xlabel="Lead time (t.u.)", ylabel="x₁",
             title="$label — Posterior mean ± std x₁",
             xautolimitmargin=(0, 0))
         t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
@@ -333,19 +359,18 @@ function plot_event_forecast_comparison(
             lines!(ax1, lead_all, xt_all; color=:black, linewidth=1.2,
                 linestyle=:dash, label="true x₁")
         end
-        # Observation dots (assimilation window)
-        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+        # Noisy observations (assimilation window)
+        if hasproperty(ds, :y_obs_all) && !isempty(ds.t_obs_all) &&
                 hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
             obs_leads = ds.t_obs_all .- t_assim_end
             obs_mask = obs_leads .<= 0.0 .&& obs_leads .>= x_lo
             if any(obs_mask)
-                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
-                          for t in ds.t_obs_all[obs_mask]]
+                obs_x1 = ds.y_obs_all[obs_mask]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
                     color=COLOR_OBS, markersize=8, label="obs")
             end
         end
-        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="last obs")
 
         ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
         filter!(t -> t >= x_lo, ev_leads1)
@@ -356,7 +381,7 @@ function plot_event_forecast_comparison(
 
         # Column 2: Z-score vs lead time
         ax2 = Axis(fig[row, 2];
-            xlabel="Lead time", ylabel="Z-score x₁",
+            xlabel="Lead time (t.u.)", ylabel="Z-score x₁",
             title="$label — Forecast Error (Z-score)",
             xautolimitmargin=(0, 0))
         vspan!(ax2, x_lo, 0.0; color=(:grey80, 0.35))
@@ -366,20 +391,18 @@ function plot_event_forecast_comparison(
 
             lines!(ax2, lead_all, z_all; color=(ccol, 0.2), linewidth=0.8)
 
-            dt_fc = length(lead_all) > 1 ? lead_all[2] - lead_all[1] : 1.0
-            n_sm = max(1, round(Int, 20.0 / dt_fc))
-            sm_z = [mean(z_all[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
-                    for i in eachindex(z_all)]
+            sm_z = _smooth_vs_lead(z_all, lead_all, event_times)
             lines!(ax2, lead_all, sm_z; color=ccol, linewidth=2.0)
         end
 
         ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
         filter!(t -> t >= x_lo, ev_leads2)
         !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
-        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8,
+            label="events (ODE)")
 
         hlines!(ax2, [1.5]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
-                label="z = 1.5 (skill threshold)")
+                label="z = 1.5")
         ylims!(ax2, 0, 5)
         row == 1 && (ax2_ref = ax2)
         linkxaxes!(ax1, ax2)
@@ -387,7 +410,7 @@ function plot_event_forecast_comparison(
         xlims!(ax1, x_lo, x_hi)
     end
 
-    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, :], _labelled(ax1_ref, ax2_ref)...; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth",
@@ -423,7 +446,7 @@ function plot_event_forecast_rmse_comparison(
 
     fig = Figure(; size=(round(Int, PDF_FULL * 1.1), round(Int, PDF_FULL * 0.42 * n_cases)), fontsize=FONT_SIZE)
 
-    ax1_ref = nothing
+    ax1_ref = ax2_ref = nothing
     for (row, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
         t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
         t_assim_end = isempty(t_pev) ? 0.0 : t_pev[end]
@@ -453,7 +476,7 @@ function plot_event_forecast_rmse_comparison(
 
         # Column 1: mean ± std
         ax1 = Axis(fig[row, 1];
-            xlabel="Lead time", ylabel="x₁",
+            xlabel="Lead time (t.u.)", ylabel="x₁",
             title="$label — Posterior mean ± std x₁",
             xautolimitmargin=(0, 0))
         t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
@@ -489,20 +512,19 @@ function plot_event_forecast_rmse_comparison(
             lines!(ax1, lead_all, xt_all; color=:black, linewidth=1.2,
                 linestyle=:dash, label="true x₁")
         end
-        # Observation dots (assimilation window)
-        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+        # Noisy observations (assimilation window)
+        if hasproperty(ds, :y_obs_all) && !isempty(ds.t_obs_all) &&
                 hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
             obs_leads = ds.t_obs_all .- t_assim_end
             obs_mask = obs_leads .<= 0.0
             !isnothing(min_lead_time) && (obs_mask .&= obs_leads .>= min_lead_time)
             if any(obs_mask)
-                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
-                          for t in ds.t_obs_all[obs_mask]]
+                obs_x1 = ds.y_obs_all[obs_mask]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
                     color=COLOR_OBS, markersize=8, label="obs")
             end
         end
-        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="last obs")
 
         # True x₁ event lines on ax1
         ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
@@ -514,9 +536,10 @@ function plot_event_forecast_rmse_comparison(
 
         # Column 2: Absolute error vs lead time
         ax2 = Axis(fig[row, 2];
-            xlabel="Lead time", ylabel="|mean x₁ − true x₁|",
+            xlabel="Lead time (t.u.)", ylabel="|mean x₁ − true x₁|",
             title="$label — Absolute Error",
             xautolimitmargin=(0, 0))
+        row == 1 && (ax2_ref = ax2)
         vspan!(ax2, x_lo, 0.0; color=(:grey80, 0.35))
 
         if !isempty(lead_all)
@@ -527,10 +550,7 @@ function plot_event_forecast_rmse_comparison(
                    color=(ccol, 0.2), linewidth=0.8)
 
             # Rolling smoothed error
-            dt_fc = length(lead_all) > 1 ? lead_all[2] - lead_all[1] : 1.0
-            n_sm = max(1, round(Int, 20.0 / dt_fc))
-            sm_err = [mean(err_all[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
-                      for i in eachindex(err_all)]
+            sm_err = _smooth_vs_lead(err_all, lead_all, event_times)
             lines!(ax2, lead_all, sm_err; color=ccol, linewidth=2.0)
         end
 
@@ -538,10 +558,11 @@ function plot_event_forecast_rmse_comparison(
         ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
         !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads2)
         !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
-        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8,
+            label="events (ODE)")
     end
 
-    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, :], _labelled(ax1_ref, ax2_ref)...; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth (RMSE)",
@@ -577,7 +598,7 @@ function plot_event_forecast_pdf_comparison(
 
     fig = Figure(; size=(round(Int, PDF_FULL * 1.1), round(Int, PDF_FULL * 0.42 * n_cases)), fontsize=FONT_SIZE)
 
-    ax1_ref = nothing
+    ax1_ref = ax2_ref = nothing
     for (row, (label, ds, ccol)) in enumerate(zip(case_labels, datasets, col_colors))
         t_pev = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
         t_assim_end = isempty(t_pev) ? 0.0 : t_pev[end]
@@ -608,7 +629,7 @@ function plot_event_forecast_pdf_comparison(
 
         # ── Col 1: heatmap of marginal PDF ──────────────────────────────────
         ax1 = Axis(fig[row, 1];
-            xlabel="Lead time", ylabel="x₁",
+            xlabel="Lead time (t.u.)", ylabel="x₁",
             title="$label — Forecast PDF p(x₁|y₁…yₜ)",
             xautolimitmargin=(0, 0))
         # Filter posterior heatmap for assimilation window (negative lead times)
@@ -651,20 +672,19 @@ function plot_event_forecast_pdf_comparison(
             lines!(ax1, lead_times_plot, x1_true_forecast_plot;
                 color=:black, linewidth=1.0, linestyle=:dash, label="true x₁")
         end
-        # Observation dots (assimilation window)
-        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+        # Noisy observations (assimilation window)
+        if hasproperty(ds, :y_obs_all) && !isempty(ds.t_obs_all) &&
                 hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
             obs_leads = ds.t_obs_all .- t_assim_end
             obs_mask = obs_leads .<= 0.0
             !isnothing(min_lead_time) && (obs_mask .&= obs_leads .>= min_lead_time)
             if any(obs_mask)
-                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
-                          for t in ds.t_obs_all[obs_mask]]
+                obs_x1 = ds.y_obs_all[obs_mask]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
                     color=COLOR_OBS, markersize=8, label="obs")
             end
         end
-        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="last obs")
 
         ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
         !isnothing(min_lead_time) && filter!(t -> t >= min_lead_time, ev_leads1)
@@ -674,9 +694,10 @@ function plot_event_forecast_pdf_comparison(
 
         # ── Col 2: absolute error (same as rmse_comparison) ─────────────────
         ax2 = Axis(fig[row, 2];
-            xlabel="Lead time", ylabel="|mean x₁ − true x₁|",
+            xlabel="Lead time (t.u.)", ylabel="|mean x₁ − true x₁|",
             title="$label — Absolute Error",
             xautolimitmargin=(0, 0))
+        row == 1 && (ax2_ref = ax2)
         vspan!(ax2, x_lo, 0.0; color=(:grey80, 0.35))
 
         t_assim_plot = hasproperty(ds, :t_assim_dense) ? ds.t_assim_dense : ds.t_obs_all
@@ -693,25 +714,27 @@ function plot_event_forecast_pdf_comparison(
         if !isempty(lead_all)
             err_all = abs.(mu_all .- xt_all)
             lines!(ax2, lead_all, err_all; color=(ccol, 0.2), linewidth=0.8)
-            dt_fc = length(lead_all) > 1 ? lead_all[2] - lead_all[1] : 1.0
-            n_sm = max(1, round(Int, 20.0 / dt_fc))
-            sm_err = [mean(err_all[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
-                      for i in eachindex(err_all)]
+            sm_err = _smooth_vs_lead(err_all, lead_all, event_times)
             lines!(ax2, lead_all, sm_err; color=ccol, linewidth=2.0)
         end
 
         ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
         filter!(t -> t >= x_lo, ev_leads2)
         !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
-        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8,
+            label="events (ODE)")
 
         linkxaxes!(ax1, ax2)
         x_hi = isempty(lead_times_plot) ? (isnothing(max_lead_time) ? 0.0 : Float64(max_lead_time)) : maximum(lead_times_plot)
         xlims!(ax1, vspan_lo, x_hi)
     end
 
-    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, 1], _labelled(ax1_ref, ax2_ref)...; orientation=:horizontal, nbanks=2, framevisible=true,
            tellwidth=false, tellheight=true)
+    # Each heat map has two colour scales, one either side of lead time 0
+    Colorbar(fig[n_cases+1, 2]; colormap=COLORMAP_ASSIM, limits=(0, 1), vertical=false,
+        highclip=Makie.to_colormap(COLORMAP_ASSIM)[end], height=8, flipaxis=false,
+        label="density / its $(round(Int, 100clip_quantile))th percentile")
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth (PDF)",
         fontsize=FONT_SIZE + 2, halign=:center)
@@ -777,7 +800,7 @@ function plot_event_forecast_pdf_zscore_comparison(
 
         # ── Col 1: heatmap of marginal PDF (identical to pdf_comparison) ────
         ax1 = Axis(fig[row, 1];
-            xlabel="Lead time", ylabel="x₁",
+            xlabel="Lead time (t.u.)", ylabel="x₁",
             title="$label — Forecast PDF p(x₁|y₁…yₜ)",
             xautolimitmargin=(0, 0))
         am_leads = Float64[]
@@ -816,18 +839,17 @@ function plot_event_forecast_pdf_zscore_comparison(
             lines!(ax1, lead_times_plot, x1_true_forecast_plot;
                 color=:black, linewidth=1.0, linestyle=:dash, label="true x₁")
         end
-        if hasproperty(ds, :t_obs_all) && !isempty(ds.t_obs_all) &&
+        if hasproperty(ds, :y_obs_all) && !isempty(ds.t_obs_all) &&
                 hasproperty(ds, :t_assim_dense) && !isempty(ds.t_assim_dense)
             obs_leads = ds.t_obs_all .- t_assim_end
             obs_mask = obs_leads .<= 0.0 .&& obs_leads .>= x_lo
             if any(obs_mask)
-                obs_x1 = [ds.x1_true_assim[argmin(abs.(ds.t_assim_dense .- t))]
-                          for t in ds.t_obs_all[obs_mask]]
+                obs_x1 = ds.y_obs_all[obs_mask]
                 scatter!(ax1, obs_leads[obs_mask], obs_x1;
                     color=COLOR_OBS, markersize=8, label="obs")
             end
         end
-        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash)
+        vlines!(ax1, [0.0]; color=(:grey50, 0.7), linewidth=1.5, linestyle=:dash, label="last obs")
 
         ev_leads1 = vcat(event_times, future_event_times) .- t_assim_end
         filter!(t -> t >= x_lo, ev_leads1)
@@ -837,7 +859,7 @@ function plot_event_forecast_pdf_zscore_comparison(
 
         # ── Col 2: Z-score ───────────────────────────────────────────────────
         ax2 = Axis(fig[row, 2];
-            xlabel="Lead time", ylabel="Z-score x₁",
+            xlabel="Lead time (t.u.)", ylabel="Z-score x₁",
             title="$label — Forecast Error (Z-score)",
             xautolimitmargin=(0, 0))
         vspan!(ax2, x_lo, 0.0; color=(:grey80, 0.35))
@@ -858,20 +880,18 @@ function plot_event_forecast_pdf_zscore_comparison(
         if !isempty(lead_all)
             z_all = abs.(mu_all .- xt_all) ./ max.(sig_all, 1e-6)
             lines!(ax2, lead_all, z_all; color=(ccol, 0.2), linewidth=0.8)
-            dt_fc = length(lead_all) > 1 ? lead_all[2] - lead_all[1] : 1.0
-            n_sm = max(1, round(Int, 20.0 / dt_fc))
-            sm_z = [mean(z_all[max(1, i - n_sm ÷ 2):min(end, i + n_sm ÷ 2)])
-                    for i in eachindex(z_all)]
+            sm_z = _smooth_vs_lead(z_all, lead_all, event_times)
             lines!(ax2, lead_all, sm_z; color=ccol, linewidth=2.0)
         end
 
         ev_leads2 = vcat(event_times, future_event_times) .- t_assim_end
         filter!(t -> t >= x_lo, ev_leads2)
         !isnothing(max_lead_time) && filter!(t -> t <= max_lead_time, ev_leads2)
-        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8)
+        isempty(ev_leads2) || vlines!(ax2, ev_leads2; color=(:black, 0.15), linewidth=0.8,
+            label="events (ODE)")
 
         hlines!(ax2, [1.5]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
-                label="z = 1.5 (skill threshold)")
+                label="z = 1.5")
         ylims!(ax2, 0, 5)
         row == 1 && (ax2_ref = ax2)
         linkxaxes!(ax1, ax2)
@@ -879,8 +899,12 @@ function plot_event_forecast_pdf_zscore_comparison(
         xlims!(ax1, vspan_lo, x_hi)
     end
 
-    Legend(fig[n_cases+1, :], ax1_ref; orientation=:horizontal, framevisible=true,
+    Legend(fig[n_cases+1, 1], _labelled(ax1_ref, ax2_ref)...; orientation=:horizontal, nbanks=2, framevisible=true,
            tellwidth=false, tellheight=true)
+    # Each heat map has two colour scales, one either side of lead time 0
+    Colorbar(fig[n_cases+1, 2]; colormap=COLORMAP_ASSIM, limits=(0, 1), vertical=false,
+        highclip=Makie.to_colormap(COLORMAP_ASSIM)[end], height=8, flipaxis=false,
+        label="density / its $(round(Int, 100clip_quantile))th percentile")
     Label(fig[0, :];
         text="Event-based Bayesian forecast: ODE vs SDE truth (PDF + Z-score)",
         fontsize=FONT_SIZE + 2, halign=:center)
@@ -968,6 +992,8 @@ function plot_coverage_fraction(datasets, labels, colors, lyapunov_time;
         color=(:black, 0.5), linewidth=1.5, linestyle=:dash,
         label="Lyapunov time τ_L")
 
+    text!(ax, lyapunov_time, 1.0; text=rich("τ", subscript("L")), align=(:left, :top), offset=(4, 0))
+
     ylims!(ax, 0, 1.05)
     Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
            tellwidth=false, tellheight=true)
@@ -983,7 +1009,8 @@ end
 Single-panel plot showing, for each case:
   - Instantaneous z-score: |x_true - μ| / σ  (faint line)
   - Cumulative mean z-score: (1/N) Σ z(t')   (solid line)
-plus a dashed horizontal reference at z = 1.0 (ideal 1σ calibration).
+plus a dashed horizontal reference at √(2/π) ≈ 0.80, the mean |z| of a calibrated
+Gaussian. Lines fade after the cumulative mean first reaches it.
 """
 function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
                               outpath=nothing)
@@ -993,6 +1020,8 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
         ylabel="Z-score (x₁)",
         title="Forecast z-score and cumulative mean")
 
+    z_ref = sqrt(2 / π)   # E|z| for z ~ N(0,1)
+
     for (ds, label, col) in zip(datasets, labels, colors)
         t_assim_end = isempty(ds.t_assim_dense) ? 0.0 : ds.t_assim_dense[end]
         lead_times = ds.t_forecast .- t_assim_end
@@ -1001,7 +1030,7 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
         z = abs.(ds.mean_x1_forecast .- ds.x1_true_forecast) ./ max.(ds.std_x1_forecast, 1e-6)
         cumz = cumsum(z) ./ (1:length(z))
 
-        cross_idx = findfirst(cumz .>= 1.0)
+        cross_idx = findfirst(cumz .>= z_ref)
 
         if isnothing(cross_idx)
             # Never crosses — plot full lines normally
@@ -1024,10 +1053,12 @@ function plot_coverage_zscore(datasets, labels, colors, lyapunov_time;
         end
     end
 
-    hlines!(ax, [1.0]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
-        label="z = 1 (ideal)")
+    hlines!(ax, [z_ref]; color=(:black, 0.6), linewidth=1.5, linestyle=:dash,
+        label="√(2/π) ≈ 0.80")
     vlines!(ax, [lyapunov_time]; color=(:black, 0.5), linewidth=1.5, linestyle=:dash,
         label="Lyapunov time τ_L")
+
+    text!(ax, lyapunov_time, 4.8; text=rich("τ", subscript("L")), align=(:left, :top), offset=(4, 0))
 
     ylims!(ax, 0, 5)
     Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
