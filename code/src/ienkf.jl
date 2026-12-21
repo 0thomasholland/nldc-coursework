@@ -36,7 +36,7 @@ end
 "3 × n matrix of states moved without noise."
 flow_all(m, E, T) = reduce(hcat, [flow(m, V3(c), T) for c in eachcol(E)])
 
-function assimilate(f::IEnKF, m, prior::Prior, y, Δt, σ_obs, rng)
+function assimilate(f::IEnKF, m, prior, y, Δt, σ_obs, rng)
     E = reduce(hcat, [rand(rng, prior) for _ in 1:f.n])
     out = Estimate(Vector{V3}[], Float64[], Float64[])
     for yk in y

@@ -34,12 +34,22 @@ struct FlowMap
 end
 flow_map(g::GridFilter, T) = FlowMap(T, fill(Int32(-1), prod(size(g))), fill(zero(SVector{3,Float32}), prod(size(g))))
 
-function image(g::GridFilter, m, x, T)
+"Lower corner of the cell that holds `x` (0 if off the grid) and the position in it."
+function locate(g::GridFilter, x)
     n = SVector(size(g))
-    q = (flow(m, x, T) - V3(first.(g.axes))) ./ V3(step.(g.axes))
+    q = (x - V3(first.(g.axes))) ./ V3(step.(g.axes))
     all(q .>= 0) && all(q .<= n .- 1) || return Int32(0), zero(SVector{3,Float32})
     c = min.(floor.(Int, q), n .- 2)
     return Int32(1 + c[1] + n[1] * (c[2] + n[2] * c[3])), SVector{3,Float32}(q - c)
+end
+
+"Give the probability `w` to the eight nodes of a cell."
+@inline function share!(q, c, (a, b, d), w)
+    s2, s3 = size(q, 1), size(q, 1) * size(q, 2)
+    @inbounds for (k, wk) in ((0, 1 - d), (s3, d)), (j, wj) in ((0, 1 - b), (s2, b))
+        q[c+j+k] += w * wk * wj * (1 - a)
+        q[c+j+k+1] += w * wk * wj * a
+    end
 end
 
 # Nodes holding less than this share of the largest density are dropped.
@@ -49,21 +59,14 @@ const NEGLIGIBLE = 1e-12
 function deposit!(q, p, f::FlowMap, g::GridFilter, m)
     floor_p, nodes = NEGLIGIBLE * maximum(p), CartesianIndices(p)
     Threads.@threads :greedy for i in [i for i in eachindex(p) if p[i] > floor_p && f.corner[i] < 0]
-        f.corner[i], f.position[i] = image(g, m, node(g, nodes[i]), f.T)
+        f.corner[i], f.position[i] = locate(g, flow(m, node(g, nodes[i]), f.T))
     end
-    s2, s3 = size(p, 1), size(p, 1) * size(p, 2)
     before = sum(p)
     fill!(q, 0.0)
     @inbounds for i in eachindex(p)
         p[i] > floor_p || continue
         c = Int(f.corner[i])
-        c == 0 && continue
-        a, b, d = f.position[i]
-        for (k, wk) in ((0, 1 - d), (s3, d)), (j, wj) in ((0, 1 - b), (s2, b))
-            w = p[i] * wk * wj
-            q[c+j+k] += w * (1 - a)
-            q[c+j+k+1] += w * a
-        end
+        c > 0 && share!(q, c, f.position[i], p[i])
     end
     return normalise!(q, g) / (before * cell(g))
 end
@@ -95,8 +98,22 @@ function diffuse!(p, scratch, g::GridFilter, σ, T)
     return p
 end
 
-density(g::GridFilter, b::Prior) =
-    (p = [exp(-0.5 * sum(abs2, (node(g, I) - b.mean) ./ b.sd)) for I in CartesianIndices(size(g))]; normalise!(p, g); p)
+function density(g::GridFilter, b::Prior)
+    p = [exp(-0.5 * sum(abs2, (node(g, I) - b.mean) ./ b.sd)) for I in CartesianIndices(size(g))]
+    normalise!(p, g)
+    return p
+end
+
+"Density of a set of states, each shared between the eight nodes around it."
+function density(g::GridFilter, xs::AbstractVector{V3})
+    p = zeros(size(g))
+    for x in xs
+        c, position = locate(g, x)
+        c > 0 && share!(p, c, position, 1.0)
+    end
+    normalise!(p, g)
+    return p
+end
 
 "Mean and standard deviation of each variable."
 function moments(p, g::GridFilter)
@@ -118,7 +135,7 @@ function sample_density(p, g::GridFilter, n, rng)
     return [node(g, nodes[min(searchsortedfirst(c, rand(rng) * c[end]), length(c))]) + h .* tent() for _ in 1:n]
 end
 
-function assimilate(g::GridFilter, m, prior::Prior, y, Δt, σ_obs, rng; n_samples=2000,
+function assimilate(g::GridFilter, m, prior, y, Δt, σ_obs, rng; n_samples=2000,
     map=flow_map(g, Δt / substeps(g, m, Δt)))
     p = density(g, prior)
     q = similar(p)
