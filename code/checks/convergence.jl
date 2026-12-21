@@ -1,5 +1,5 @@
 # Is the time step small enough, and are there enough particles?
-# From code/: julia --project --threads=auto checks/convergence.jl   (about 3 min)
+# From code/: julia --project --threads=auto checks/convergence.jl   (about 4 min, or name one part)
 
 using SpringSlider, LinearAlgebra, Printf, Random, Statistics
 import SpringSlider: ode_flow
@@ -39,6 +39,27 @@ function particle_number(; runs=12, Δt=4.0, n=30, burn=10)
     end
 end
 
+function model_gap(; runs=12, n=50)
+    println("\nData with noise on x₂: log likelihood of a model with noise on x₁ or x₃ minus that of the true one, by data set (scatter between two seeds)")
+    types = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+    for level in (0.003, 0.012)
+        models = [Slider(κ′=0.795, σ=level .* t) for t in types]
+        starts = [attractor(m, 20_000; spacing=2.0) for m in models]
+        y = [(rng = Xoshiro(i); observe(simulate(models[2], starts[2][1500i], n, 4.0, rng)[2:end], 0.1, rng)) for i in 1:runs]
+        for particles in (1000, 2000, 4000)
+            l = zeros(3, runs, 2)
+            Threads.@threads :greedy for (c, i, s) in vec([(c, i, s) for c in 1:3, i in 1:runs, s in 1:2])
+                l[c, i, s] = sum(assimilate(ParticleFilter(particles), models[c], starts[c], y[i], 4.0, 0.1, Xoshiro(s)).loglik)
+            end
+            for (c, name) in ((1, "x₁"), (3, "x₃"))
+                gap = l[c, :, :] - l[2, :, :]
+                println(@sprintf("noise %.3f, %d particles, %s: ", level, particles, name), join([@sprintf("%.1f (%.1f)", mean(g), std(g)) for g in eachrow(gap)], "  "))
+            end
+            flush(stdout)
+        end
+    end
+end
+
 function grid_resolution()
     println("\nWithout noise the density is thin, and the grid needs small cells to follow it (30 observations)")
     m = Slider(κ′=0.795)
@@ -57,5 +78,5 @@ function grid_resolution()
     end
 end
 
-# All three, or the one named: time_step, particle_number or grid_resolution
-foreach(f -> (f(); flush(stdout)), isempty(ARGS) ? (time_step, particle_number, grid_resolution) : (getfield(Main, Symbol(ARGS[1])),))
+# All four, or the one named: time_step, particle_number, model_gap or grid_resolution
+foreach(f -> (f(); flush(stdout)), isempty(ARGS) ? (time_step, particle_number, model_gap, grid_resolution) : (getfield(Main, Symbol(ARGS[1])),))
