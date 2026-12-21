@@ -1,6 +1,6 @@
 # Corrections to the submitted report
 
-The submitted version is on the `submitted` branch. Section and equation numbers below refer to it.
+The report as submitted is at commit `ef36a5b`. The `submitted` branch adds later changes that let it build with pdfLaTeX. Section and equation numbers below refer to the submitted version.
 
 ## Derivation of the density propagation (Section 2, equations 13–18)
 
@@ -11,7 +11,7 @@ The submitted version is on the `submitted` branch. Section and equation numbers
 
 ## Claims withdrawn
 
-- "Noise on slow fault-state variables damages forecast skill more than equivalent noise on slip velocity." This rested on one realisation per case. In both SDE cases the truth left the grid, and the noise on x₂ and x₃ was a single shared increment that largely cancels in the slip-velocity equation. In 120 replicated forecasts with noise small enough for the experiment to work, the type of noise made no detectable difference. A separate test without the filter does show that noise on x₂ and x₃ separates trajectories sooner than equal relative noise on x₁, mostly through the shear stress x₂. That is a weaker statement than the original, and is now reported as such.
+- "Noise on slow fault-state variables damages forecast skill more than equivalent noise on slip velocity." This rested on one realisation per case. In both SDE cases the truth left the grid, and the noise on x₂ and x₃ was a single shared increment that largely cancels in the slip-velocity equation. The experiment cannot settle the question: in 120 replicates, noise weak enough to keep the truth on the grid was too weak to affect the forecast. A separate test without the filter does show that noise on x₂ and x₃ separates trajectories sooner than equal relative noise on x₁, mostly through the shear stress x₂. That is a weaker statement than the original, and is now reported as such.
 - "Exact" filtering. The formula is exact. Its evaluation on the grid adds more spread than the stochastic forcing.
 - That the forecasts approach a Lyapunov limit. The Lyapunov time is a scale and not a limit, and the forecast horizons are set mainly by the grid.
 - That unobserved creep is the main limit on earthquake prediction.

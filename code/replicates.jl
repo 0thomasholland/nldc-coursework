@@ -10,8 +10,8 @@ A second part leaves the filter out: it times how long noise alone takes to sepa
 path from its noise-free twin. That tests the physical claim without the grid.
 
 Usage, from code/:  julia --project --threads=auto replicates.jl [n_replicates] [n_grid] [part]
-Defaults: 60 replicates on a 50³ grid, both parts (`forecast` and `twins`), which takes
-about five minutes on a laptop. Writes data/replicates_<part>.jld2 and .txt.
+Defaults: 120 replicates on a 50³ grid, both parts (`forecast` and `twins`), which takes
+several minutes on a laptop. Writes data/replicates_<part>.jld2 and .txt.
 """
 
 using JLD2, Random, Statistics, Printf, StaticArrays
@@ -19,14 +19,14 @@ include("src/SpringSlider.jl")
 using .SpringSlider
 include("params.jl")
 
-const N_REP = length(ARGS) >= 1 ? parse(Int, ARGS[1]) : 60
+const N_REP = length(ARGS) >= 1 ? parse(Int, ARGS[1]) : 120
 const N_AXIS = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : N_GRID
 const N_OBS = 40            # 400 t.u. of assimilation, five large slip events
 const LEAD = 300            # forecast length, steps of 1 t.u.
 const N_SUB = 3             # sub-steps per 10 t.u. observation interval
 const DT = 5e-4             # Euler–Heun step
 const N_BOOT = 4000
-const N_REP_TWIN = 2N_REP
+const N_REP_TWIN = N_REP
 const N_TWIN = 600        # length of the twin runs, t.u.
 const TWIN_MASKS = ((1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 1, 1))
 const PART = length(ARGS) >= 3 ? ARGS[3] : "both"   # "forecast", "twins" or "both"
