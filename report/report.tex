@@ -110,7 +110,7 @@
    \\
    % $^1$ University of Cambridge, UK \\
    % Correspondence:
-   5256 words with 5 figures and 3 tables (not including supplemental appendices)
+   5402 words with 5 figures and 3 tables (not including supplemental appendices)
   }
 
 \date{Submitted April 2026. Corrected December 2026}
@@ -129,7 +129,7 @@ State estimation and forecasting are evaluated with a deterministic forward mode
 
 The filter recovers the hidden variables, and the smoother lowers their root-mean-square error by 31--72\%. The z-score standard deviations of $x_1$ are 1.02--1.44, which suggests over-confidence, but with one realisation per case the differences between truths are not significant. Forecasts from the final posterior stay within their stated uncertainty for 0.32--0.67\,$\tau_L$. Interpolation on the grid adds more spread than the stochastic forcing does, so these horizons reflect the grid resolution and not the predictability of the system.
 
-In 120 replicated forecasts the type of noise makes no detectable difference to the horizon. Without the filter, noise on shear stress and friction state separates trajectories sooner than equal relative noise on slip velocity.
+The forecasts cannot show whether the type of noise matters: in 120 replicates, noise weak enough to keep the truth on the grid is too weak to affect them. Without the filter, noise on shear stress and friction state separates trajectories sooner than equal relative noise on slip velocity.
 \end{summary}
 
 \begin{plainsummary}
@@ -137,7 +137,7 @@ Faults are hard to forecast because small errors in what we know about them grow
 
 We do not track a single best guess. We track the probability of every plausible state of the fault on a grid and update it with each measurement. This recovers the hidden quantities, and going back over the record with later measurements makes the estimate better still.
 
-The forecasts stay within their own stated uncertainty for roughly one to two slip cycles. We find that this is set mainly by the coarseness of the grid and not by the behaviour of the fault. Random disturbances to the stress on the fault make its path depart from an undisturbed one sooner than similar disturbances to its slip speed, but our forecasts are not yet precise enough to be affected by the difference. The model is too simple for the results to be applied directly to real faults.
+The forecasts stay within their own stated uncertainty for roughly one to two slip cycles. We find that this is set mainly by the coarseness of the grid and not by the behaviour of the fault. Random disturbances to the stress on the fault make its path depart from an undisturbed one sooner than similar disturbances to its slip speed, but our forecasting experiment cannot yet show whether this matters for forecasts. The model is too simple for the results to be applied directly to real faults.
 \end{plainsummary}
 
 % ---- Keywords (3–6 from GJI keywords list) ----
@@ -179,7 +179,7 @@ Friction; Non-linear differential equations; Bayesian inference; Instability ana
 
 All code and data are available on \href{https://github.com/0thomasholland/nldc-coursework}{GitHub}. The numerical results are recorded in \href{https://github.com/0thomasholland/nldc-coursework/blob/main/code/data/compute_log.txt}{\texttt{compute\_log.txt}}, and \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}} describes how to run the code.
 
-This is a corrected version of the report submitted in April 2026. The submitted version is kept on the \href{https://github.com/0thomasholland/nldc-coursework/tree/submitted}{\texttt{submitted}} branch. Apart from Section~\ref{sec:results_replicates}, the results were produced by the submitted code and have not been recomputed. The current code differs from it: random seeds are fixed, and noise on $x_2$ and $x_3$ is independent. Running it will therefore give different SDE results.
+This is a corrected version of the report submitted in April 2026. The submitted version is kept on the \href{https://github.com/0thomasholland/nldc-coursework/tree/submitted}{\texttt{submitted}} branch. The simulations, assimilation runs and forecasts in the figures and in Table~\ref{tab:assim} were produced by the submitted code and have not been recomputed. Three sets of results are new: the replicated experiments of Section~\ref{sec:results_replicates}; the corrected scores, which were recalculated from the saved output; and the sensitivity checks quoted in the text, such as other grids, other seeds, particle forecasts and the width of the chaotic band, which are separate runs of the submitted code. The scripts are in \texttt{code/replicates.jl} and \texttt{code/checks/}. The current code differs from it: random seeds are fixed, and noise on $x_2$ and $x_3$ is independent. Running it will therefore give different SDE results.
 
 \bibliographystyle{gji}
 \bibliography{references}
@@ -244,7 +244,7 @@ This is a corrected version of the report submitted in April 2026. The submitted
 \clearpage
 \section{Compute Log}
 
-The following is the terminal output of the seven-stage Julia pipeline that produced the submitted results. Three of its labels are misleading. ``Skill'' is the mean mass score $q$. The SDE($x_2x_3$) truths used one noise increment for both variables. The Theiler sweep windows are given in samples of a thinned series, so the sweep does not include the windows below $\tau_L$.
+The following is the terminal output of the seven-stage Julia pipeline that produced the submitted results. Three of its labels are misleading. ``Skill'' is the mean mass score $q$. The SDE($x_2x_3$) truths used one noise increment for both variables. The Theiler sweep windows are given in samples of a thinned series, so the sweep starts at 149 time units and does not include the window used in the main text.
 
 The deterministic results can be reproduced with the submitted code. The SDE results cannot, because those runs did not fix a random seed. Their trajectories are stored in the \texttt{.jld2} files in the repository.
 

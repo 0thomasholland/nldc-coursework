@@ -32,7 +32,7 @@ The filter and Rauch–Tung–Striebel (RTS) smoother represent the posterior on
 - The undamped system is weakly chaotic: Lyapunov time 216 ± 10 model time units, Kaplan–Yorke dimension 2.057. With the radiation damping used in the SDE runs (ν = 1e-3) and no noise it is periodic.
 - The filter recovers the two unobserved variables, and the smoother lowers their error by 31–72%.
 - Forecasts stay within their stated uncertainty for 0.32–0.67 Lyapunov times. On the 50³ grid this is set mainly by interpolation error.
-- In 120 replicated forecasts, noise on shear stress and friction state gave the same forecast horizon as equal relative noise on slip velocity. Without the filter, it separates trajectories sooner.
+- The forecast experiment cannot show whether the type of noise matters: noise weak enough to keep the truth on the grid is too weak to affect the forecast. Without the filter, noise on shear stress and friction state separates trajectories sooner than equal relative noise on slip velocity.
 
 For details, see `report/parts/{introduction,methods,results,discussion,conclusion}.tex` and the compiled `report/report.pdf`.
 
@@ -55,6 +55,8 @@ Julia project environment and all computation.
   Replicated forecast experiment and noise separation test.
 - `code/test/runtests.jl`  
   Tests.
+- `code/checks/`  
+  Scripts behind the sensitivity checks quoted in the corrected report. See its README.
 
 #### `code/src/`
 Reusable library code (model, diagnostics, assimilation, plotting utilities).
@@ -113,7 +115,7 @@ The smoke run writes to `code/data/smoke/` and leaves the saved results alone.
 ```bash
 julia --project=. --threads=auto compute.jl             # full results
 julia --project=. plot.jl                               # figures from the saved results
-julia --project=. --threads=auto replicates.jl          # replicated experiments, about 5 min
+julia --project=. --threads=auto replicates.jl          # replicated experiments, several minutes
 ```
 The submitted code took about 2 hours 20 minutes for the full pipeline on a 9950X with 128 GB of RAM. `compute.jl` moves the existing results to `code/data/old/<time>/` before it starts.
 
