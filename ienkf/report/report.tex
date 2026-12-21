@@ -1,0 +1,131 @@
+\documentclass[extra]{gji}
+% \documentclass[extra, mreferee]{gji}
+%TC:ignore
+
+\usepackage{graphicx}
+\usepackage{XCharter}            % Text font
+\usepackage[xcharter]{newtxmath} % Matching math
+\usepackage{amsmath}
+\let\Bbbk\relax
+\usepackage{amssymb}
+\usepackage{url}
+\usepackage{subcaption}
+
+% ---- Custom Plain Language Summary Environment ----
+\makeatletter
+\def\plainsummary{\if@twocolumn \start@GJbox\@plainsummary \else \@plainsummary \fi}
+\def\endplainsummary{\if@twocolumn \endlist\finish@GJbox \else \endlist \fi}
+\def\@plainsummary{\list{}{%
+    \labelwidth\z@ \labelsep\z@
+    \leftmargin\left@zm \rightmargin\z@
+    \parsep 0pt plus 1pt}\item[]\reset@font
+    \normalsize{\bf PLAIN LANGUAGE SUMMARY}\\\reset@font\large}
+\makeatother
+
+% ==========================================
+% 0. TEXCOUNT CONFIGURATIONS
+% ==========================================
+%TC:macro \cite [option:ignore]
+%TC:macro \citep [option:ignore]
+%TC:macro \citet [option:ignore]
+%TC:macro \ref [option:ignore]
+%TC:macro \eqref [option:ignore]
+%TC:macro \label [option:ignore]
+
+%TC:envir abstract 0 0
+%TC:envir acknowledgements 0 0
+%TC:envir acknowledgments 0 0
+%TC:envir appendix 0 0
+%TC:envir figure 0 0
+%TC:envir table 0 0
+%TC:envir equation 0 0
+%TC:envir tabular 0 0
+
+%TC:macro \caption [option:ignore]
+%TC:macro \maketitle [option:ignore]
+%TC:macro \tableofcontents [option:ignore]
+%TC:macro \listoffigures [option:ignore]
+%TC:macro \listoftables [option:ignore]
+
+%TC:macro \begin [option:ignore]
+%TC:macro \end [option:ignore]
+
+%TC:break bibliography 0 0
+%TC:break thebibliography 0 0
+%TC:break references 0 0
+
+
+% ---- Title page ----
+\title[Stochastic Dynamics of Spring-Slider with Bayesian Data Assimilation]
+  {Deterministic and Stochastic Dynamics of the Two-State-Variable Spring-Slider with Bayesian Data Assimilation and Forecasting}
+
+\author[BGN 4311F]
+  {BGN 4311F$^1$,
+   \\
+   $^1$ University of Cambridge, UK \\
+   Correspondence:
+  }
+
+\date{Received April 2026}
+\pagerange{\pageref{firstpage}--\pageref{lastpage}}
+
+\begin{document}
+
+\label{firstpage}
+
+\maketitle
+
+% ---- Summary (≤500 words for Research Papers) ----
+\begin{summary}
+
+\end{summary}
+
+% ---- Plain Language Summary ----
+\begin{plainsummary}
+
+\end{plainsummary}
+
+% ---- Keywords (3–6 from GJI keywords list) ----
+\begin{keywords}
+Friction; Non-linear differential equations; Bayesian inference; Instability analysis; Probabilistic forecasting; Earthquake interaction, forecasting, and prediction.
+\end{keywords}
+
+
+% ----------------------------------------------------------------
+\section{Introduction}
+% ----------------------------------------------------------------
+%TC:endignore
+\input{parts/introduction.tex}
+
+% ----------------------------------------------------------------
+\section{Methods}
+% ----------------------------------------------------------------
+
+\input{parts/methods.tex}
+
+% ----------------------------------------------------------------
+\section{Results}
+% ----------------------------------------------------------------
+
+\input{parts/results.tex}
+
+\section{Discussion}
+\input{parts/discussion.tex}
+
+\section{Conclusions}
+\input{parts/conclusion.tex}
+
+\section*{Acknowledgements}
+
+
+% Author contributions:
+
+% Data Availability Statement:
+
+All code and data is viewable at \url{https://github.com/0thomasholland/nldc-coursework}
+
+\bibliographystyle{gji}
+\bibliography{references}
+
+\label{lastpage}
+\end{document}
