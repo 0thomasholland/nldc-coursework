@@ -110,10 +110,10 @@
    \\
    % $^1$ University of Cambridge, UK \\
    % Correspondence:
-   3311 words with 5 figures (not including supplemental appendices)
+   5256 words with 5 figures and 3 tables (not including supplemental appendices)
   }
 
-\date{Received April 2026}
+\date{Submitted April 2026. Corrected December 2026}
 \pagerange{\pageref{firstpage}--\pageref{lastpage}}
 
 \begin{document}
@@ -123,21 +123,21 @@
 \maketitle
 
 \begin{summary}
-We apply a grid-based exact Bayesian filter and Rauch--Tung--Striebel (RTS) smoother to the two-state-variable quasi-static spring-slider of \citet{beckerDeterministicChaosTwo2000}, a low-dimensional chaotic model of frictional fault slip. The system is weakly chaotic, with Lyapunov time $\tau_L \approx 216$ time units and Kaplan--Yorke dimension $D_{\rm KY} = 2.057$. The near-2D attractor supports exact propagation of the posterior on a $50^3$ grid.
+We apply a grid-based Bayesian filter and Rauch--Tung--Striebel (RTS) smoother to the two-state-variable quasi-static spring-slider of \citet{beckerDeterministicChaosTwo2000}, a low-dimensional chaotic model of frictional fault slip. The system is weakly chaotic, with Lyapunov time $\tau_L = 216 \pm 10$ time units and Kaplan--Yorke dimension $D_{\rm KY} = 2.057$.
 
-State estimation and forecasting are evaluated under three truth scenarios using a deterministic forward model: a matched ODE, an SDE with additive noise on slip velocity ($x_1$), and an SDE with additive noise on the slow state variables ($x_2, x_3$). Scalar observations of $x_1$ are assimilated at $\Delta t_{\rm obs} = 4$ with $\sigma_{\rm obs} = 0.05$.
+State estimation and forecasting are evaluated with a deterministic forward model on a $50^3$ grid under three truth scenarios: a matched ODE, an SDE with additive noise on slip velocity ($x_1$), and an SDE with additive noise on shear stress and friction state ($x_2, x_3$). The SDE truths also include radiation damping, which the forward model does not. Only $x_1$ is observed.
 
-Tracking skills remain within 0.62--0.65 across all cases, but calibration diverges: SDE($x_1$) is overdispersed (z-score std 1.435), while SDE($x_2 x_3$) is near-calibrated (1.090). The RTS smoother improves posterior accuracy throughout, especially for unobserved variables.
+The filter recovers the hidden variables, and the smoother lowers their root-mean-square error by 31--72\%. The z-score standard deviations of $x_1$ are 1.02--1.44, which suggests over-confidence, but with one realisation per case the differences between truths are not significant. Forecasts from the final posterior stay within their stated uncertainty for 0.32--0.67\,$\tau_L$. Interpolation on the grid adds more spread than the stochastic forcing does, so these horizons reflect the grid resolution and not the predictability of the system.
 
-Propagating the final posterior forward without updates yields skill horizons of $0.3$--$0.7\,\tau_L$ and coverage horizons of $0.4$--$0.6\,\tau_L$, with SDE($x_2 x_3$) shortest on both. This is consistent with the random-attractor picture of \citet{gualandiDeterministicStochasticChaos2023} and this study finds noise on slow fault-state variables damages forecast skill more than equivalent noise on slip velocity. The grid approach scales exponentially with dimension, but within its regime sustains skill horizons approaching the Lyapunov limit.
+In 120 replicated forecasts the type of noise makes no detectable difference to the horizon. Without the filter, noise on shear stress and friction state separates trajectories sooner than equal relative noise on slip velocity.
 \end{summary}
 
 \begin{plainsummary}
-Earthquakes are hard to predict because fault systems are chaotic: tiny uncertainties grow rapidly until forecasts become meaningless. This sets a hard ceiling on predictability, called the Lyapunov time. We ask how close we can get to it using a simple model of a fault, the spring-slider, and whether the small random stress fluctuations acting on real faults push the useful forecast window even shorter.
+Faults are hard to forecast because small errors in what we know about them grow with time. We study this in the spring-slider, a simple model of a fault, by simulating a fault, taking noisy measurements of how fast it slips, and asking how well its hidden stress and friction can be recovered and how far ahead it can be forecast.
 
-Rather than tracking a single best guess of the fault's state, we track the full range of plausible states and update that range exactly as the system evolves. Even when our model ignores the random forcing on the true fault, it tracks behaviour reliably and produces useful forecasts across roughly two-thirds of the theoretical predictability window.
+We do not track a single best guess. We track the probability of every plausible state of the fault on a grid and update it with each measurement. This recovers the hidden quantities, and going back over the record with later measurements makes the estimate better still.
 
-For real seismic monitoring, the implication is that slow, hidden changes in fault friction are the main bottleneck on forecasting, more so than noise in our measurements of how fast the fault is slipping. When a forecasting system fails to account for these unseen disturbances, its forecasts degrade much faster, suggesting that unobserved creep is the real limit on earthquake prediction.
+The forecasts stay within their own stated uncertainty for roughly one to two slip cycles. We find that this is set mainly by the coarseness of the grid and not by the behaviour of the fault. Random disturbances to the stress on the fault make its path depart from an undisturbed one sooner than similar disturbances to its slip speed, but our forecasts are not yet precise enough to be affected by the difference. The model is too simple for the results to be applied directly to real faults.
 \end{plainsummary}
 
 % ---- Keywords (3–6 from GJI keywords list) ----
@@ -177,7 +177,9 @@ Friction; Non-linear differential equations; Bayesian inference; Instability ana
 
 % Data Availability Statement:
 
-All code and data is viewable on \href{https://github.com/0thomasholland/nldc-coursework}{Github} with the output log files with the results in \href{https://github.com/0thomasholland/nldc-coursework/blob/main/code/data/compute_log.txt}{\texttt{compute\_log.txt}}. Details on how to download and run the code contained within the \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}}.
+All code and data are available on \href{https://github.com/0thomasholland/nldc-coursework}{GitHub}. The numerical results are recorded in \href{https://github.com/0thomasholland/nldc-coursework/blob/main/code/data/compute_log.txt}{\texttt{compute\_log.txt}}, and \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}} describes how to run the code.
+
+This is a corrected version of the report submitted in April 2026. The submitted version is kept on the \href{https://github.com/0thomasholland/nldc-coursework/tree/submitted}{\texttt{submitted}} branch. Apart from Section~\ref{sec:results_replicates}, the results were produced by the submitted code and have not been recomputed. The current code differs from it: random seeds are fixed, and noise on $x_2$ and $x_3$ is independent. Running it will therefore give different SDE results.
 
 \bibliographystyle{gji}
 \bibliography{references}
@@ -188,17 +190,17 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
 \section{Supplementary Figures}
 \FloatBarrier
 
-\begin{figure}[t]
+\begin{figure}
   \centering
   \includegraphics[width=0.75\textwidth]{figures/figE_autocorr.pdf}
-  \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the zero-crossing lag $w = T_{\rm zero}$ (used in the main text) and the $1/e$-crossing lag $w = T_{1/e}$ (more conservative). The zero-crossing window is the minimal defensible Theiler correction; the $1/e$ window provides the upper reference for the sensitivity sweep in Fig.~\ref{fig:theiler_sweep}.}
+  \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the $1/e$ lag (blue, 6.0 time units) and the first zero crossing (red, 9.2 time units), which is used in the main text. The motion is nearly periodic, so the ACF returns to 0.72 at 40.1 time units and 0.98 at 80.4 time units.}
   \label{fig:autocorr}
 \end{figure}
 
 \begin{figure}
   \centering
   \includegraphics[width=0.75\textwidth]{figures/figE_theiler_sweep.pdf}
-  \caption{Sensitivity of the correlation dimension estimate $d_2$ to the Theiler window $w$, with $\pm 1\sigma$ OLS slope uncertainty. Vertical lines mark the zero-crossing window (used in the main text), the $1/e$-crossing window, and the Lyapunov time $\tau_L$. The plateau in $d_2$ across $[T_{\rm zero},\,\tau_L]$ confirms robustness to the precise window choice.}
+  \caption{Sensitivity of the correlation dimension estimate $d_2$ to the Theiler window $w$, with $\pm 1\sigma$ slope uncertainty from the regression. The sweep covers 149 to 21\,461 time units on a logarithmic axis, all longer than the window used in the main text (9.2 time units). The dotted vertical line is $\tau_L$. The estimate varies only between 1.503 and 1.523, so the window has little effect. This does not test the choice of fitting range, which has a larger effect (Section~\ref{sec:results_det}).}
   \label{fig:theiler_sweep}
 \end{figure}
 
@@ -207,18 +209,18 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig4_bayes_det_assimilation_x123.pdf}
-    \caption{Matched deterministic ODE truth (tracking skill 0.629). Rows: $x_1$, $x_2$, $x_3$ marginals; columns: filter posterior $p(x_i \mid y_1,\ldots,y_t)$ (left) and smoother posterior (right). The posterior sharpens at each observation and spreads during free integration.}
+    \caption{Matched deterministic ODE truth (mean mass score 0.629). Rows: $x_1$, $x_2$, $x_3$ marginals; columns: filter posterior $p(x_i \mid y_1,\ldots,y_t)$ (left) and smoother posterior (right). The posterior sharpens at each observation and spreads during free integration.}
   \end{subfigure}
-    \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}\label{fig:assim_heatmap_group}
+    \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density, with a separate scale for each panel. Noisy observations (dots, $\sigma_{\rm obs} = 0.05$) and the true $x_1$ (solid) are drawn in the $x_1$ row; the grey line is the noise-free trajectory. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$).}\label{fig:assim_heatmap_group}
 \end{figure}
 \begin{figure}\ContinuedFloat
   \centering
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_assimilation_x123.pdf}
-    \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (skill 0.646). Same layout as (a). Broader $x_1$ posterior reflects unmodelled stochastic increments; $x_2$, $x_3$ posteriors remain relatively tight as noise does not enter those channels.}
+    \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (mean mass score 0.646). Same layout as (a).}
   \end{subfigure}
-  \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}
+  \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density, with a separate scale for each panel. Noisy observations (dots, $\sigma_{\rm obs} = 0.05$) and the true $x_1$ (solid) are drawn in the $x_1$ row; the grey line is the noise-free trajectory. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$).}
 \end{figure}
 
 \begin{figure}\ContinuedFloat
@@ -226,15 +228,15 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
   \begin{subfigure}[b]{0.85\textwidth}
     \centering
     \includegraphics[width=\linewidth]{figures/fig5_bayes_sde_x23_assimilation_x123.pdf}
-    \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) with deterministic forward model (skill 0.622). Same layout as (a). Broader $x_2$, $x_3$ posteriors reflect noise entering through those channels; the filter PDF for $x_1$ occasionally loses contact with the true trajectory.}
+    \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) with deterministic forward model (mean mass score 0.622). Same layout as (a).}
   \end{subfigure}
-  \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density; observations (dots, $\sigma_{\rm obs} = 0.05$) and true state (solid) are overlaid. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$). Non-Gaussian and multi-modal structure during large slip events is visible in $x_1$ but not recoverable from the mean $\pm 1\sigma$ summary in the main text.}
+  \caption{Full marginal posterior PDFs for all three state variables, corresponding to Fig.~\ref{fig:assim_ba_group}. Colour encodes probability density, with a separate scale for each panel. Noisy observations (dots, $\sigma_{\rm obs} = 0.05$) and the true $x_1$ (solid) are drawn in the $x_1$ row; the grey line is the noise-free trajectory. Grid: $50^3$; $N_{\rm obs} = 40$; $\Delta t_{\rm obs} = 4$ time units ($0.02\,\tau_L$).}
 \end{figure}
 
 \begin{figure}
   \centering
   \includegraphics[width=\textwidth]{figures/figE_forecast_pdf_comparison.pdf}
-  \caption{Full marginal forecast distributions corresponding to Fig.~\ref{fig:forecast}. Colour encodes probability density $p(x_1 \mid y_1, \dots, y_T)$ during assimilation (left of dashed line) and the forecast density thereafter, revealing non-Gaussian spreading and multi-modal structure that the mean $\pm$ std summary in the main text cannot capture.}
+  \caption{Full marginal forecast distributions corresponding to Fig.~\ref{fig:forecast}. \textit{Left:} probability density of $x_1$ during assimilation (left of the dashed line) and forecast (right), with the true $x_1$ dashed and observations as dots. Colour is scaled separately in each panel and on each side of lead time 0. \textit{Right:} absolute error of the posterior mean (faint: instantaneous; solid: 20 time unit rolling mean). The forecast density widens and settles to the same shape in all three cases.}
   \label{fig:full-marginal-forecast}
 \end{figure}
 \label{lastpage}
@@ -242,9 +244,9 @@ All code and data is viewable on \href{https://github.com/0thomasholland/nldc-co
 \clearpage
 \section{Compute Log}
 
-The following is the complete terminal output from the seven-stage Julia compute pipeline. It records the key numerical results at each stage and serves as a reproducibility record for the figures and statistics reported in the main text.
+The following is the terminal output of the seven-stage Julia pipeline that produced the submitted results. Three of its labels are misleading. ``Skill'' is the mean mass score $q$. The SDE($x_2x_3$) truths used one noise increment for both variables. The Theiler sweep windows are given in samples of a thinned series, so the sweep does not include the windows below $\tau_L$.
 
-The same (within numerical precision) results should be reproducible by running the code contained in the Github repository. More details of how to run the code and how the codebase is structured are provided in the \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}} file on Github.
+The deterministic results can be reproduced with the submitted code. The SDE results cannot, because those runs did not fix a random seed. Their trajectories are stored in the \texttt{.jld2} files in the repository.
 
 {\small\verbatiminput{../code/data/compute_log.txt}}
 

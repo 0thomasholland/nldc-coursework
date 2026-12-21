@@ -5,7 +5,7 @@
 \subsection{Deterministic spring-slider system}
 \label{sec:methods_det}
 
-The two-state-variable quasi-static spring-slider of \citet{beckerDeterministicChaosTwo2000} provides the model system, governed by three coupled ordinary differential equations (\textbf{ODEs}) in the logarithmic slip-velocity and state variables $[x_1, x_2, x_3]$:
+The two-state-variable quasi-static spring-slider of \citet{beckerDeterministicChaosTwo2000} provides the model system, governed by three coupled ordinary differential equations (\textbf{ODEs}) in the logarithmic slip velocity $x_1$, the dimensionless shear stress $x_2$ and a friction state variable $x_3$:
 
 \begin{align}
 \dot{x}_1 &= -\kappa(e^{x_1}-v_0) + e^{x_1}\bigl[x_1(\beta_1-1)+x_2-x_3\bigr] \nonumber\\
@@ -22,11 +22,11 @@ Parameter values are taken from \citet{beckerDeterministicChaosTwo2000} and A.\ 
     &\quad + \sqrt{4\rho^2(\kappa_{\rm cr}^{(1)}+\beta_2) + \bigl(\kappa_{\rm cr}^{(1)}+\rho^2(\beta_2-1)\bigr)^2} \biggr), \label{eq:kappa_prime}
 \end{align}
 
-where $\kappa_{\rm cr}^{(1)} = \beta_1 - 1$. Physically, $\kappa'$ governs the fault regime. For $\kappa' > 1$, the spring is stiff: the loading rate cannot sustain runaway slip, and the system settles to steady sliding. For $\kappa' < 1$, the spring is compliant: it cannot stop accelerating slip, giving rise to stick-slip instability. The value $\kappa' = 0.8544$ places the system well inside the chaotic regime.
+where $\kappa_{\rm cr}^{(1)} = \beta_1 - 1$. Physically, $\kappa'$ governs the fault regime. At $\kappa' = 1$ steady sliding loses stability in a Hopf bifurcation. For $\kappa' > 1$ the spring is stiff and small perturbations decay to steady sliding, although large ones can still diverge. For $\kappa' < 1$ steady sliding is unstable and stick-slip cycles appear, passing through period doubling to chaos as $\kappa'$ falls. We find chaos only for about $0.8517 < \kappa' < 0.8550$, with periodic windows inside this band, and no bounded motion below it. The value $\kappa' = 0.8544$ is chaotic but lies only $0.0006$ below the upper edge of the band.
 
-The ODE is integrated using the Vern9 algorithm \citep{vernerNumericallyOptimalRunge2010} within \texttt{DifferentialEquations.jl} \citep{rackauckas2017differentialequations}, with absolute and relative tolerances $10^{-10}$, from $t=0$ to $t=50\,000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient startup, yielding a post-transient record of ${\approx}49\,600$ time units (${\approx}230\,\tau_L$, where $\tau_L = 1/\lambda_1$ is the Lyapunov time). For stochastic differential equation (\textbf{SDE}) runs, a small radiation-damping correction $\nu = 10^{-3}$ is included in the denominator of $\dot{x}_1$, replacing it with $(1+\nu e^{x_1})$; this regularises near-singular dynamics at high slip velocities.
+The ODE is integrated using the Vern9 algorithm \citep{vernerNumericallyOptimalRunge2010} within \texttt{DifferentialEquations.jl} \citep{rackauckas2017differentialequations}, with absolute and relative tolerances $10^{-10}$, from $t=0$ to $t=50\,000$ with initial condition $\mathbf{x}(0)=[0.05,\,0,\,0]^\top$. The first 400 time units are discarded as transient startup, yielding a post-transient record of ${\approx}49\,600$ time units (${\approx}230\,\tau_L$, where $\tau_L = 1/\lambda_1$ is the Lyapunov time). For stochastic differential equation (\textbf{SDE}) runs, we include a radiation-damping term with coefficient $\nu = 10^{-3}$ \citep{riceSpatiotemporalComplexitySlip1993}. This divides the right-hand side of (\ref{eq:ode1}) by $1+\nu e^{x_1}$ and adds $-\nu e^{x_1}\dot{x}_1$ to (\ref{eq:ode2}), and it prevents divergence at high slip velocities. The correction is not small in its effect. With $\nu = 10^{-3}$ and no noise, the leading exponent is $\lambda_1 = 0.0000 \pm 0.0002$ and the motion settles to a cycle with two alternating peak heights. The undamped model is therefore chaotic, and the noise-free skeleton of the SDE runs is not. Values of $\tau_L$ in this report refer to the undamped model.
 
-Lyapunov exponents are computed using Benettin's algorithm \citep{benettinLyapunovCharacteristicExponents1980} via periodic QR re-orthonormalisation. We augment the system state with a $3 \times 3$ tangent frame $Q$, whose columns are perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, we decompose the tangent frame as $Q \to QR$ and re-orthonormalise its columns. This prevents all perturbation directions from collapsing onto the leading Lyapunov vector. We then estimate the Lyapunov exponents by accumulating the logarithms of the diagonal elements of $R$ over the integration:
+Lyapunov exponents are computed using Benettin's algorithm \citep{benettinLyapunovCharacteristicExponents1980, benettinLyapunovCharacteristicExponents1980a} via periodic QR re-orthonormalisation. We augment the system state with a $3 \times 3$ tangent frame $Q$, whose columns are perturbation vectors evolving under the linearised dynamics. At intervals of $\Delta t_\text{reortho}$, we decompose the tangent frame as $Q \to QR$ and re-orthonormalise its columns. This prevents all perturbation directions from collapsing onto the leading Lyapunov vector. We then estimate the Lyapunov exponents by accumulating the logarithms of the diagonal elements of $R$ over the integration:
 
 \begin{equation}
     \lambda_i \approx \frac{1}{T} \sum_k \log | R_{ii}^{(k)} |,
@@ -42,13 +42,13 @@ To characterise the attractor geometry, the Kaplan–Yorke dimension $D_\text{KY
 
 where $j$ is the largest index for which $\sum_{i=1}^j \lambda_i \ge 0$. Geometrically, $D_\text{KY}$ interpolates between the integer dimension $j$ and the next. Within dimension $j$, the partial sum of exponents is non-negative; at dimension $j+1$, accumulated contraction overcomes expansion. The result is a fractal estimate of the attractor dimension.
 
-The correlation dimension $d_2$ is also estimated using the Grassberger–Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. We compute the correlation sum $C(\varepsilon)$ over a subsampled trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$:
+The correlation dimension $d_2$ is also estimated using the Grassberger–Procaccia algorithm \citep{grassbergerMeasuringStrangenessStrange1983}. We compute the correlation sum $C(\varepsilon)$ over the saved trajectory by counting the fraction of point pairs whose Euclidean separation falls within radius $\varepsilon$:
 
 \begin{equation}
-C(\varepsilon) = \frac{2}{N(N-1)} \sum_{i < j} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
+C(\varepsilon) = \frac{1}{N_w} \sum_{j - i \geq w} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
 \end{equation}
 
-where $\Theta$ is the Heaviside function and $N$ is the number of trajectory points. To suppress spurious correlations between temporally adjacent points, a Theiler window \citep{theilerSpuriousDimensionCorrelation1986} is applied, excluding pairs separated by fewer than $w$ time steps. Two choices of $w$ are considered: the lag at which the normalised autocorrelation of $x_1$ first crosses zero (the minimal defensible value), and the lag at which it first drops below $1/e$ (a more conservative standard commonly used in embedding analyses). $d_2$ under the zero-crossing window is reported in the main text; the sensitivity of $d_2$ to the choice of $w$ is examined as a diagnostic in the supplemental material (Fig.~\ref{fig:theiler_sweep}). We then extract the correlation dimension as the scaling exponent
+where $\Theta$ is the Heaviside function and $N_w$ is the number of pairs counted. Pairs separated by fewer than $w$ samples are excluded, following \citet{theilerSpuriousDimensionCorrelation1986}, to suppress spurious correlations between points that are close only because they are close in time. Two choices of $w$ are considered: the lag at which the normalised autocorrelation of $x_1$ first drops below $1/e$ (6.0 time units), and the lag at which it first crosses zero (9.2 time units). The zero crossing excludes more pairs and is the more conservative of the two, and we use it in the main text. Because the motion is nearly periodic, the autocorrelation rises again to 0.72 at 40 time units (Fig.~\ref{fig:autocorr}). The sensitivity of $d_2$ to longer windows is shown in Fig.~\ref{fig:theiler_sweep}. We then extract the correlation dimension as the scaling exponent
 
 \begin{equation}
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
@@ -58,92 +58,117 @@ estimated by linear regression over an automatically detected scaling region. Th
 \begin{equation}
 Q = \frac{\ell}{1 + \alpha\,\sigma_s}, \qquad \alpha = 10,
 \end{equation}
-where $\ell$ is window length, favouring long, flat plateaux over curved transition regions. Finite-sample convergence is assessed at six subsampling fractions (1--100\%) and $d_2$ is recorded as $w$ is swept up to one Lyapunov time; all evaluations share a single $\mathcal{O}(N^2)$ pass over pair distances (Figs.~\ref{fig:autocorr} and \ref{fig:theiler_sweep}).
+where $\ell$ is the window length. This favours long, flat plateaux over curved transition regions, but the $C > 0.005$ limit also removes the smaller scales, so we report how $d_2$ varies with the fitting range. The estimate is repeated with the trajectory thinned to between 1\% and 100\% of its points; the values are given in the compute log.
 
 
 \subsection{Stochastic implementation}
 \label{sec:methods_sde}
 
-Two cases of stochastic forcing are considered. In both, additive Gaussian white noise enters through a scalar Wiener increment $\mathrm{d}W$, with amplitude $\sigma$ and diffusion vector $\mathbf{g}$.
+Two cases of stochastic forcing are considered. In both, additive Gaussian white noise enters with amplitude $\sigma$. The It\^o and Stratonovich interpretations agree because the noise is additive.
 
 In the first case, noise is applied directly to the log slip-velocity $x_1$:
 
 \begin{equation}
-  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (1,0,0)^\top.
+  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,(1,0,0)^\top\,\mathrm{d}W_1. \label{eq:sde1}
 \end{equation}
 
-In the second case, following the motivations outlined in \citet{gualandiDeterministicStochasticChaos2023}, noise is applied to the state variables $x_2$ and $x_3$. This represents unresolved stress perturbations acting on the normal-stress and friction state rather than directly on slip velocity:
+In the second case, noise is applied to the shear stress $x_2$ and the friction state $x_3$. The motivation is \citet{gualandiDeterministicStochasticChaos2023}, who force shear stress and a variable representing normal stress through pore pressure. They note that the present model is a special case of theirs in which the second state variable can stand for pore pressure, but the two sets of equations are not the same. The second case is
 
 \begin{equation}
-  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,\mathbf{g}\,\mathrm{d}W, \qquad \mathbf{g} = (0,1,1)^\top.
+  \mathrm{d}\mathbf{x} = f(\mathbf{x})\,\mathrm{d}t + \sigma\,(0,\mathrm{d}W_2,\mathrm{d}W_3)^\top. \label{eq:sde23}
 \end{equation}
 
-Both cases use $\sigma = 0.01$ for data-assimilation experiments. This motivates a labelling convention: $x_1$ forcing is termed \emph{observed} noise and $x_2$/$x_3$ forcing \emph{unobserved} noise, reflecting whether the noise acts directly on the observed variable.
+The increments $\mathrm{d}W_2$ and $\mathrm{d}W_3$ are independent in the 200-member ensembles. In the single truths used for assimilation and forecasting they were the same increment, $W_2 = W_3$. This matters because $x_2$ and $x_3$ enter (\ref{eq:ode1}) as $e^{x_1}[x_2 - (1-\rho)x_3]$. The forcing of this combination has variance $\sigma^2[1+(1-\rho)^2] = 1.91\,\sigma^2$ per unit time for independent increments and $\sigma^2\rho^2 = 0.0023\,\sigma^2$ for a shared one, so a shared increment almost cancels. The ensembles and the assimilation runs are therefore different experiments. The replicated experiments of Section~\ref{sec:results_replicates} use independent increments throughout.
 
-Both SDE cases are integrated with the Euler–Heun scheme \citep{kloedenNumericalSolutionStochastic1992}, using a fixed step $\Delta t = 10^{-3}$ and saving every 0.1 time units.
+Both cases use $\sigma = 0.01$ for data-assimilation experiments. Equal $\sigma$ does not mean equal relative forcing: it is 1.0\%, 1.9\% and 3.2\% of the standard deviation of $x_1$, $x_2$ and $x_3$ on the attractor. This motivates a labelling convention: $x_1$ forcing is termed observed noise and $x_2$/$x_3$ forcing unobserved noise, reflecting whether the noise acts directly on the observed variable.
+
+Both SDE cases are integrated with the Euler–Heun scheme \citep{kloedenNumericalSolutionStochastic1992}, with a fixed step of $10^{-3}$ for the ensembles and $5\times10^{-4}$ for the assimilation and forecast truths. The three trajectories in Fig.~\ref{fig:sde_ensemble_3d} used a step of 0.1, which is too coarse to be reliable at slip events.
 
 200-member ensembles are generated for each SDE case at three noise levels $\sigma \in \{5\times10^{-3},\, 10^{-2},\, 2\times10^{-2}\}$. All members share the same on-attractor initial condition, the first post-transient point of the deterministic trajectory, simulating a settled system.
 
 \subsection{Bayesian filtering and smoothing: framework}
 \label{sec:methods_da_framework}
 
-Bayesian state estimation for a dynamical system alternates two operations. Given the posterior density $p(\mathbf{x}_{t-1}\mid \mathbf{y}_{1:t-1})$ at the previous observation time, the \emph{prediction} step propagates it forward in time using the model dynamics,
+Let $t_n = t_0 + n\,\Delta t$ be the observation times, $\mathbf{x}_n = \mathbf{x}(t_n)$ the state, and $\mathbf{y}_{1:n}$ the observations up to $t_n$. Bayesian state estimation alternates two operations. Given the posterior density at the previous observation time, the prediction step propagates it forward using the model dynamics,
 \begin{equation}
-  p(\mathbf{x}_t\mid \mathbf{y}_{1:t-1}) \;=\; \int p(\mathbf{x}_t\mid \mathbf{x}_{t-1})\,p(\mathbf{x}_{t-1}\mid \mathbf{y}_{1:t-1})\,\mathrm{d}\mathbf{x}_{t-1},
+  p(\mathbf{x}_n\mid \mathbf{y}_{1:n-1}) \;=\; \int p(\mathbf{x}_n\mid \boldsymbol{\xi})\,p_{n-1}(\boldsymbol{\xi}\mid \mathbf{y}_{1:n-1})\,\mathrm{d}\boldsymbol{\xi},
   \label{eq:chapman}
 \end{equation}
-and the \emph{analysis} step conditions on the new observation $\mathbf{y}_t$ via Bayes' rule,
+where $p_{n-1}(\cdot\mid\mathbf{y}_{1:n-1})$ is the posterior density of $\mathbf{x}_{n-1}$, and the analysis step conditions on the new observation via Bayes' rule,
 \begin{equation}
-  p(\mathbf{x}_t\mid \mathbf{y}_{1:t}) \;\propto\; p(\mathbf{y}_t\mid \mathbf{x}_t)\,p(\mathbf{x}_t\mid \mathbf{y}_{1:t-1}).
+  p(\mathbf{x}_n\mid \mathbf{y}_{1:n}) \;\propto\; p(\mathbf{y}_n\mid \mathbf{x}_n)\,p(\mathbf{x}_n\mid \mathbf{y}_{1:n-1}).
   \label{eq:bayes}
 \end{equation}
-Equations (\ref{eq:chapman})--(\ref{eq:bayes}) define the optimal filter and are exact: every choice that follows is a representational decision about how to evaluate them. Ensemble methods replace $p$ with a finite sample; Kalman methods assume Gaussianity and propagate only mean and covariance. Following \citet{al-attarDa380QCES_data_assimilation2026}, $p$ is instead represented as gridded values on a fixed lattice covering the attractor, and (\ref{eq:chapman})--(\ref{eq:bayes}) are evaluated directly. This is feasible only because the spring-slider state space is three-dimensional; the cost is $\mathcal{O}(N^3)$ per step, but no closure is imposed on the shape of $p$.
+Equations (\ref{eq:chapman})--(\ref{eq:bayes}) define the optimal filter \citep{jazwinskiStochasticProcessesFiltering2007}. Every choice that follows is an approximation used to evaluate them. Ensemble methods replace $p$ with a finite sample; Kalman methods assume Gaussianity and propagate only mean and covariance. Following \citet{al-attarDa380QCES_data_assimilation2026}, $p$ is instead represented by its values on a fixed grid covering the attractor. This is feasible only because the state space is three-dimensional: the cost is $\mathcal{O}(N^3)$ per step for $N$ nodes per axis. No closure is imposed on the shape of $p$, but structure finer than the grid spacing is lost.
 
 \subsection{Bayesian data assimilation: deterministic truth}
 \label{sec:methods_da_det}
 
-The posterior is discretised on a regular $50^3$ grid covering the attractor's bounding box with a $20\%$ margin per axis. The prior is a broad isotropic Gaussian, $\mathcal{N}(\mathbf{0},\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, centred away from the true initial state. This ensures convergence reflects the filter's assimilation skill rather than a tuned initial guess.
+The posterior is discretised on a regular $50^3$ grid covering the attractor's bounding box with a $20\%$ margin per axis. The spacing is $0.127$, $0.057$ and $0.040$ in $x_1$, $x_2$ and $x_3$. In $x_1$ this is 2.5 times the observation error, a limitation whose effects are measured in Section~\ref{sec:results_grid}. The prior is a broad isotropic Gaussian, $\mathcal{N}(\mathbf{0},\sigma_{\rm prior}^2 I)$ with $\sigma_{\rm prior}=1.5$, centred away from the true initial state.
 
-\paragraph{Prediction step under deterministic flow.} Because the forward model is a deterministic ODE $\dot{\mathbf{x}} = f(\mathbf{x})$ with flow $\Phi_{\Delta t}$, the transition kernel collapses to a delta distribution, $p(\mathbf{x}_t\mid \mathbf{x}_{t-1}) = \delta(\mathbf{x}_t - \Phi_{\Delta t}(\mathbf{x}_{t-1}))$. The convolution in (\ref{eq:chapman}) then reduces to a change of variables:
-\begin{align}
-  p(\mathbf{x}_t\mid\mathbf{y}_{1:t-1}) \;&=\; p(\mathbf{x}_0\mid\mathbf{y}_{1:t-1})\,\bigl|\det(\partial\Phi_{\Delta t}^{-1}/\partial\mathbf{x}_t)\bigr|,\\
-  \qquad \mathbf{x}_0 &\equiv \Phi_{\Delta t}^{-1}(\mathbf{x}_t).
-  \label{eq:pushforward_general}
-\end{align}
-For each grid point $\mathbf{x}_t$, we therefore (i) integrate the negated ODE backward by $\Delta t_{\rm obs} = 4$ time units (Vern9, tolerances $10^{-8}$, ten sub-steps of $0.4$) to obtain the pre-image $\mathbf{x}_0$, and (ii) accumulate the inverse-Jacobian determinant simultaneously. Letting $J(t) \equiv |\det(\partial\Phi_t^{-1}/\partial\mathbf{x}_t)|$, Liouville's theorem applied to the inverse flow gives
+\paragraph{Prediction step under deterministic flow.} The forward model is the ODE $\dot{\mathbf{x}} = f(\mathbf{x})$ with flow $\Phi_{s}$ over a time $s$, so $\Phi_s^{-1} = \Phi_{-s}$. Its transition density is singular,
 \begin{equation}
-  \frac{\mathrm{d}\log J}{\mathrm{d}t} \;=\; -\,\mathrm{tr}\!\left(\frac{\partial f}{\partial \mathbf{x}}\right),
+  p(\mathbf{x}_n\mid \boldsymbol{\xi}) = \delta\bigl(\mathbf{x}_n - \Phi_{\Delta t}(\boldsymbol{\xi})\bigr).
+  \label{eq:delta}
+\end{equation}
+To integrate over $\boldsymbol{\xi}$, the delta function must be written in that variable. The flow is invertible, so the argument vanishes only at $\boldsymbol{\xi}^\ast = \Phi_{\Delta t}^{-1}(\mathbf{x}_n)$, and
+\begin{align}
+  \delta\bigl(\mathbf{x}_n - \Phi_{\Delta t}(\boldsymbol{\xi})\bigr)
+  &= \frac{\delta(\boldsymbol{\xi}-\boldsymbol{\xi}^\ast)}{\bigl|\det \partial\Phi_{\Delta t}(\boldsymbol{\xi}^\ast)/\partial\boldsymbol{\xi}\bigr|} \nonumber\\
+  &= \delta(\boldsymbol{\xi}-\boldsymbol{\xi}^\ast)\,\left|\det \frac{\partial\Phi_{\Delta t}^{-1}(\mathbf{x}_n)}{\partial\mathbf{x}_n}\right|,
+  \label{eq:delta_change}
+\end{align}
+where the second line uses the inverse function theorem. Substituting (\ref{eq:delta_change}) into (\ref{eq:chapman}) gives the change-of-variables formula
+\begin{equation}
+  p(\mathbf{x}_n\mid\mathbf{y}_{1:n-1}) = p_{n-1}\!\bigl(\Phi_{\Delta t}^{-1}(\mathbf{x}_n)\mid\mathbf{y}_{1:n-1}\bigr)\left|\det \frac{\partial\Phi_{\Delta t}^{-1}(\mathbf{x}_n)}{\partial\mathbf{x}_n}\right|.
+  \label{eq:pushforward_general}
+\end{equation}
+
+The determinant can be found without forming the matrix. Hold $\mathbf{x}_n$ fixed and let $s \in [0,\Delta t]$ be the time integrated backward from $t_n$. The backward trajectory $\mathbf{z}(s) = \Phi_{-s}(\mathbf{x}_n)$ and its derivative $M(s) = \partial\mathbf{z}(s)/\partial\mathbf{x}_n$ satisfy
+\begin{align}
+  \frac{\mathrm{d}\mathbf{z}}{\mathrm{d}s} &= -f(\mathbf{z}), & \mathbf{z}(0) &= \mathbf{x}_n, \label{eq:backward}\\
+  \frac{\mathrm{d}M}{\mathrm{d}s} &= -A(\mathbf{z}(s))\,M, & M(0) &= I, \label{eq:variational}
+\end{align}
+where $A = \partial f/\partial\mathbf{x}$. Jacobi's formula for the derivative of a determinant, $\mathrm{d}(\det M)/\mathrm{d}s = \det M\,\mathrm{tr}(M^{-1}\,\mathrm{d}M/\mathrm{d}s)$, then gives for $\ell(s) = \log\det M(s)$
+\begin{equation}
+  \frac{\mathrm{d}\ell}{\mathrm{d}s} \;=\; -\,\mathrm{tr}\,A(\mathbf{z}(s)), \qquad \ell(0) = 0.
   \label{eq:logJ}
 \end{equation}
-which we integrate along the backward trajectory as a fourth augmented state. The pushed-forward density is then
+This is the Abel--Jacobi--Liouville formula. Since $\det M(0) = 1$, the determinant stays positive and its absolute value is $e^{\ell}$. Liouville's theorem on the conservation of phase-space volume does not apply here: the system is dissipative, and the time average of $\mathrm{tr}\,A$ on the attractor is $\lambda_1+\lambda_2+\lambda_3 = -0.076$. Using (\ref{eq:logJ}) in (\ref{eq:pushforward_general}), the density that the code evaluates is
 \begin{equation}
-  p_t(\mathbf{x}_t) \;=\; p_{t-1}(\mathbf{x}_0)\,\exp(\log J),
+  p(\mathbf{x}_n\mid\mathbf{y}_{1:n-1}) = p_{n-1}\!\bigl(\mathbf{z}(\Delta t)\mid\mathbf{y}_{1:n-1}\bigr)\exp\!\left[-\!\int_0^{\Delta t}\!\!\mathrm{tr}\,A(\mathbf{z}(s))\,\mathrm{d}s\right].
   \label{eq:pushforward}
 \end{equation}
-with trilinear interpolation for off-node pre-images \citep{jazwinskiStochasticProcessesFiltering2007}; grid points whose pre-images leave the domain are assigned zero density. In the quasi-static limit ($\nu = 0$, used for the forward model), $\dot{x}_2 = -\kappa(e^{x_1}-v_0)$ depends only on $x_1$, so $J_{22} = \partial\dot{x}_2/\partial x_2 = 0$ and the trace in (\ref{eq:logJ}) reduces to $J_{11} + J_{33}$. The truth integration uses $\nu = 10^{-3}$; this small mismatch makes even the ``deterministic'' case a mild model-truth mismatch experiment rather than a perfect-model one.
 
-\paragraph{Analysis step.} Synthetic scalar observations of $x_1$ are generated by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise with $\sigma_{\rm obs} = 0.05$ to the true trajectory at $N_{\rm obs} = 40$ equally spaced times. The likelihood factorises across grid points, so we implement (\ref{eq:bayes}) as pointwise multiplication of the predicted density by $\exp\!\bigl[-(y_t - x_1)^2/(2\sigma_{\rm obs}^2)\bigr]$, followed by renormalisation against the grid quadrature.
+For each grid node $\mathbf{x}_n$ we integrate (\ref{eq:backward}) and (\ref{eq:logJ}) together as a four-variable system (Vern9, tolerances $10^{-8}$). In the quasi-static limit $\nu = 0$ used for the forward model, $\dot{x}_2$ depends only on $x_1$, so $A_{22} = 0$ and the trace reduces to $A_{11} + A_{33}$. Between observations, $\Delta t_{\rm obs} = 4$ time units are divided into ten sub-steps of $0.4$. After each sub-step the density is evaluated at the off-node points $\mathbf{z}$ by trilinear interpolation, set to zero where $\mathbf{z}$ lies outside the grid, and renormalised.
 
-\paragraph{Skill diagnostics.} At each analysis, a probability-mass score $q\in[0,1]$ is recorded, defined as the fraction of total posterior mass at grid points with density \emph{below} that at the nearest grid point to the truth. For a Gaussian, $q > 0.5$ corresponds approximately to the truth lying within the $1\sigma$ contour; values near $1$ indicate the truth sits at a density mode. The standardised innovation is also computed,
+\paragraph{Numerical error of the prediction step.} Equation (\ref{eq:pushforward}) is exact, but its evaluation on a grid is not. Interpolating at a fraction $\theta$ of the way between nodes is equivalent to a random displacement of variance $\theta(1-\theta)\Delta x^2$, or $\Delta x^2/6$ averaged over $\theta$. This acts as a numerical diffusion that is repeated at every sub-step, so shorter sub-steps make it larger.
+
+\paragraph{Matched and mismatched truths.} The deterministic truth is generated by the forward model itself, with $\nu = 0$, so that case is a perfect-model experiment. The SDE truths differ from the forward model in two ways, noise and $\nu = 10^{-3}$, and the experiments do not separate the two.
+
+\paragraph{Analysis step.} Synthetic scalar observations of $x_1$ are generated by adding $\mathcal{N}(0,\sigma_{\rm obs}^2)$ noise with $\sigma_{\rm obs} = 0.05$ to the true trajectory at $N_{\rm obs} = 40$ equally spaced times. The likelihood depends only on $x_1$, so we implement (\ref{eq:bayes}) as pointwise multiplication of the predicted density by $\exp\!\bigl[-(y_n - x_1)^2/(2\sigma_{\rm obs}^2)\bigr]$, followed by renormalisation against the grid quadrature.
+
+\paragraph{Skill diagnostics.} At each analysis, a probability-mass score $q\in[0,1]$ is recorded, defined as the fraction of total posterior mass at grid points with density below that at the nearest grid point to the truth. For a calibrated posterior $q$ is uniform on $[0,1]$ with mean $0.5$, so its mean tests calibration and does not measure accuracy. In three dimensions the $1\sigma$ contour of a Gaussian lies at $q = P(\chi^2_3 > 1) = 0.80$. The score is coarse here, because most of the posterior mass occupies a small number of cells. Accuracy is measured by the root-mean-square error (\textbf{RMSE}) of the posterior mean. A standardised error is also computed,
 \begin{equation}
   z_n \;=\; \frac{x_1^{\rm true}(t_n) - \mu_n}{\sigma_n},
   \label{eq:zscore}
 \end{equation}
-where $\mu_n,\sigma_n$ are the posterior mean and standard deviation. A well-calibrated filter produces $z_n \sim \mathcal{N}(0,1)$; deviations diagnose under- or over-confidence. The empirical $z$ distribution is summarised with a Gaussian-kernel KDE using Silverman's rule \citep{silvermanDensityEstimationStatistics1986},
+where $\mu_n,\sigma_n$ are the posterior mean and standard deviation. For a well-calibrated Gaussian posterior $z_n \sim \mathcal{N}(0,1)$. A standard deviation of $z$ above 1 means that errors exceed the stated spread (over-confidence), and below 1 that the spread is too wide. The empirical $z$ distribution is summarised with a Gaussian-kernel KDE using Silverman's rule \citep{silvermanDensityEstimationStatistics1986},
 \begin{equation}
   h \;=\; 0.9\,\hat\sigma\,n^{-1/5}, \qquad \hat\sigma = \min\!\bigl(\mathrm{std}(z),\,\mathrm{IQR}(z)/1.34\bigr),
   \label{eq:silverman}
 \end{equation}
 which is robust to outliers in the IQR-based scale estimator.
 
-\paragraph{RTS smoother.} The fixed-interval smoother $p(\mathbf{x}_t\mid\mathbf{y}_{1:T})$ ($T \gg t$) follows the standard \citet{rauchMaximumLikelihoodEstimates1965} recursion, which under the Markov assumption on the dynamics takes the form
-\begin{equation}
-  p(\mathbf{x}_t\mid\mathbf{y}_{1:T}) \;=\; p(\mathbf{x}_t\mid\mathbf{y}_{1:t})\int \frac{p(\mathbf{x}_{t+1}\mid\mathbf{y}_{1:T})\,p(\mathbf{x}_{t+1}\mid\mathbf{x}_t)}{p(\mathbf{x}_{t+1}\mid\mathbf{y}_{1:t})}\,\mathrm{d}\mathbf{x}_{t+1}.
+\paragraph{RTS smoother.} The fixed-interval smoother $p(\mathbf{x}_n\mid\mathbf{y}_{1:N_{\rm obs}})$ follows the recursion of \citet{rauchMaximumLikelihoodEstimates1965}, which for general densities takes the form \citep{kitagawaNonGaussianStateSpace1987}
+\begin{multline}
+  p(\mathbf{x}_n\mid\mathbf{y}_{1:N_{\rm obs}}) = p(\mathbf{x}_n\mid\mathbf{y}_{1:n}) \\
+  \times\int \frac{p(\mathbf{x}_{n+1}\mid\mathbf{y}_{1:N_{\rm obs}})\,p(\mathbf{x}_{n+1}\mid\mathbf{x}_n)}{p(\mathbf{x}_{n+1}\mid\mathbf{y}_{1:n})}\,\mathrm{d}\mathbf{x}_{n+1}.
   \label{eq:rts}
-\end{equation}
-Under deterministic flow, the transition kernel collapses again and the integral reduces to a pointwise ratio: the smoothed posterior at $\mathbf{x}_t$ is the filter posterior multiplied by $p_{\rm smooth}(\Phi_{\Delta t}(\mathbf{x}_t))/p_{\rm pred}(\Phi_{\Delta t}(\mathbf{x}_t))$. This is implemented as a backward pass over stored filter and prediction marginals. Where $p_{\rm pred}$ is small the ratio can blow up; two variants are run, one capped at $r_{\max} = 100$ and one uncapped, and both are reported as a robustness check on the smoother's behaviour under model-truth mismatch.
+\end{multline}
+Under deterministic flow the integral reduces to a ratio at one point: the smoothed density at $\mathbf{x}_n$ is the filter density multiplied by $p_{\rm smooth}(\Phi_{\Delta t}(\mathbf{x}_n))/p_{\rm pred}(\Phi_{\Delta t}(\mathbf{x}_n))$. No Jacobian appears, because both densities are evaluated at the same point. This is implemented as a backward pass over the stored three-dimensional filter and prediction densities. Where $p_{\rm pred}$ is small the ratio can become large, so it is capped at 100. An uncapped version gives the same z-score statistics to within $0.001$ (see the compute log).
 
-Filter and smoother are applied to all three truth cases (deterministic ODE; $x_1$-noise SDE; $x_2/x_3$-noise SDE) using the same deterministic forward model throughout, so that the SDE cases probe robustness to unresolved stochastic forcing.
+Filter and smoother are applied to all three truth cases (deterministic ODE; $x_1$-noise SDE; $x_2/x_3$-noise SDE) using the same deterministic forward model throughout, so that the SDE cases probe robustness to unresolved forcing.
 
 
 \begin{figure*}
@@ -151,23 +176,23 @@ Filter and smoother are applied to all three truth cases (deterministic ODE; $x_
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig1a_timeseries.pdf}
- \caption{Post-transient time series of the three state variables over $t \in [400, 650]$, spanning approximately three stick-slip cycles. $x_1$ (log slip velocity) exhibits sharp seismic spikes separated by slow inter-seismic loading; $x_2$ and $x_3$ evolve more gradually. System parameters: $\kappa' = 0.8544$, $\beta_1 = 1.0$, $\beta_2 = 0.84$, $\rho = 0.048$.}
+ \caption{Post-transient time series of the three state variables over $t \in [400, 650]$, spanning about three cycles, each with one large and one smaller slip event. $x_1$ (log slip velocity) shows sharp spikes separated by slow loading; $x_2$ is the dimensionless shear stress and $x_3$ the friction state variable. System parameters: $\kappa' = 0.8544$, $\beta_1 = 1.0$, $\beta_2 = 0.84$, $\rho = 0.048$.}
  \label{fig:timeseries_sub}
   \end{subfigure}\hfill
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig1b_attractor.pdf}
- \caption{Strange attractor of the spring-slider ODE in $(x_1, x_2, x_3)$ phase space, computed from the full post-transient trajectory ($t \in [400, 50000]$). The trajectory never closes, consistent with the fractal Kaplan--Yorke dimension $D_{\rm KY} = 2.057$ and correlation dimension $d_2 = 1.507$ (Grassberger--Procaccia with Theiler window).}
+ \caption{Strange attractor of the spring-slider ODE in $(x_1, x_2, x_3)$ phase space, computed from the full post-transient trajectory ($t \in [400, 50000]$). The Kaplan--Yorke dimension is $D_{\rm KY} = 2.057$.}
  \label{fig:lyapunov_sub}
   \end{subfigure}\hfill
-  \caption{Characterisation of the deterministic spring-slider system ($\kappa' = 0.8544$, leading Lyapunov exponent $\lambda_1 = +4.62\times10^{-3}$, Lyapunov time $\tau_L \approx 216$ time units). \textit{Left:} representative time series showing the stick-slip rhythm. \textit{Right:} phase-space attractor confirming weakly fractal chaotic geometry ($D_{\rm KY} = 2.057$, $d_2 = 1.507$).}
+  \caption{Characterisation of the deterministic spring-slider system ($\kappa' = 0.8544$, $\nu = 0$, leading Lyapunov exponent $\lambda_1 = (4.6\pm0.2)\times10^{-3}$, Lyapunov time $\tau_L = 216\pm10$ time units). \textit{Left:} representative time series. \textit{Right:} the attractor in phase space, which lies close to a folded surface.}
   \label{fig:deterministic_group}
 \end{figure*}
 
 \subsection{Bayesian forecasting}
 \label{sec:methods_event_forecast}
 
-The assimilation window spans 15 stick-slip cycles ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$), identified as local maxima of $x_1 \geq 2.0$ in the post-transient trajectory. Within this window, observations are taken at fixed interval $\Delta t_{\rm obs} = 10$, yielding $N_{\rm obs} = 115$ observations with the same noise model as before. The following $N_{\rm forecast} = 6$ cycles provide ground truth for forecast verification.
+The forecast experiment is separate from the one above and uses a longer observation interval. The assimilation window covers the first 15 large slip events of the undamped trajectory, defined as peaks with $x_1 \geq 2.0$; the smaller alternate events do not reach this threshold. The same window contains 8 such events in the SDE($x_1$) truth and 5 in the SDE($x_2x_3$) truth. Observations are taken every $\Delta t_{\rm obs} = 10$ from $t = 430$ to $1570$ ($5.3\,\tau_L$), giving $N_{\rm obs} = 115$ with the same noise model as before and three prediction sub-steps per interval. The next 475 time units, containing six large events of the undamped trajectory, are used for verification.
 
 After assimilating all $N_{\rm obs}$ observations on the $50^3$ grid, the final posterior is propagated forward by repeated application of (\ref{eq:pushforward}) without further updates, with sub-steps of $\Delta t_{\rm sub} = 1.0$. At each sub-step, the posterior mean $\hat x_1(t)$ and standard deviation $\sigma_{\rm post}(t)$ are recorded.
 
@@ -176,8 +201,17 @@ After assimilating all $N_{\rm obs}$ observations on the $50^3$ grid, the final 
   z(t) \;=\; \frac{|\hat x_1(t) - x_1^{\rm true}(t)|}{\sigma_{\rm post}(t)},
   \label{eq:zforecast}
 \end{equation}
-smooth it with a moving average over a quarter of the median inter-event cycle ($\approx 20$ time units), and define the \emph{skill horizon} as the lead time at which the smoothed $z$ first exceeds $1.5$. For a calibrated forecast, $|z| > 1.5$ corresponds to the truth leaving the central $\approx 87\%$ of posterior mass, a natural threshold for ``the forecast has drifted outside its own claimed uncertainty''. Normalising by $\sigma_{\rm post}$ rather than a fixed climatological scale automatically accommodates the growth of forecast spread with lead time.
+smooth it with a moving average over a quarter of the median inter-event cycle ($\approx 20$ time units), and define the skill horizon as the lead time at which the smoothed $z$ first exceeds $1.5$. For a calibrated forecast, $|z| > 1.5$ corresponds to the truth leaving the central $\approx 87\%$ of posterior mass, so the horizon marks where the forecast has drifted outside its own stated uncertainty. It is a test of consistency and not of accuracy, since a forecast with a very wide spread would pass. The threshold is a choice, and Section~\ref{sec:results_event_forecast} reports how sensitive the horizon is to it. We therefore also compare the forecast RMSE with that of a constant forecast equal to the attractor mean (the climatological forecast).
 
-This is complemented by the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; the lead time at which $\bar z$ first reaches $1$ marks the point where forecast error and posterior spread agree on average.
+This is complemented by the cumulative mean $\bar z(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$, a running calibration diagnostic; for a calibrated Gaussian forecast its expected value is $\sqrt{2/\pi} = 0.798$, so we record the lead time at which $\bar z$ first reaches that value.
 
-\paragraph{Coverage fraction.} A complementary calibration diagnostic tracks the running $\pm 1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat x_1(t) - x_1^{\rm true}(t)| \leq \sigma_{\rm post}(t)$. For a well-calibrated Gaussian posterior, this should remain at the nominal $68\%$ level. The \emph{coverage horizon} $T_{\rm cov}$ is defined as the last time at which the running fraction remains $\geq 68\%$; it measures how long the posterior spread provides honest coverage of the true trajectory, and is less sensitive to isolated phase-error spikes than the instantaneous z-score threshold. The posterior mean and spread, z-score, and coverage fraction make the three diagnostics used and are shown in Figs.~\ref{fig:forecast} and \ref{fig:calibration}.
+\paragraph{Coverage fraction.} A complementary calibration diagnostic tracks the running $\pm 1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat x_1(t) - x_1^{\rm true}(t)| \leq \sigma_{\rm post}(t)$. For a well-calibrated Gaussian posterior, this should remain at the nominal $68\%$ level. The coverage horizon $T_{\rm cov}$ is defined as the last time at which the running fraction remains $\geq 68\%$; it is less sensitive to isolated phase-error spikes than the instantaneous z-score. The fraction can cross 68\% several times, so we also give the first crossing.
+
+\subsection{Replicated experiments}
+\label{sec:methods_replicates}
+
+The experiments above use one realisation per case. After submission we ran two further experiments with replicates and independent noise increments.
+
+\paragraph{Replicated forecasts.} Each of 120 replicates starts from a random point on the undamped attractor, assimilates 40 observations at $\Delta t_{\rm obs} = 10$ and forecasts 300 time units ahead on the $50^3$ grid. All cases in a replicate share the starting point and the observation noise, so differences are taken in pairs. Noise is set to 0.01\%, 0.03\% or 0.1\% of the standard deviation of each forced variable on the attractor, with $\nu = 0$ so that noise is the only model error. The setting of the main experiments ($\sigma = 0.01$, $\nu = 10^{-3}$) is included for comparison. A run is counted as valid if the truth stays on the grid and the filter never has to restart from the prior.
+
+\paragraph{Separation without the filter.} From each of 120 random starting points we integrate one path with noise and one without. The separation time is the first time at which the running mean of $|\Delta x_1|$, over 21 time units, exceeds the standard deviation of $x_1$ on the attractor. Runs are stopped at 600 time units, and a path that diverges counts as separated. This involves no grid. We repeat it with noise on $x_1$, $x_2$, $x_3$, and $x_2$ and $x_3$ together. Confidence intervals in both experiments are 95\% bootstrap intervals over replicates.
