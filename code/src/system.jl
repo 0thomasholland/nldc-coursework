@@ -232,10 +232,15 @@ end
 """
     sde_diffusion_x23!(du, u, p, t)
 
-Additive noise on x₂ and x₃, following Gualandi et al. (2023).
-Gualandi adds noise to y (≡ x₂) and u with ϵ₂ = ϵₜ/(aσₙ₀), ϵ₄ = (μ₀/a)ϵₛ/σₙ₀.
-After non-dimensionalization both are ≈ 0.015 (ratio ≈ 1.0), so equal noise here.
+Additive noise on the shear stress x₂ and the friction state x₃:
     du = [0, σ, σ]
+
+Used with the default (diagonal) noise, x₂ and x₃ get independent Wiener processes.
+Do not pass `noise_rate_prototype=zeros(3)`: that gives both the same increment, which
+nearly cancels in ẋ₁, where they enter as x₂ − (1−ρ)x₃.
+
+Gualandi et al. (2023) force their stress y (≡ x₂) and pore pressure u. This model has
+no u, so noise on x₃ is a different choice, not a reproduction of theirs.
 """
 function sde_diffusion_x23!(du, u, p::SpringSliderParams, t)
     du[1] = 0.0
