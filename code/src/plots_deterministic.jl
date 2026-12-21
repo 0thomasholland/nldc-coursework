@@ -9,7 +9,7 @@ Three-panel figure: x₁(t), x₂(t), x₃(t) time series. Cropped to post-trans
 """
 function plot_timeseries(t, sol; outpath=nothing)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 800 / 1200)), fontsize=FONT_SIZE)
-    labels = ["x₁ (log velocity)", "x₂ (state variable 1)", "x₃ (state variable 2)"]
+    labels = ["x₁ (log slip velocity)", "x₂ (shear stress)", "x₃ (friction state)"]
 
     # Crop to post-transient window where stick-slip is legible
     t_min, t_max = 400.0, 650.0
@@ -18,7 +18,7 @@ function plot_timeseries(t, sol; outpath=nothing)
     sol_crop = sol[:, mask]
 
     for i in 1:3
-        ax = Axis(fig[i, 1]; xlabel="t", ylabel=labels[i])
+        ax = Axis(fig[i, 1]; xlabel="t (t.u.)", ylabel=labels[i])
         lines!(ax, t_crop, sol_crop[i, :]; linewidth=0.8, color=(COLOR_ODE, 0.8))
     end
     isnothing(outpath) || save_figure(fig, outpath)
@@ -51,7 +51,7 @@ function plot_lyapunov(λ_history; dt_reortho=1.0, transient=400.0, outpath=noth
     n = size(λ_history, 1)
     t = transient .+ dt_reortho .* (1:n)
     fig = Figure(; size=(PDF_THIRD, round(Int, PDF_THIRD * 500 / 900)), fontsize=FONT_SIZE)
-    ax = Axis(fig[1, 1]; xlabel="t", ylabel="λᵢ",
+    ax = Axis(fig[1, 1]; xlabel="t (t.u.)", ylabel="λᵢ",
         title="Lyapunov Exponent Convergence")
     for i in 1:3
         lines!(ax, t, λ_history[:, i]; color=STATE_COLORS[i], linewidth=1.5,
@@ -118,62 +118,69 @@ function plot_correlation_dim(logε, logC, slope_region, d₂;
 end
 
 """
-    plot_autocorr(x; theiler_zero, theiler_efold, outpath=nothing) -> Figure
+    plot_autocorr(x, dt; theiler_zero, theiler_efold, max_lag_time=100.0, outpath=nothing) -> Figure
 
-ACF vs lag with horizontal reference lines at 0 and 1/e, and vertical markers
-for both Theiler window choices (zero-crossing and 1/e crossing).
+ACF of x₁ vs lag in time units, computed from the saved trajectory `x` (sampling
+interval `dt`), with horizontal reference lines at 0 and 1/e and vertical markers at
+the 1/e and first zero-crossing lags (`theiler_*`, in samples). The default lag range
+covers the returns near 40 and 80 t.u.
 """
-function plot_autocorr(x; theiler_zero, theiler_efold, outpath=nothing)
+function plot_autocorr(x, dt; theiler_zero, theiler_efold, max_lag_time=100.0, outpath=nothing)
     n = length(x)
-    max_lag = min(max(theiler_efold * 3, 200), n ÷ 2)
+    max_lag = min(round(Int, max_lag_time / dt), n ÷ 2)
     x̄ = mean(x); xc = x .- x̄; var_x = dot(xc, xc)
-    lags = 1:max_lag
+    lags = 0:max_lag
     acf  = [dot(@view(xc[1:n-lag]), @view(xc[lag+1:n])) / var_x for lag in lags]
 
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500 / 800)), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1]; xlabel="lag (samples)", ylabel="ACF(x₁)",
-        title="Autocorrelation — Theiler window comparison")
-    lines!(ax, collect(lags), acf; color=COLOR_ODE, linewidth=1.2, label="ACF(x₁)")
+    ax  = Axis(fig[1, 1]; xlabel="lag (t.u.)", ylabel="ACF(x₁)",
+        title="Autocorrelation of x₁")
+    lines!(ax, lags .* dt, acf; color=COLOR_ODE, linewidth=1.2, label="ACF(x₁)")
     hlines!(ax, [0.0];        color=:black, linestyle=:dash, linewidth=1,   label="0")
     hlines!(ax, [1/exp(1)];   color=:gray,  linestyle=:dot,  linewidth=1,   label="1/e")
-    vlines!(ax, [theiler_zero];  color=COLOR_SDE,      linewidth=1.5, linestyle=:dash,
-        label="zero-crossing  T=$theiler_zero")
-    vlines!(ax, [theiler_efold]; color=COLOR_ENSEMBLE, linewidth=1.5, linestyle=:dash,
-        label="1/e crossing  T=$theiler_efold")
-    axislegend(ax; position=:rt)
+    vlines!(ax, [theiler_efold * dt]; color=COLOR_ENSEMBLE, linewidth=1.5, linestyle=:dash,
+        label="1/e lag, $(round(theiler_efold * dt, digits=1)) t.u.")
+    vlines!(ax, [theiler_zero * dt];  color=COLOR_SDE,      linewidth=1.5, linestyle=:dash,
+        label="first zero crossing, $(round(theiler_zero * dt, digits=1)) t.u.")
+    xlims!(ax, 0, max_lag * dt)
+    Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
 
 """
-    plot_theiler_sweep(theiler_vals, d2_vals, d2_se_vals;
+    plot_theiler_sweep(windows, d2_vals, d2_se_vals;
                        theiler_zero, theiler_efold, τ_L=nothing, outpath=nothing) -> Figure
 
-d₂ vs Theiler window (samples) with ±1σ OLS slope error bars.  Vertical lines
-mark the zero-crossing window, the 1/e window, and optionally the Lyapunov time.
-A plateau in d₂ as Theiler grows indicates the dimension estimate is robust.
+d₂ vs Theiler window, with ±1σ OLS slope error bars unless `d2_se_vals` is `nothing`. All windows and lags are in time
+units. The zero-crossing lag, the 1/e lag and the Lyapunov time are marked only where
+they fall inside the swept range.
 """
-function plot_theiler_sweep(theiler_vals, d2_vals, d2_se_vals;
+function plot_theiler_sweep(windows, d2_vals, d2_se_vals;
         theiler_zero, theiler_efold, τ_L=nothing, outpath=nothing)
     fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 500 / 800)), fontsize=FONT_SIZE)
-    ax  = Axis(fig[1, 1]; xlabel="Theiler window (samples)", ylabel="d₂",
+    ax  = Axis(fig[1, 1]; xlabel="Theiler window (t.u.)", ylabel="d₂", xscale=log10,
+        xticks=[m * 10^k for k in 0:4 for m in (1, 2, 5)],
         title="Correlation dimension vs Theiler window")
 
     valid = .!isnan.(d2_vals)
-    tv    = theiler_vals[valid]
+    tv    = windows[valid]
     dv    = d2_vals[valid]
-    sv    = d2_se_vals[valid]
+    has_se = !isnothing(d2_se_vals)
     lines!(ax, tv, dv;   color=(COLOR_ODE, 0.4), linewidth=1)
-    scatter!(ax, tv, dv; color=COLOR_ODE, markersize=7)
-    errorbars!(ax, tv, dv, sv; color=(COLOR_ODE, 0.5), whiskerwidth=6)
+    scatter!(ax, tv, dv; color=COLOR_ODE, markersize=7, label=has_se ? "d₂ (±1σ slope error)" : "d₂")
+    has_se && errorbars!(ax, tv, dv, d2_se_vals[valid]; color=(COLOR_ODE, 0.5), whiskerwidth=6)
 
-    vlines!(ax, [theiler_zero];  color=COLOR_SDE,      linewidth=1.5, linestyle=:dash,
-        label="zero-crossing  T=$theiler_zero")
-    vlines!(ax, [theiler_efold]; color=COLOR_ENSEMBLE, linewidth=1.5, linestyle=:dash,
-        label="1/e crossing  T=$theiler_efold")
-    isnothing(τ_L) || vlines!(ax, [τ_L]; color=:gray, linewidth=1.2, linestyle=:dot,
-        label="τ_L ≈ $(round(Int, τ_L)) samples")
-    axislegend(ax; position=:rt)
+    in_range(w) = !isnothing(w) && 0.99minimum(tv) <= w <= 1.01maximum(tv)
+    in_range(theiler_zero) && vlines!(ax, [theiler_zero]; color=COLOR_SDE, linewidth=1.5,
+        linestyle=:dash, label="first zero crossing, $(round(theiler_zero, digits=1)) t.u.")
+    in_range(theiler_efold) && vlines!(ax, [theiler_efold]; color=COLOR_ENSEMBLE, linewidth=1.5,
+        linestyle=:dash, label="1/e lag, $(round(theiler_efold, digits=1)) t.u.")
+    in_range(τ_L) && vlines!(ax, [τ_L]; color=:gray, linewidth=1.2, linestyle=:dot,
+        label="τ_L ≈ $(round(Int, τ_L)) t.u.")
+    Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=true,
+        tellwidth=false, tellheight=true)
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
