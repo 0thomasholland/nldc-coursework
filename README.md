@@ -29,7 +29,7 @@ The filter and Rauch–Tung–Striebel (RTS) smoother represent the posterior on
 
 ## Key findings (from the report)
 
-- The undamped system is weakly chaotic: Lyapunov time 216 ± 10 model time units, Kaplan–Yorke dimension 2.057. With the radiation damping used in the SDE runs (ν = 1e-3) and no noise it is periodic.
+- The undamped system is weakly chaotic: Lyapunov time 216 ± 10 model time units, Kaplan–Yorke dimension 2.057, correlation dimension 1.893 ± 0.009. With the radiation damping used in the SDE runs (ν = 1e-3) and no noise it is periodic.
 - The filter recovers the two unobserved variables, and the smoother lowers their error by 31–72%.
 - Forecasts stay within their stated uncertainty for 0.32–0.67 Lyapunov times. On the 50³ grid this is set mainly by interpolation error.
 - The forecast experiment cannot show whether the type of noise matters: noise weak enough to keep the truth on the grid is too weak to affect the forecast. Without the filter, noise on shear stress and friction state separates trajectories sooner than equal relative noise on slip velocity.
@@ -53,6 +53,8 @@ Julia project environment and all computation.
   Makes the figures from the saved results.
 - `code/replicates.jl`  
   Replicated forecast experiment and noise separation test.
+- `code/dimension_long.jl`  
+  Correlation dimension from long runs.
 - `code/test/runtests.jl`  
   Tests.
 - `code/checks/`  
@@ -80,7 +82,7 @@ Reusable library code (model, diagnostics, assimilation, plotting utilities).
   - `plots.jl` (shared)
 
 #### `code/data/`
-Saved results. Apart from `replicates_*`, they come from the submitted code and have not been regenerated with the current code, which seeds the SDE truths and uses independent noise on x₂ and x₃.
+Saved results. Apart from `replicates_*` and `dimension_long*`, they come from the submitted code and have not been regenerated with the current code, which seeds the SDE truths and uses independent noise on x₂ and x₃.
 
 #### `code/profiling/`
 Profiling artifacts / scripts (performance investigation).
@@ -116,6 +118,7 @@ The smoke run writes to `code/data/smoke/` and leaves the saved results alone.
 julia --project=. --threads=auto compute.jl             # full results
 julia --project=. plot.jl                               # figures from the saved results
 julia --project=. --threads=auto replicates.jl          # replicated experiments, several minutes
+julia --project=. --threads=auto dimension_long.jl      # correlation dimension, about a minute
 ```
 The submitted code took about 2 hours 20 minutes for the full pipeline on a 9950X with 128 GB of RAM. `compute.jl` moves the existing results to `code/data/old/<time>/` before it starts.
 

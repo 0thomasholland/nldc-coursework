@@ -110,7 +110,7 @@
    \\
    % $^1$ University of Cambridge, UK \\
    % Correspondence:
-   5441 words with 5 figures and 3 tables (not including supplemental appendices)
+   5543 words with 5 figures and 3 tables (not including supplemental appendices)
   }
 
 \date{Submitted April 2026. Corrected December 2026}
@@ -179,7 +179,7 @@ Friction; Non-linear differential equations; Bayesian inference; Instability ana
 
 All code and data are available on \href{https://github.com/0thomasholland/nldc-coursework}{GitHub}. The numerical results are recorded in \href{https://github.com/0thomasholland/nldc-coursework/blob/main/code/data/compute_log.txt}{\texttt{compute\_log.txt}}, and \href{https://github.com/0thomasholland/nldc-coursework/blob/main/README.md}{\texttt{README.md}} describes how to run the code.
 
-This is a corrected version of the report submitted in April 2026. The submitted version is kept on the \href{https://github.com/0thomasholland/nldc-coursework/tree/submitted}{\texttt{submitted}} branch. The simulations, assimilation runs and forecasts in the figures and in Table~\ref{tab:assim} were produced by the submitted code and have not been recomputed. Three sets of results are new: the replicated experiments of Section~\ref{sec:results_replicates}; the corrected scores, which were recalculated from the saved output; and the sensitivity checks quoted in the text, such as other grids, other seeds, particle forecasts and the width of the chaotic band, which are separate runs of the submitted code. The scripts are in \texttt{code/replicates.jl} and \texttt{code/checks/}. The current code differs from it: random seeds are fixed, and noise on $x_2$ and $x_3$ is independent. Running it will therefore give different SDE results.
+This is a corrected version of the report submitted in April 2026. The submitted version is kept on the \href{https://github.com/0thomasholland/nldc-coursework/tree/submitted}{\texttt{submitted}} branch. The simulations, assimilation runs and forecasts in the figures and in Table~\ref{tab:assim} were produced by the submitted code and have not been recomputed. Four sets of results are new: the replicated experiments of Section~\ref{sec:results_replicates}; the correlation dimension; the corrected scores, which were recalculated from the saved output; and the sensitivity checks quoted in the text, such as other grids, other seeds, particle forecasts and the width of the chaotic band, which are separate runs of the submitted code. The scripts are in \texttt{code/replicates.jl}, \texttt{code/dimension\_long.jl} and \texttt{code/checks/}. The current code differs from it: random seeds are fixed, and noise on $x_2$ and $x_3$ is independent. Running it will therefore give different SDE results.
 
 \bibliographystyle{gji}
 \bibliography{references}
@@ -193,15 +193,22 @@ This is a corrected version of the report submitted in April 2026. The submitted
 \begin{figure}
   \centering
   \includegraphics[width=0.75\textwidth]{figures/figE_autocorr.pdf}
-  \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the $1/e$ lag (blue, 6.0 time units) and the first zero crossing (red, 9.2 time units), which is used in the main text. The motion is nearly periodic, so the ACF returns to 0.72 at 40.1 time units and 0.98 at 80.4 time units.}
+  \caption{Autocorrelation function (ACF) of $x_1$, used to determine the Theiler window. Vertical dashed lines mark the $1/e$ lag (blue, 6.0 time units) and the first zero crossing (red, 9.2 time units), which the submitted estimate used. The motion is nearly periodic, so the ACF returns to 0.72 at 40.1 time units and 0.98 at 80.4 time units.}
   \label{fig:autocorr}
 \end{figure}
 
 \begin{figure}
   \centering
   \includegraphics[width=0.75\textwidth]{figures/figE_theiler_sweep.pdf}
-  \caption{Sensitivity of the correlation dimension estimate $d_2$ to the Theiler window $w$, with $\pm 1\sigma$ slope uncertainty from the regression. The sweep covers 149 to 21\,461 time units on a logarithmic axis, all longer than the window used in the main text (9.2 time units). The dotted vertical line is $\tau_L$. The estimate varies only between 1.503 and 1.523, so the window has little effect. This does not test the choice of fitting range, which has a larger effect (Section~\ref{sec:results_det}).}
+  \caption{Sensitivity of the submitted correlation dimension estimate to the Theiler window $w$, with $\pm 1\sigma$ slope uncertainty from the regression. The sweep covers 149 to 21\,461 time units on a logarithmic axis, all longer than the window the estimate used (9.2 time units). The dotted vertical line is $\tau_L$. The estimate varies only between 1.503 and 1.523, so the window has little effect. This does not test the choice of fitting range, which has a larger effect (Section~\ref{sec:results_det}).}
   \label{fig:theiler_sweep}
+\end{figure}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/figE_local_slope.pdf}
+  \caption{Local slope of the correlation sum $C(\varepsilon)$ from 16 trajectories with a combined length of $4\times10^6$ time units ($\nu = 0$). Error bars are standard errors from leaving out one trajectory at a time. Shading marks the fitting ranges and horizontal lines the fitted slopes. The slope is level only at small $\varepsilon$ (blue), and the submitted fit (red) lies where it is not.}
+  \label{fig:local_slope}
 \end{figure}
 
 \begin{figure}
