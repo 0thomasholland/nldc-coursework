@@ -1,9 +1,11 @@
 # NLDC Coursework — Deterministic and Stochastic Chaos in a Rate-and-State Spring-Slider
 
-This repository contains Julia code and a LaTeX report for a project studying deterministic and stochastic chaos in a low-dimensional rate-and-state spring-slider model, with a focus on grid-based exact Bayesian filtering, RTS smoothing, and forecasting skill under model–truth mismatch (deterministic forward model vs stochastic truth).
+This repository contains Julia code and a LaTeX report on deterministic and stochastic chaos in a low-dimensional rate-and-state spring-slider model. It covers grid-based Bayesian filtering, RTS smoothing and forecasting when the truth is stochastic and the forward model is not.
+
+The report was submitted as coursework in April 2026. `main` holds a corrected version. The [`submitted`](https://github.com/0thomasholland/nldc-coursework/tree/submitted) branch holds the submitted report, and `report/ERRATA.md` lists the corrections.
 
 - Report PDF: `report/report.pdf`
-- Main Julia entrypoint: `code/compute.jl`
+- Main Julia entry points: `code/compute.jl` (results), `code/plot.jl` (figures), `code/replicates.jl` (replicated experiments)
 - Reusable Julia modules: `code/src/`
 - Figures:
   - publication-ready PDFs: `report/figures/`
@@ -21,24 +23,16 @@ This project studies a quasi-static, two-state-variable rate-and-state friction 
 - forecast skill and calibration.
 
 ### Methodological aim
-This project implements an exact, grid-based Bayesian filter and Rauch–Tung–Striebel (RTS) smoother on a regular grid over the 3D state space. This avoids Gaussian closure assumptions (common in ensemble Kalman methods) and can represent strongly non-Gaussian posteriors, at the expense of scaling poorly with dimension (feasible here because the system is 3D).
+The filter and Rauch–Tung–Striebel (RTS) smoother represent the posterior on a regular grid over the 3D state space. This avoids assuming a Gaussian posterior, but it adds interpolation error and scales poorly with dimension.
 
 ---
 
 ## Key findings (from the report)
 
-### Deterministic dynamics
-- Leading Lyapunov exponent is positive, confirming chaos; the system is weakly chaotic (Lyapunov time of order a few hundred model time units).
-- Attractor geometry is close to 2D within the 3D state space (Kaplan–Yorke dimension just above 2; correlation dimension ≈ 1.5).
-- This near-2D geometry supports the tractability of grid-based assimilation on a moderate grid (used in the report: `50^3`).
-
-### Stochastic forcing sensitivity
-Stochastic forcing reduces predictability, and noise in slow state variables degrades forecast skill more severely than comparable noise applied directly to slip velocity. This is consistent with a “random attractor” picture in which small stochastic perturbations are amplified by the nonlinear dynamics.
-
-### Data assimilation and forecasting
-- In the matched deterministic case, the grid filter and RTS smoother achieve reliable tracking and good calibration.
-- Under deterministic-model / stochastic-truth mismatch, tracking skill remains comparable across cases, but calibration and forecast horizons depend on where the noise enters the system.
-- Free forecasts after assimilation retain meaningful skill on timescales that are a fraction of the Lyapunov time (order `0.3–0.7 τ_L`, depending on truth scenario and metric).
+- The undamped system is weakly chaotic: Lyapunov time 216 ± 10 model time units, Kaplan–Yorke dimension 2.057. With the radiation damping used in the SDE runs (ν = 1e-3) and no noise it is periodic.
+- The filter recovers the two unobserved variables, and the smoother lowers their error by 31–72%.
+- Forecasts stay within their stated uncertainty for 0.32–0.67 Lyapunov times. On the 50³ grid this is set mainly by interpolation error.
+- In 120 replicated forecasts, noise on shear stress and friction state gave the same forecast horizon as equal relative noise on slip velocity. Without the filter, it separates trajectories sooner.
 
 For details, see `report/parts/{introduction,methods,results,discussion,conclusion}.tex` and the compiled `report/report.pdf`.
 
@@ -52,19 +46,23 @@ Julia project environment and all computation.
 - `code/Project.toml`, `code/Manifest.toml`  
   Pinned Julia environment.
 - `code/compute.jl`  
-  Main driver script: runs analyses and generates figures.
+  Runs the seven analysis stages and saves the results. It does not make figures.
 - `code/params.jl`  
   Central parameters used across experiments.
 - `code/plot.jl`  
-  Plot orchestration / figure generation.
+  Makes the figures from the saved results.
+- `code/replicates.jl`  
+  Replicated forecast experiment and noise separation test.
+- `code/test/runtests.jl`  
+  Tests.
 
 #### `code/src/`
 Reusable library code (model, diagnostics, assimilation, plotting utilities).
 
 - `code/src/system.jl`  
-  Core system definition / integration utilities.
+  Model equations, Jacobian and integration.
 - `code/src/SpringSlider.jl`  
-  Spring-slider model implementation.
+  Module file: includes the other files and exports their functions.
 - `code/src/lyapunov.jl`  
   Lyapunov exponent computation.
 - `code/src/dimension.jl`  
@@ -80,10 +78,13 @@ Reusable library code (model, diagnostics, assimilation, plotting utilities).
   - `plots.jl` (shared)
 
 #### `code/data/`
-Datasets and intermediate outputs used by the analyses (some may be large).
+Saved results. Apart from `replicates_*`, they come from the submitted code and have not been regenerated with the current code, which seeds the SDE truths and uses independent noise on x₂ and x₃.
 
 #### `code/profiling/`
 Profiling artifacts / scripts (performance investigation).
+
+### `ienkf/`
+Later work on an iterative ensemble Kalman filter. It is not part of the report.
 
 ---
 
@@ -97,18 +98,24 @@ If you already cloned without LFS, run `git lfs pull` afterwards.
 ### 2) Instantiate the Julia environment
 From `code/`:
 
-```/dev/null/bash#L1-L3
+```bash
 julia --project=. -e "using Pkg; Pkg.instantiate()"
 ```
 
-### 3) Run the full pipeline
-The entry point is:
-
-```/dev/null/bash#L1-L2
-julia --project=. --threads=auto compute.jl
+### 3) Check the installation
+```bash
+julia --project=. test/runtests.jl                      # about 30 s
+SMOKE=1 julia --project=. --threads=auto compute.jl     # all stages, small sizes, about 2 min
 ```
+The smoke run writes to `code/data/smoke/` and leaves the saved results alone.
 
-Running everything (including figure generation) may take on the order of a couple of hours depending on the compute power of the machine (9950X with 128 GB ram ~ 2 hours, 20 minutes).
+### 4) Run
+```bash
+julia --project=. --threads=auto compute.jl             # full results
+julia --project=. plot.jl                               # figures from the saved results
+julia --project=. --threads=auto replicates.jl          # replicated experiments, about 5 min
+```
+The submitted code took about 2 hours 20 minutes for the full pipeline on a 9950X with 128 GB of RAM. `compute.jl` moves the existing results to `code/data/old/<time>/` before it starts.
 
 ---
 
@@ -127,6 +134,9 @@ Running everything (including figure generation) may take on the order of a coup
 - Sections: `report/parts/*.tex`
 - Bibliography: `report/references.bib`
 - Compiled PDF: `report/report.pdf`
+- Corrections to the submitted version: `report/ERRATA.md`
+
+Build with pdfLaTeX (the class file does not work with XeLaTeX or LuaLaTeX), from `report/`: `latexmk -pdf report.tex`.
 
 ---
 
