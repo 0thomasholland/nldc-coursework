@@ -5,11 +5,6 @@ This repository contains Julia code and a LaTeX report on deterministic and stoc
 The report was submitted as coursework in April 2026. `main` holds a corrected version. The [`submitted`](https://github.com/0thomasholland/nldc-coursework/tree/submitted) branch holds the submitted report, and `report/ERRATA.md` lists the corrections.
 
 - Report PDF: `report/report.pdf`
-- Main Julia entry points: `code/compute.jl` (results), `code/plot.jl` (figures), `code/replicates.jl` (replicated experiments)
-- Reusable Julia modules: `code/src/`
-- Figures:
-  - publication-ready PDFs: `report/figures/`
-  - quick-look PNGs: `figures/`
 
 ---
 
@@ -40,96 +35,47 @@ For details, see `report/parts/{introduction,methods,results,discussion,conclusi
 
 ## Repository layout
 
+The code in `code/` is being rebuilt so that every result comes from many realisations. **The report has not caught up with it.** The report's results come from the previous code, at commit [`91d2fe9`](https://github.com/0thomasholland/nldc-coursework/tree/91d2fe9/code).
+
 ### `code/`
-Julia project environment and all computation.
 
-- `code/Project.toml`, `code/Manifest.toml`  
-  Pinned Julia environment.
-- `code/compute.jl`  
-  Runs the seven analysis stages and saves the results. It does not make figures.
-- `code/params.jl`  
-  Central parameters used across experiments.
-- `code/plot.jl`  
-  Makes the figures from the saved results.
-- `code/replicates.jl`  
-  Replicated forecast experiment and noise separation test.
-- `code/dimension_long.jl`  
-  Correlation dimension from long runs.
-- `code/test/runtests.jl`  
-  Tests.
-- `code/checks/`  
-  Scripts behind the sensitivity checks quoted in the corrected report. See its README.
-
-#### `code/src/`
-Reusable library code (model, diagnostics, assimilation, plotting utilities).
-
-- `code/src/system.jl`  
-  Model equations, Jacobian and integration.
-- `code/src/SpringSlider.jl`  
-  Module file: includes the other files and exports their functions.
-- `code/src/lyapunov.jl`  
-  Lyapunov exponent computation.
-- `code/src/dimension.jl`  
-  Attractor dimension estimation (e.g. correlation dimension).
-- `code/src/bayesian.jl`  
-  Grid-based Bayesian filtering + RTS smoothing + forecasting utilities.
-- `code/src/plots*.jl`  
-  Plotting helpers split by analysis type:
-  - `plots_deterministic.jl`
-  - `plots_sde.jl`
-  - `plots_assimilation.jl`
-  - `plots_forecast.jl`
-  - `plots.jl` (shared)
-
-#### `code/data/`
-Saved results. Apart from `replicates_*` and `dimension_long*`, they come from the submitted code and have not been regenerated with the current code, which seeds the SDE truths and uses independent noise on x₂ and x₃.
-
-#### `code/profiling/`
-Profiling artifacts / scripts (performance investigation).
+- `src/`: the `SpringSlider` package.
+  - `model.jl`: equations, Jacobian, parameters. Radiation damping is on by default (ν = 0.005, in the range used by Gualandi et al. 2023).
+  - `simulate.jl`: paths with and without noise, slip events, waiting times.
+  - `chaos.jl`: Lyapunov exponents, Kaplan–Yorke and correlation dimension.
+  - `particles.jl`, `ienkf.jl`, `grid.jl`: three filters with the same inputs and outputs: a particle filter (main method), an iterative ensemble Kalman filter, and a grid filter (a check on the particles where the density is wide enough for its cells).
+  - `scores.jl`: errors, spread, CRPS, ranks, bootstrap intervals.
+- `experiments/`: one script per question.
+  - `triggers.jl`: what triggers a large slip event?
+  - `noise_type.jl`: can observations of slip velocity show which variable the noise acts on?
+  - `filters.jl`: how well do the filters recover the state and forecast, and does it matter if their model leaves out the noise?
+- `checks/`: scripts behind the choices of stiffness, time step, number of particles and grid scheme.
+- `test/runtests.jl`: tests.
+- `results/`: full results. Short runs go to `results/smoke` and `results/trial`, which are not tracked.
 
 ### `ienkf/`
-Later work on an iterative ensemble Kalman filter. It is not part of the report.
+Archive of earlier work on an iterative ensemble Kalman filter. It is not part of the report, and `code/src/ienkf.jl` replaces it.
 
 ---
 
 ## Running the code
 
-### 1) Clone (Large File Support)
-This repository uses Git LFS for large artifacts (e.g. figures and datasets). Make sure Git LFS is installed before cloning.
-
-If you already cloned without LFS, run `git lfs pull` afterwards.
-
-### 2) Instantiate the Julia environment
-From `code/`:
+This repository uses Git LFS for figures and results. If you cloned without it, run `git lfs pull`. From `code/`:
 
 ```bash
-julia --project=. -e "using Pkg; Pkg.instantiate()"
+julia --project -e "using Pkg; Pkg.instantiate()"
+julia --project --threads=auto test/runtests.jl                    # under a minute
+julia --project --threads=auto experiments/triggers.jl smoke       # or trial, or full
 ```
 
-### 3) Check the installation
-```bash
-julia --project=. test/runtests.jl                      # about 30 s
-SMOKE=1 julia --project=. --threads=auto compute.jl     # all stages, small sizes, about 2 min
-```
-The smoke run writes to `code/data/smoke/` and leaves the saved results alone.
-
-### 4) Run
-```bash
-julia --project=. --threads=auto compute.jl             # full results
-julia --project=. plot.jl                               # figures from the saved results
-julia --project=. --threads=auto replicates.jl          # replicated experiments, several minutes
-julia --project=. --threads=auto dimension_long.jl      # correlation dimension, about a minute
-```
-The submitted code took about 2 hours 20 minutes for the full pipeline on a 9950X with 128 GB of RAM. `compute.jl` moves the existing results to `code/data/old/<time>/` before it starts.
+On a 12-core laptop a `smoke` run takes seconds and a `trial` run one to two minutes. The `full` runs have not been done. From the trials they should take about 5 minutes (`triggers`), 30 minutes (`filters`) and 3 to 4 hours (`noise_type`).
 
 ---
 
-## Outputs
+## Future work
 
-- `report/figures/*.pdf`  
-  Figures used by the LaTeX report.
-- `figures/*.png`  
-  Quick-look versions of figures for easy browsing.
+- **Four-variable model.** Gualandi et al. (2023) have a fourth variable, the pore pressure. The grid filter could not handle four dimensions, but the particle filter and the ensemble Kalman filter might.
+- **Smoother.** The previous code had one on the grid. The new code does not yet.
 
 ---
 
@@ -139,16 +85,10 @@ The submitted code took about 2 hours 20 minutes for the full pipeline on a 9950
 - Sections: `report/parts/*.tex`
 - Bibliography: `report/references.bib`
 - Compiled PDF: `report/report.pdf`
+- Figures: `report/figures/*.pdf`, with quick-look versions in `figures/*.png`
 - Corrections to the submitted version: `report/ERRATA.md`
 
 Build with pdfLaTeX (the class file does not work with XeLaTeX or LuaLaTeX), from `report/`: `latexmk -pdf report.tex`.
-
----
-
-## Notes and limitations
-
-- Grid-based Bayesian methods scale exponentially with state dimension; this approach is intentionally limited to low-dimensional systems.
-- Forecast horizons and calibration can be sensitive to grid resolution, observation cadence, stochastic realisations, and initial conditions; see the report discussion for suggested robustness extensions.
 
 ---
 
