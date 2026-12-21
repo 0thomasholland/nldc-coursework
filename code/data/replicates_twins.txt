@@ -1,0 +1,10 @@
+Median time (t.u., at most 600) for noise alone to separate a path from its noise-free twin
+120 random starts. Difference: x1 noise minus x2+x3 noise, paired, mean [95% CI]
+  ν = 0e+00, 0.1% of SD  : x1 600, x2 520, x3 600, x2+x3 409; difference +138 [103, 174]
+  ν = 0e+00, 0.3% of SD  : x1 368, x2 170, x3 338, x2+x3 166; difference +189 [148, 230]
+  ν = 0e+00, 1.0% of SD  : x1 135, x2  76, x3 103, x2+x3  73; difference +72 [55, 89]
+  ν = 0e+00, σ = 0.01    : x1 128, x2  58, x3  66, x2+x3  55; difference +84 [69, 100]
+  ν = 1e-03, 0.1% of SD  : x1 600, x2 600, x3 600, x2+x3 600; difference +0 [0, 0]
+  ν = 1e-03, 0.3% of SD  : x1 600, x2 600, x3 600, x2+x3 409; difference +200 [166, 235]
+  ν = 1e-03, 1.0% of SD  : x1 208, x2  98, x3 172, x2+x3  98; difference +131 [101, 163]
+  ν = 1e-03, σ = 0.01    : x1 205, x2  72, x3  73, x2+x3  62; difference +176 [149, 203]
