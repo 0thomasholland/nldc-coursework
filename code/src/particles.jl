@@ -48,26 +48,31 @@ function resample(xs, w, rng, n=length(xs))
 end
 
 """
-    ParticleFilter(n; kernel=0.1)
+    ParticleFilter(n; kernel=0.1, wide=8, spinup=20.0)
 
 Bootstrap particle filter (Gordon et al. 1993) with systematic resampling at every
 observation. A model without noise never separates copies of a particle, so for such models
 the resampled particles are spread by a kernel of relative width `kernel` that keeps their
 mean and covariance (Liu & West 2001).
+
+The first observations cut a broad prior down to a thin set, and that is where a filter loses
+the truth. So it runs `wide * n` particles until time `spinup`, then `n`.
 """
 struct ParticleFilter
     n::Int
     kernel::Float64
+    wide::Int
+    spinup::Float64
 end
-ParticleFilter(n; kernel=0.1) = ParticleFilter(n, kernel)
+ParticleFilter(n; kernel=0.1, wide=8, spinup=20.0) = ParticleFilter(n, kernel, wide, spinup)
 
 function assimilate(f::ParticleFilter, m, prior::Prior, y, Δt, σ_obs, rng)
-    xs = [rand(rng, prior) for _ in 1:f.n]
+    xs = [rand(rng, prior) for _ in 1:f.wide*f.n]
     out = Estimate(Vector{V3}[], Float64[], Float64[])
-    for yk in y
+    for (k, yk) in enumerate(y)
         propagate!(xs, m, Δt, rng)
         l, w = weigh([gauss_logpdf(yk - x[1], σ_obs^2) for x in xs])
-        xs = resample(xs, w, rng)
+        xs = resample(xs, w, rng, k * Δt < f.spinup ? length(xs) : f.n)
         noisefree(m) && smooth_kernel!(xs, f.kernel, rng)
         push!(out.samples, copy(xs)); push!(out.loglik, l); push!(out.info, 1 / sum(abs2, w))
     end

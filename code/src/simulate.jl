@@ -1,9 +1,8 @@
 # The time scale shrinks as e^{-x₁} during slip, so one fixed step is either wasteful between
 # events or too long during them. The step is set from the current state, before the noise is
 # drawn, so the increments stay unbiased.
-const STEP = 0.02
-const MAX_STEP = 0.02
-@inline step_size(x::V3, step) = min(MAX_STEP, step / (1 + exp(x[1])))
+const STEP = 0.05
+@inline step_size(x::V3, step) = step / (1 + exp(x[1]))
 
 """
     propagate(m, x, T, rng; step) -> V3
@@ -89,4 +88,22 @@ function slip_events(m::Slider, x::V3, T, rng; threshold=0.0, step=STEP)
         T - t < 1e-12 && break
     end
     return times, peaks, x
+end
+
+"""
+    next_event(m, x, T, rng; level=0.0) -> time
+
+Time until x₁ next rises through `level`, or `Inf` if that is after `T`. A state already above
+`level` has to drop 0.5 below it first.
+"""
+function next_event(m::Slider, x::V3, T, rng; level=0.0, step=STEP)
+    t, armed = 0.0, x[1] < level
+    while t < T
+        h = min(step_size(x, step), T - t)
+        x = propagate(m, x, h, rng; step=Inf)
+        t += h
+        armed && x[1] > level && return t
+        armed |= x[1] < level - 0.5
+    end
+    return Inf
 end
