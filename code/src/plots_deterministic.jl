@@ -184,3 +184,25 @@ function plot_theiler_sweep(windows, d2_vals, d2_se_vals;
     isnothing(outpath) || save_figure(fig, outpath)
     return fig
 end
+
+"""
+    plot_local_slope(ε, slope, se; fits, outpath=nothing) -> Figure
+
+Local slope of the correlation sum against ε, with standard errors. Each entry of `fits`
+is `(lo, hi, d₂, colour, label)` and is drawn as a shaded range with its fitted slope.
+"""
+function plot_local_slope(ε, slope, se; fits, outpath=nothing)
+    fig = Figure(; size=(PDF_HALF, round(Int, PDF_HALF * 560 / 800)), fontsize=FONT_SIZE)
+    ax = Axis(fig[1, 1]; xlabel="ε", ylabel="local slope of log C(ε)", xscale=log10,
+        title="Correlation dimension against scale")
+    for (lo, hi, d, colour, label) in fits
+        vspan!(ax, lo, hi; color=(colour, 0.12))
+        lines!(ax, [lo, hi], [d, d]; color=colour, linewidth=2, label)
+    end
+    ok = .!isnan.(slope)
+    errorbars!(ax, ε[ok], slope[ok], se[ok]; color=(:black, 0.6), whiskerwidth=5)
+    scatter!(ax, ε[ok], slope[ok]; color=:black, markersize=6, label="local slope (±1 SE)")
+    Legend(fig[2, 1], ax; orientation=:vertical, framevisible=true, tellwidth=false, tellheight=true)
+    isnothing(outpath) || save_figure(fig, outpath)
+    return fig
+end

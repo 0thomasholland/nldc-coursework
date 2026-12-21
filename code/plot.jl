@@ -87,6 +87,19 @@ function plot_section_1_deterministic()::Bool
         println("  Saved figE_autocorr, figE_theiler_sweep")
     end
 
+    long = joinpath(DATA_DIR, "dimension_long.jld2")
+    if isfile(long)
+        l = load(long)
+        old = (0.076, 0.532)       # range fitted by the submitted pipeline
+        in_old = findall(ε -> old[1] * 0.98 <= ε <= old[2] * 1.02, l["ε"])
+        d_old = dimension_fit(l["ε"], l["counts"], l["pairs"], in_old)
+        plot_local_slope(l["ε"], l["slope"], l["se"];
+            fits=[(l["fit"]..., l["d₂"], COLOR_ODE, "fit used here: d₂ = $(round(l["d₂"], digits=3))"),
+                (old..., d_old, COLOR_SDE, "submitted fit: d₂ = $(round(d_old, digits=3))")],
+            outpath=joinpath(FIGURES_DIR, "figE_local_slope.png"))
+        println("  Saved figE_local_slope")
+    end
+
     close(d)
     return true
 end
