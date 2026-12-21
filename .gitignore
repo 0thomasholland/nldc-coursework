@@ -47,5 +47,6 @@ ideas/**
 # Nix
 .direnv/
 
-# Short check runs of compute.jl
-code/data/smoke/
+# Short runs of the experiments
+code/results/smoke/
+code/results/trial/

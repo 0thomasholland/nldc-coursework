@@ -1,7 +1,7 @@
 # From code/:  julia --project --threads=auto test/runtests.jl     (about 30 s)
 
-using Test, SpringSlider, JLD2, LinearAlgebra, Random, Statistics, StaticArrays
-import SpringSlider: propagate, flow, noise_covariance, noisefree, half, cov3, ode_flow, diffuse!, sample_density
+using Test, SpringSlider, LinearAlgebra, Random, Statistics, StaticArrays
+import SpringSlider: propagate, flow, noise_covariance, noisefree, ienkf_cycle, half, cov3, ode_flow, diffuse!, sample_density
 
 const PERIODIC, CHAOTIC = Slider(κ′=0.83), Slider(κ′=0.795)
 
@@ -60,6 +60,9 @@ end
         @test maximum(peaks) - minimum(peaks) < 0.01          # one kind of event
         @test std(diff(t)) < 0.1
         @test length(peaks) in 9:11
+        t1 = next_event(PERIODIC, x, 100.0, Xoshiro(1))
+        @test 0 < t[1] - t1 < 10                               # crosses the level, then peaks
+        @test next_event(PERIODIC, x, 400.0, Xoshiro(1); level=3.0) == Inf
     end
 
     @testset "chaos" begin
@@ -98,15 +101,42 @@ end
         end
     end
 
+    @testset "IEnKF cycle, exact moments" for q in (0.0, 0.05)
+        # With an ensemble whose mean and covariance are exact, one cycle on a linear model
+        # must give the Kalman answer to rounding error.
+        rng = Xoshiro(1)
+        B = q * randn(rng, 3, 3)
+        m = Linear(SMatrix{3,3}(exp([-0.1 1.0 -0.9; -0.5 -0.1 0.0; 0.2 0.0 -0.3])), SMatrix{3,3}(B * B'))
+        x, P, R, n = V3(0.3, -0.2, 0.1), SMatrix{3,3}(Diagonal([0.16, 0.09, 0.04])), 0.05^2, 20
+        Z = randn(rng, 3, n)
+        Z .-= mean(Z; dims=2)
+        E = x .+ half(P) * inv(cholesky(Symmetric(Z * Z')).L) * Z .* sqrt(n - 1)
+        for y in (0.1, 0.4, -0.2)
+            E, l, _ = ienkf_cycle(IEnKF(n; tol=1e-10), m, E, y, 1.0, R, rng)
+            x, P = m.F * x, m.F * P * m.F' + m.Q
+            S = P[1, 1] + R
+            @test l ≈ -0.5 * ((y - x[1])^2 / S + log(2π * S)) atol = 1e-8
+            x, P = x + P[:, 1] * (y - x[1]) / S, P - P[:, 1] * P[1, :]' / S
+            @test vec(mean(E; dims=2)) ≈ x atol = 1e-8
+            @test cov(E') ≈ P atol = 1e-8
+        end
+    end
+
     @testset "grid" begin
-        # The submitted code's filter, at its own setting (ν = 0, 50³, ten substeps of 0.4)
-        D = load(joinpath(@__DIR__, "data", "submitted_filter.jld2"))
-        g, m = GridFilter(D["axes"]; substep=0.4), Slider(κ′=0.8544, ν=0.0)
-        z = Float64[]
-        x1 = D["x_true"][1, :]
-        assimilate(g, m, Prior(zero(V3), V3(1.5, 1.5, 1.5)), D["y_obs"], 4.0, 0.05, Xoshiro(1); n_samples=1,
-            on_posterior=p -> ((μ, s) = moments(p, g); push!(z, (x1[length(z)+1] - μ[1]) / s[1])))
-        @test z ≈ D["z_scores"] atol = 1e-4
+        # Through slip events: against particles, where noise keeps the density wide enough for
+        # the cells. The two methods share only the model.
+        m = Slider(κ′=0.83, σ=(0.08, 0.08, 0.08))
+        prior, rng = Prior(V3(0, -0.5, -0.5), V3(0.5, 0.3, 0.3)), Xoshiro(4)
+        path = simulate(m, V3(0.2, -0.4, -0.4), 15, 2.0, rng)[2:end]
+        y = observe(path, 0.4, rng)
+        G = assimilate(GridFilter(((-4.5, 6.5, 80), (-5.5, 2, 80), (-5.2, 1.5, 80)); substep=1.0), m, prior, y, 2.0, 0.4, rng; n_samples=20_000)
+        P = assimilate(ParticleFilter(40_000), m, prior, y, 2.0, 0.4, rng)
+        @test maximum(x[1] for x in path) > 1
+        @test minimum(G.info) > 0.999
+        @test sum(G.loglik) ≈ sum(P.loglik) atol = 0.3
+        for (a, b) in zip(G.samples, P.samples)
+            @test maximum(abs, (mean(a) - mean(b)) ./ std(b)) < 0.2     # 0.24, 0.17, 0.11 at 60³, 80³, 120³
+        end
         # Noise kernel: right variance, mass kept
         g = GridFilter(((-3, 6, 60), (-5, 1, 50), (-4.5, 0.5, 50)))
         p = density(g, Prior(V3(0, -1, -1), V3(0.6, 0.5, 0.5)))

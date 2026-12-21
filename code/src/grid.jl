@@ -1,14 +1,16 @@
 """
     GridFilter(axes; substep=1.0)
 
-Bayes filter that stores the density on a regular grid. A density moves with the flow Φ as
-p(x) = p₀(Φ⁻¹(x)) |det ∂Φ⁻¹/∂x|. The model does not depend on time, so the pre-image of each node
-and its Jacobian are computed once per `substep` and reused. Reading p₀ between nodes by
-linear interpolation spreads the density a little at every substep.
+Bayes filter that stores probability on a regular grid. In a prediction each node hands its
+probability to the eight nodes around the point the flow takes it to, in the proportions that
+keep the mean. This conserves probability, which reading the density backwards along the flow
+does not when a slip event squeezes it into a sheet thinner than a cell (`checks/transport.jl`).
+Its cost is a spread of up to half a cell per prediction. The model does not depend on time,
+so the image of a node is computed once, when the node first holds probability.
 
-Noise is added after each substep by a three-point kernel along each axis with the variance
-of the Wiener increment, which is exact in the second moment even when the noise is narrower
-than a cell.
+Noise is added every `substep` by a three-point kernel along each axis with the variance of the
+Wiener increment, which is exact in the second moment even when the noise is narrower than a
+cell. Without noise a prediction is a single step.
 """
 struct GridFilter
     axes::NTuple{3,LinRange{Float64,Int}}
@@ -19,72 +21,51 @@ GridFilter(axes; substep=1.0) = GridFilter(Tuple(LinRange(a...) for a in axes), 
 Base.size(g::GridFilter) = length.(g.axes)
 cell(g::GridFilter) = prod(step.(g.axes))
 node(g::GridFilter, I) = V3(g.axes[1][I[1]], g.axes[2][I[2]], g.axes[3][I[3]])
+substeps(g::GridFilter, m, Δt) = noisefree(m) ? 1 : ceil(Int, Δt / g.substep)
 
-"Pre-images of the nodes: lower corner of the cell (0 if off the grid), position in it, Jacobian."
+"""
+Where the flow over `T` takes each node: the lower corner of the cell (0 if off the grid, -1 if
+not computed yet) and the position in it. Filled by `deposit!`.
+"""
 struct FlowMap
+    T::Float64
     corner::Vector{Int32}
     position::Vector{SVector{3,Float32}}
-    jacobian::Vector{Float64}
+end
+flow_map(g::GridFilter, T) = FlowMap(T, fill(Int32(-1), prod(size(g))), fill(zero(SVector{3,Float32}), prod(size(g))))
+
+function image(g::GridFilter, m, x, T)
+    n = SVector(size(g))
+    q = (flow(m, x, T) - V3(first.(g.axes))) ./ V3(step.(g.axes))
+    all(q .>= 0) && all(q .<= n .- 1) || return Int32(0), zero(SVector{3,Float32})
+    c = min.(floor.(Int, q), n .- 2)
+    return Int32(1 + c[1] + n[1] * (c[2] + n[2] * c[3])), SVector{3,Float32}(q - c)
 end
 
-"Classical Runge–Kutta backwards in time, with ∫ tr J along the way. Returns NaN once |x| > 20."
-function backward(m::Slider, x::V3, T; step=STEP)
-    s, t = 0.0, 0.0
-    trace(x) = tr(jacobian(x, m))
-    while T - t > 1e-12
-        h = min(step_size(x, step), T - t)
-        a = drift(x, m)
-        x2 = x - h / 2 * a
-        b = drift(x2, m)
-        x3 = x - h / 2 * b
-        c = drift(x3, m)
-        x4 = x - h * c
-        s += h / 6 * (trace(x) + 2trace(x2) + 2trace(x3) + trace(x4))
-        x -= h / 6 * (a + 2b + 2c + drift(x4, m))
-        t += h
-        maximum(abs, x) < 20 || return x * NaN, 0.0
+# Nodes holding less than this share of the largest density are dropped.
+const NEGLIGIBLE = 1e-12
+
+"Move the density `p` into `q` and normalise it. Returns the probability that stayed on the grid."
+function deposit!(q, p, f::FlowMap, g::GridFilter, m)
+    floor_p, nodes = NEGLIGIBLE * maximum(p), CartesianIndices(p)
+    Threads.@threads :greedy for i in [i for i in eachindex(p) if p[i] > floor_p && f.corner[i] < 0]
+        f.corner[i], f.position[i] = image(g, m, node(g, nodes[i]), f.T)
     end
-    return x, exp(-s)
-end
-
-function flow_map(g::GridFilter, m, T)
-    n = size(g)
-    lo, h = V3(first.(g.axes)), V3(step.(g.axes))
-    L = prod(n)
-    f = FlowMap(zeros(Int32, L), Vector{SVector{3,Float32}}(undef, L), zeros(L))
-    nodes = CartesianIndices(n)
-    Threads.@threads :dynamic for i in 1:L
-        x, J = backward(m, node(g, nodes[i]), T)
-        q = (x - lo) ./ h
-        all(d -> 0 <= q[d] <= n[d] - 1, 1:3) || continue
-        c = min.(floor.(Int, q), SVector(n) .- 2)
-        f.corner[i] = 1 + c[1] + n[1] * (c[2] + n[2] * c[3])
-        f.position[i] = q - c
-        f.jacobian[i] = J
-    end
-    return f
-end
-
-"Move `p` into `q`. Returns the mass before normalising, 1 for a perfect step."
-function transport!(q, p, f::FlowMap, g::GridFilter)
-    n1, n2, _ = size(g)
-    s2, s3 = n1, n1 * n2
-    Threads.@threads for i in eachindex(q)
+    s2, s3 = size(p, 1), size(p, 1) * size(p, 2)
+    before = sum(p)
+    fill!(q, 0.0)
+    @inbounds for i in eachindex(p)
+        p[i] > floor_p || continue
         c = Int(f.corner[i])
-        if c == 0
-            q[i] = 0.0
-            continue
-        end
+        c == 0 && continue
         a, b, d = f.position[i]
-        @inbounds begin
-            p00 = p[c] * (1 - a) + p[c+1] * a
-            p10 = p[c+s2] * (1 - a) + p[c+s2+1] * a
-            p01 = p[c+s3] * (1 - a) + p[c+s3+1] * a
-            p11 = p[c+s3+s2] * (1 - a) + p[c+s3+s2+1] * a
+        for (k, wk) in ((0, 1 - d), (s3, d)), (j, wj) in ((0, 1 - b), (s2, b))
+            w = p[i] * wk * wj
+            q[c+j+k] += w * (1 - a)
+            q[c+j+k+1] += w * a
         end
-        q[i] = f.jacobian[i] * ((p00 * (1 - b) + p10 * b) * (1 - d) + (p01 * (1 - b) + p11 * b) * d)
     end
-    return normalise!(q, g)
+    return normalise!(q, g) / (before * cell(g))
 end
 
 function normalise!(p, g::GridFilter)
@@ -137,24 +118,20 @@ function sample_density(p, g::GridFilter, n, rng)
     return [node(g, nodes[min(searchsortedfirst(c, rand(rng) * c[end]), length(c))]) + h .* tent() for _ in 1:n]
 end
 
-function assimilate(g::GridFilter, m, prior::Prior, y, Δt, σ_obs, rng;
-    n_samples=2000, map=flow_map(g, m, Δt / ceil(Int, Δt / g.substep)), on_posterior=nothing)
-    n_sub = ceil(Int, Δt / g.substep)
+function assimilate(g::GridFilter, m, prior::Prior, y, Δt, σ_obs, rng; n_samples=2000,
+    map=flow_map(g, Δt / substeps(g, m, Δt)))
     p = density(g, prior)
     q = similar(p)
     out = Estimate(Vector{V3}[], Float64[], Float64[])
     for yk in y
         kept = 1.0
-        for _ in 1:n_sub
-            kept = min(kept, transport!(q, p, map, g))
+        for _ in 1:substeps(g, m, Δt)
+            kept *= deposit!(q, p, map, g, m)
             p, q = q, p
-            diffuse!(p, q, g, m.σ, Δt / n_sub)
+            diffuse!(p, q, g, m.σ, map.T)
         end
-        for (i, x1) in enumerate(g.axes[1])
-            p[i, :, :] .*= exp(gauss_logpdf(yk - x1, σ_obs^2))
-        end
+        p .*= exp.(gauss_logpdf.(yk .- g.axes[1], σ_obs^2))
         l = log(normalise!(p, g))
-        isnothing(on_posterior) || on_posterior(p)
         push!(out.samples, sample_density(p, g, n_samples, rng)); push!(out.loglik, l); push!(out.info, kept)
     end
     return out
