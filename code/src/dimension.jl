@@ -136,6 +136,63 @@ function correlation_dimension(traj, ε_vals; theiler=0, n_subsample=5000)
 end
 
 """
+    correlation_counts(segments, ε_vals; theiler, n_ref=2000) -> (counts, pairs)
+
+Count pairs closer than each ε between `n_ref` reference points and every point of
+several independent trajectories, which costs O(n_ref × n) and so allows long runs.
+`counts[k, a, b]` holds pairs within `ε_vals[k]` with the reference in segment `a` and
+the other point in `b`; `pairs[a, b]` is the number compared. Pairs in the same segment
+closer than `theiler` samples are skipped. `ε_vals` must be sorted.
+"""
+function correlation_counts(segments, ε_vals; theiler, n_ref=2000)
+    n_seg, n_ε = length(segments), length(ε_vals)
+    ε²_max = ε_vals[end]^2
+    refs = [(a, i) for a in 1:n_seg for i in round.(Int, LinRange(1, length(segments[a]), n_ref ÷ n_seg))]
+    found = zeros(Int, n_ε, n_seg, length(refs))
+    compared = zeros(Int, n_seg, length(refs))
+    Threads.@threads for r in eachindex(refs)
+        a, i = refs[r]
+        x = segments[a][i]
+        for b in 1:n_seg
+            @inbounds for j in eachindex(segments[b])
+                a == b && abs(i - j) < theiler && continue
+                compared[b, r] += 1
+                d² = sum(abs2, segments[b][j] - x)
+                d² < ε²_max && (found[searchsortedlast(ε_vals, sqrt(d²))+1, b, r] += 1)
+            end
+        end
+    end
+    counts, pairs = zeros(Int, n_ε, n_seg, n_seg), zeros(Int, n_seg, n_seg)
+    for (r, (a, _)) in enumerate(refs)
+        counts[:, a, :] .+= @view found[:, :, r]
+        pairs[a, :] .+= @view compared[:, r]
+    end
+    return cumsum(counts; dims=1), pairs
+end
+
+"""
+    dimension_fit(ε_vals, counts, pairs, range; keep) -> Float64
+
+Correlation dimension from a straight-line fit over the ε indices in `range`, using the
+segments in `keep`.
+"""
+function dimension_fit(ε_vals, counts, pairs, range; keep=axes(pairs, 1))
+    C = [sum(@view counts[k, keep, keep]) for k in range] ./ sum(@view pairs[keep, keep])
+    return _linfit_slope(log10.(ε_vals[range]), log10.(C))
+end
+
+"""
+    dimension_jackknife(ε_vals, counts, pairs, range) -> (d₂, standard error)
+
+As `dimension_fit`, with a standard error from leaving out one segment at a time.
+"""
+function dimension_jackknife(ε_vals, counts, pairs, range)
+    n = size(pairs, 1)
+    d = [dimension_fit(ε_vals, counts, pairs, range; keep=setdiff(1:n, a)) for a in 1:n]
+    return dimension_fit(ε_vals, counts, pairs, range), sqrt((n - 1) / n * sum(abs2, d .- mean(d)))
+end
+
+"""
     _find_scaling_region(logε, logC; min_C, max_C, min_points, r2_threshold, min_slope, k_frac,
                          flatness_threshold, α)
     -> (slope_region::UnitRange, local_slope::Vector)
@@ -158,6 +215,9 @@ R² ≥ r2_threshold and slope ≥ min_slope act as hard gates, not objectives.
 
 Excludes:
 - Small ε: C < min_C  (noise floor)
+           This also drops small scales that are well sampled. For this attractor
+           they are where the slope levels off, so the region found here gives
+           d₂ ≈ 1.5 instead of 1.9. Use `correlation_counts` for the estimate.
 - Large ε: C > max_C  (saturation + transition; keep this ≤ 0.20 to stay
            inside the genuine scaling regime)
 """

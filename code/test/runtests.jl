@@ -71,4 +71,22 @@ end
         @test r.z_scores_smooth ≈ B["z_scores_smooth_det"] atol = 1e-6
         @test r.min_mass > 0.1
     end
+
+    @testset "Correlation dimension on sets of known dimension" begin
+        rng = MersenneTwister(1)
+        ε = exp10.(range(-2.5, -1.0; length=16))
+        dim(make; theiler=1) = dimension_jackknife(ε, correlation_counts([make() for _ in 1:8], ε; theiler)..., 1:16)
+        d, _ = dim(() -> [SVector(rand(rng), 0.0, 0.0) for _ in 1:20_000])
+        @test d ≈ 1 atol = 0.06                           # edges lower it slightly
+        d, _ = dim(() -> [SVector(rand(rng), rand(rng), 0.0) for _ in 1:40_000])
+        @test d ≈ 2 atol = 0.08
+        function henon()                                  # Grassberger & Procaccia (1983): 1.21–1.25
+            u = SVector(0.1rand(rng), 0.1rand(rng), 0.0)
+            step(u) = SVector(1 - 1.4u[1]^2 + u[2], 0.3u[1], 0.0)
+            for _ in 1:100; u = step(u); end
+            return [u = step(u) for _ in 1:40_000]
+        end
+        d, _ = dim(henon; theiler=20)
+        @test 1.17 < d < 1.27
+    end
 end

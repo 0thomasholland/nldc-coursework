@@ -29,6 +29,7 @@ export
     theiler_window, theiler_window_efold,
     autocorr_zero, autocorr_efold,
     correlation_dimension, theiler_sweep, correlation_dimension_multi,
+    correlation_counts, dimension_fit, dimension_jackknife,
     # bayesian.jl
     make_grid, gaussian_prior, grid_volume, normalise_pdf!,
     FlowMap, build_flow_map, transport!,
@@ -42,7 +43,7 @@ export
     PDF_FULL, PDF_COL, PDF_HALF, PDF_THIRD,
     # plots.jl — figures
     plot_timeseries, plot_attractor, plot_lyapunov, plot_correlation_dim,
-    plot_autocorr, plot_theiler_sweep,
+    plot_autocorr, plot_theiler_sweep, plot_local_slope,
     plot_sde_ensemble, plot_sde_divergence_3d, plot_sde_spread, plot_recurrence_hist,
     plot_assimilation, plot_assimilation_lines,
     plot_assimilation_x123, plot_assimilation_lines_x123,
