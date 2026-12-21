@@ -13,6 +13,14 @@ What i am doing differently:
 
 # Work log
 
+## 2026-12-21
+- I went back over the submitted report after my lecturer's comment that the density propagation equations did not follow. The step through the delta function was wrong as written, although the code had the right formula. I rewrote the derivation.
+- I kept the submitted version on the `submitted` branch, moved the IEnKF work into `ienkf/` and removed the old JAX and PNG branches.
+- I fixed the code: each flow map is solved once, the probability lost off the grid is reported, SDE truths are seeded, and noise on x₂ and x₃ is independent. I added tests and a smoke mode. I have not re-run the full pipeline, so the saved results still come from the submitted code.
+- I corrected the figures, which had been showing the true state as observations.
+- I ran 120 replicated forecasts (`code/replicates.jl`). The type of noise made no detectable difference, so I withdrew the claim that slow-variable noise shortens forecasts more. Without the filter, noise on x₂ and x₃ does separate trajectories sooner.
+- I corrected the report and listed the changes in `report/ERRATA.md`.
+
 ## 2026-04-11
 - Fixed and enhanced plotting for event forecasts and data assimilation (e.g., converted to z-score error metrics).
 - Added progress bars to all compute stages for better tracking.
