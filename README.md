@@ -43,7 +43,7 @@ The code in `code/` is being rebuilt so that every result comes from many realis
   - `model.jl`: equations, Jacobian, parameters. Radiation damping is on by default (ν = 0.005, in the range used by Gualandi et al. 2023).
   - `simulate.jl`: paths with and without noise, slip events, waiting times.
   - `chaos.jl`: Lyapunov exponents, Kaplan–Yorke and correlation dimension.
-  - `particles.jl`, `ienkf.jl`, `grid.jl`: three filters with the same inputs and outputs: a particle filter (main method), an iterative ensemble Kalman filter, and a grid filter (a check on the particles where the density is wide enough for its cells).
+  - `particles.jl`, `ienkf.jl`, `grid.jl`: three filters with the same inputs and outputs: a particle filter (main method), an iterative ensemble Kalman filter, and a grid filter (used only to check the particles, where the density is wide enough for its cells).
   - `scores.jl`: errors, spread, CRPS, ranks, bootstrap intervals.
 - `experiments/`: one script per question.
   - `triggers.jl`: what triggers a large slip event?
@@ -68,7 +68,7 @@ julia --project --threads=auto test/runtests.jl                    # under a min
 julia --project --threads=auto experiments/triggers.jl smoke       # or trial, or full
 ```
 
-On a 12-core laptop a `smoke` run takes seconds and a `trial` run one to two minutes. The `full` runs have not been done. From the trials they should take about 5 minutes (`triggers`), 30 minutes (`filters`) and 3 to 4 hours (`noise_type`).
+On a 12-core laptop a `smoke` run, which covers every setting at a tiny size, takes under a minute, and a `trial` run one to two minutes. The `full` runs have not been done. From the trials they should take about 5 minutes (`triggers`), 30 minutes (`filters`) and 3 to 4 hours (`noise_type`).
 
 ---
 
