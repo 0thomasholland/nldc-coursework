@@ -15,7 +15,7 @@ The report as submitted is at commit `ef36a5b`. The `submitted` branch adds late
 - "Exact" filtering. The formula is exact. Its evaluation on the grid adds more spread than the stochastic forcing.
 - That the forecasts approach a Lyapunov limit. The Lyapunov time is a scale and not a limit, and the forecast horizons are set mainly by the grid.
 - That unobserved creep is the main limit on earthquake prediction.
-- Correlation dimension 1.507 as a property of the attractor. It depends on the fitting range, and the smallest resolved scales give about 1.9.
+- Correlation dimension 1.507 as a property of the attractor. It depends on the fitting range, and the smallest resolved scales give about 1.9, the value Becker (2000) also reported.
 
 ## Errors of description
 
