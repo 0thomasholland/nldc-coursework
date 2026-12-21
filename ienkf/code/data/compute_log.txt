@@ -1,0 +1,11 @@
+=== Unified Compute Pipeline ===
+
+Started: 2026-04-16 20:19:59
+Threads: 8
+
+[1/7] Deterministic analysis
+── Section 1: Deterministic Analysis ──
+  Parameters: β₁=1.0, β₂=0.84, ρ=0.048, κ=0.068587, v₀=1.0
+
+=== Compute failed ===
+Error: LoadError("/Users/thomasholland/Documents/nldc-coursework/code/compute_1_deterministic.jl", 11, UndefVarError(:u0, 0x0000000000009a53, Main))
