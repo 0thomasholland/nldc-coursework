@@ -48,7 +48,7 @@ The correlation dimension $d_2$ is also estimated using the Grassberger–Procac
 C(\varepsilon) = \frac{1}{N_w} \sum_{j - i \geq w} \Theta\!\left(\varepsilon - \|\mathbf{x}_i - \mathbf{x}_j\|\right),
 \end{equation}
 
-where $\Theta$ is the Heaviside function and $N_w$ is the number of pairs counted. Pairs separated by fewer than $w$ samples are excluded, following \citet{theilerSpuriousDimensionCorrelation1986}, to suppress spurious correlations between points that are close only because they are close in time. Two choices of $w$ are considered: the lag at which the normalised autocorrelation of $x_1$ first drops below $1/e$ (6.0 time units), and the lag at which it first crosses zero (9.2 time units). The zero crossing excludes more pairs and is the more conservative of the two, and we use it in the main text. Because the motion is nearly periodic, the autocorrelation rises again to 0.72 at 40 time units (Fig.~\ref{fig:autocorr}). The sensitivity of $d_2$ to longer windows is shown in Fig.~\ref{fig:theiler_sweep}. We then extract the correlation dimension as the scaling exponent
+where $\Theta$ is the Heaviside function and $N_w$ is the number of pairs counted. Pairs separated by fewer than $w$ samples are excluded, following \citet{theilerSpuriousDimensionCorrelation1986}, to suppress spurious correlations between points that are close only because they are close in time. Two choices of $w$ are considered: the lag at which the normalised autocorrelation of $x_1$ first drops below $1/e$ (6.0 time units), and the lag at which it first crosses zero (9.2 time units). The zero crossing excludes more pairs and is the more conservative of the two, and the submitted estimate used it. Because the motion is nearly periodic, the autocorrelation rises again to 0.72 at 40 time units (Fig.~\ref{fig:autocorr}). The sensitivity of $d_2$ to longer windows is shown in Fig.~\ref{fig:theiler_sweep}. We then extract the correlation dimension as the scaling exponent
 
 \begin{equation}
 d_2 = \frac{d \log C(\varepsilon)}{d \log \varepsilon},
@@ -58,7 +58,9 @@ estimated by linear regression over an automatically detected scaling region. Th
 \begin{equation}
 Q = \frac{\ell}{1 + \alpha\,\sigma_s}, \qquad \alpha = 10,
 \end{equation}
-where $\ell$ is the window length. This favours long, flat plateaux over curved transition regions, but the $C > 0.005$ limit also removes the smaller scales, so we report how $d_2$ varies with the fitting range. The estimate is repeated with the trajectory thinned to between 1\% and 100\% of its points; the values are given in the compute log.
+where $\ell$ is the window length. This favours long, flat plateaux over curved transition regions, but the $C > 0.005$ limit also removes the smaller scales, which turn out to be the ones where the slope is level. This procedure produced the submitted value and the Theiler sweep.
+
+The estimate reported here uses longer runs instead. We integrate 16 independent trajectories with a combined length of $4\times10^6$ time units, sampled every 1.0 time unit, and compare 2000 reference points with all others. Pairs from the same trajectory separated by less than 100 time units are excluded. This resolves $C(\varepsilon)$ down to $\varepsilon = 2\times10^{-4}$. We plot the local slope, choose by inspection the range over which it is level, and obtain standard errors by leaving out one trajectory at a time. The code recovers the known dimension of a line, a plane and the H\'enon map.
 
 
 \subsection{Stochastic implementation}
