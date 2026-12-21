@@ -1,7 +1,12 @@
 """
 Unified compute pipeline — all 7 stages in one Julia process.
 
-Usage:  julia --project --threads=auto compute.jl
+Usage:  julia --project --threads=auto compute.jl            full run (hours)
+        SMOKE=1 julia --project --threads=auto compute.jl    short check of every stage
+
+A full run first moves the existing results and log to data/old/<time>/. A smoke run
+uses tiny settings and writes to data/smoke/, so it leaves the results alone; its
+numbers mean nothing. Figures are made separately by plot.jl.
 
 Stages:
   1. Deterministic ODE analysis (Lyapunov spectrum, correlation dimension)
@@ -24,16 +29,17 @@ include("src/SpringSlider.jl")
 using .SpringSlider
 include("params.jl")
 
-const DATA_DIR = joinpath(@__DIR__, "data")
+const DATA_DIR = SMOKE ? joinpath(@__DIR__, "data", "smoke") : joinpath(@__DIR__, "data")
 mkpath(DATA_DIR)
 
-# Archive existing data files before recomputing
-let old_dir = joinpath(DATA_DIR, "old")
+# Archive existing results before recomputing, one folder per run so nothing is overwritten
+if !SMOKE
+    old_dir = joinpath(DATA_DIR, "old", Dates.format(Dates.now(), "yyyy-mm-dd_HHMMSS"))
     mkpath(old_dir)
     for f in readdir(DATA_DIR; join=true)
-        endswith(f, ".jld2") && mv(f, joinpath(old_dir, basename(f)); force=true)
+        (endswith(f, ".jld2") || basename(f) == "compute_log.txt") && mv(f, joinpath(old_dir, basename(f)))
     end
-    println("Archived existing .jld2 files to data/old/")
+    println("Moved existing results to $old_dir")
 end
 
 const _log_io = open(joinpath(DATA_DIR, "compute_log.txt"), "w")
@@ -109,14 +115,16 @@ slope_region_no, slope_region_tw = sr_multi[idx_no],  sr_multi[idx_tw]
 local_slope_no,  local_slope_tw  = ls_multi[idx_no],  ls_multi[idx_tw]
 tlog("  d₂ (full-data) = $(round(d₂_tw, digits=4)) (Theiler=$T_theiler), $(round(d₂_no, digits=4)) (no Theiler)")
 
-# SE estimates via separate theiler_sweep at n=5000 (logε_sweep is now per-theiler)
-d2_sweep, d2_se_sweep, logε_sweep, logC_sweep =
-    theiler_sweep(traj, ε_vals, theiler_sweep_vals; n_subsample=5000)
+# The sweep comes from the same full-data pass. A subsampled trajectory would not do:
+# the window counts samples, so subsampling by a factor s widens it by s.
+sweep_idx = [findfirst(==(T), all_theiler_vals) for T in theiler_sweep_vals]
+d2_sweep, logε_sweep, logC_sweep = d2_multi[sweep_idx], logε_multi[sweep_idx], logC_multi[sweep_idx]
 tlog("  Theiler sweep d₂: $(round.(d2_sweep, digits=4))")
 
 # Fraction-based N convergence (small-N runs only; n_full result comes from multi pass above)
 frac_vals = [0.01, 0.1, 0.2, 0.4, 0.5, 1.0]
 n_subsample_vals = unique(round.(Int, frac_vals .* n_full))
+# Note: this thins the trajectory rather than shortening it, so T_theiler spans more time at small N.
 tlog("  Fraction-based d₂ convergence (n_full=$n_full)...")
 d₂_by_N  = Float64[]
 time_by_N = Float64[]
@@ -139,7 +147,7 @@ jldsave(joinpath(DATA_DIR, "deterministic.jld2");
     slope_region_tw, slope_region_no,
     local_slope_tw, local_slope_no,
     d₂_by_N, n_subsample_vals, frac_vals, time_by_N,
-    theiler_sweep_vals, d2_sweep, d2_se_sweep, logε_sweep, logC_sweep)
+    theiler_sweep_vals, theiler_sweep_stride=1, d2_sweep, logε_sweep, logC_sweep)
 tlog("  Saved deterministic.jld2")
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -198,7 +206,7 @@ let local_t_last = NaN
         end
     end
 end
-tlog("  Deterministic: $(length(intervals_det)) events, mean interval = $(round(mean(intervals_det), digits=2))")
+tlog("  Deterministic: $(length(intervals_det)) intervals between events, mean interval = $(round(mean(intervals_det), digits=2))")
 
 for (label, ens, σ_vals_ens) in [("SDE(x₁)", ensemble_x1, SDE_SIGMA_VALS), ("SDE(x₂x₃)", ensemble_x1_x23, σ_VALS_X23)]
     parts = join(["σ=$(σ_vals_ens[iσ]): σ̄(x₁)=$(round(mean(filter(!isnan, std(ens[iσ], dims=2))), digits=3))" for iσ in eachindex(σ_vals_ens)], ",  ")
@@ -216,7 +224,7 @@ trajs_3d = []
 for i in 1:3
     rng_div = Random.MersenneTwister(RNG_SEED_SDE_DIVERGENCE_BASE + i)
     prob_div = SDEProblem(ode!, sde_diffusion!, u0_sde, tspan_div, p_div)
-    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false, rng=rng_div)
+    sol_div = solve(prob_div, EulerHeun(); dt=DT_SDE_FINE, saveat=0.1, verbose=false, rng=rng_div)
     push!(trajs_3d, Array(sol_div))
 end
 
@@ -225,7 +233,7 @@ trajs_3d_x23 = []
 for i in 1:3
     rng_div = Random.MersenneTwister(RNG_SEED_SDE_DIVERGENCE_BASE + 1000 + i)
     prob_div = SDEProblem(ode!, sde_diffusion_x23!, u0_sde, tspan_div, p_div_x23)
-    sol_div = solve(prob_div, EulerHeun(); dt=0.1, saveat=0.1, verbose=false, rng=rng_div)
+    sol_div = solve(prob_div, EulerHeun(); dt=DT_SDE_FINE, saveat=0.1, verbose=false, rng=rng_div)
     push!(trajs_3d_x23, Array(sol_div))
 end
 
@@ -330,10 +338,10 @@ t_end_sde_bayes = t_start_bayes + (N_OBS_BAYES + 1) * DT_OBS_BAYES + 1.0
 
 rng_sde_bayes = Random.MersenneTwister(RNG_SEED_BAYES_SDE)
 prob_sde_bayes = SDEProblem(ode!, sde_diffusion!, u0_sde_bayes,
-    (t_start_bayes, t_end_sde_bayes), p_sde_bayes;
-    noise_rate_prototype=zeros(3))
+    (t_start_bayes, t_end_sde_bayes), p_sde_bayes)
 sol_sde_bayes = solve(prob_sde_bayes, EulerHeun();
-    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false)
+    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false,
+    rng=Random.MersenneTwister(RNG_SEED_BAYES_SDE + RNG_TRUTH_OFFSET))
 
 x_sde_at_obs = Matrix{Float64}(undef, 3, N_OBS_BAYES)
 for (n, t_n) in enumerate(t_obs_bayes)
@@ -379,10 +387,10 @@ t_end_sde_x23_bayes = t_start_bayes + (N_OBS_BAYES + 1) * DT_OBS_BAYES + 1.0
 
 rng_sde_x23_bayes = Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23)
 prob_sde_x23_bayes = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_bayes,
-    (t_start_bayes, t_end_sde_x23_bayes), p_sde_x23_bayes;
-    noise_rate_prototype=zeros(3))
+    (t_start_bayes, t_end_sde_x23_bayes), p_sde_x23_bayes)
 sol_sde_x23_bayes = solve(prob_sde_x23_bayes, EulerHeun();
-    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false)
+    dt=DT_SDE_BAYES, saveat=DT_OBS_BAYES / 10, verbose=false,
+    rng=Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23 + RNG_TRUTH_OFFSET))
 
 x_sde_x23_at_obs = Matrix{Float64}(undef, 3, N_OBS_BAYES)
 for (n, t_n) in enumerate(t_obs_bayes)
@@ -421,6 +429,10 @@ jldsave(joinpath(DATA_DIR, "bayes_sde_x23.jld2");
     det_window_t, det_window_x1)
 tlog("  Saved bayes_sde_x23.jld2  (mean skill = $(round(mean(r_sde_x23.skill), digits=3)))")
 tlog("  Mean skill — det: $(round(mean(r_det.skill), digits=3)),  SDE(x₁): $(round(mean(r_sde.skill), digits=3)),  SDE(x₂x₃): $(round(mean(r_sde_x23.skill), digits=3))")
+tlog("  Filter z-score std:")
+for (label, r) in [("det", r_det), ("SDE(x₁)", r_sde), ("SDE(x₂x₃)", r_sde_x23)]
+    tlog("    $label: $(round(std(r.z_scores), digits=3))")
+end
 tlog("  Smoother z-score std (capped/uncapped):")
 for (label, r) in [("det", r_det), ("SDE(x₁)", r_sde), ("SDE(x₂x₃)", r_sde_x23)]
     std_cap = std(r.z_scores_smooth)
@@ -475,13 +487,20 @@ tlog("  Total observations: $n_obs_total (Δt = $DT_OBS_REGULAR)")
 
 traj_full_fc = x_det'
 x1n_fc, x2n_fc, x3n_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID, margin=GRID_MARGIN)
-x1f_fc, x2f_fc, x3f_fc, _ = make_grid(traj_full_fc; n_per_axis=N_GRID_COARSE, margin=GRID_MARGIN)
+x1f_fc, x2f_fc, x3f_fc = x1n_fc, x2n_fc, x3n_fc   # the forecast stays on the assimilation grid
 
 σ_climate = std(x_det[1, WARMUP_IDX:end])
 lyapunov_time = τ_L
 tlog("  σ_climate = $(round(σ_climate, digits=4)),  τ_L = $(round(lyapunov_time, digits=3))")
 
 results_fc = Dict{String,Any}()
+
+# Every prediction step has one of a few lengths, so each flow map is solved once.
+bounds_fc = (x1n_fc[1], x1n_fc[end], x2n_fc[1], x2n_fc[end], x3n_fc[1], x3n_fc[end])
+flow_maps_fc = Dict{Float64,FlowMap}()
+flow_map_fc(dt) = get!(flow_maps_fc, round(dt; digits=9)) do
+    build_flow_map(x1n_fc, x2n_fc, x3n_fc, p_det_fc, dt; abstol=ABSTOL_DA, reltol=RELTOL_DA)
+end
 
 for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x23)]
     tlog("\n  ── Case: $case_name truth ──")
@@ -497,8 +516,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         u0_sde_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_fc = Random.MersenneTwister(RNG_SEED_EVENT_FC)
         prob_sde_fc = SDEProblem(ode!, sde_diffusion!, u0_sde_fc,
-            (t_start_sim, T_forecast_end + 5.0), p_sde_fc;
-            noise_rate_prototype=zeros(3))
+            (t_start_sim, T_forecast_end + 5.0), p_sde_fc)
         sol_sde_fc = solve(prob_sde_fc, EulerHeun(); dt=DT_SDE_BAYES,
             saveat=DT_SAVE, verbose=false, rng=rng_sde_fc)
         tlog("    SDE solved: $(length(sol_sde_fc.t)) steps")
@@ -511,8 +529,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         u0_sde_x23_fc = x_det[:, nearest_idx(t_det, t_start_sim)]
         rng_sde_x23_fc = Random.MersenneTwister(RNG_SEED_BAYES_SDE_X23)
         prob_sde_x23_fc = SDEProblem(ode!, sde_diffusion_x23!, u0_sde_x23_fc,
-            (t_start_sim, T_forecast_end + 5.0), p_sde_x23_fc;
-            noise_rate_prototype=zeros(3))
+            (t_start_sim, T_forecast_end + 5.0), p_sde_x23_fc)
         sol_sde_x23_fc = solve(prob_sde_x23_fc, EulerHeun(); dt=DT_SDE_BAYES,
             saveat=DT_SAVE, verbose=false, rng=rng_sde_x23_fc)
         tlog("    SDE(x₂x₃) solved: $(length(sol_sde_x23_fc.t)) steps")
@@ -541,6 +558,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
     x1_true_assim_dense = Float64[]
     p_event_assim = Float64[]
     marg_x1_assim_dense = Vector{Vector{Float64}}()
+    step_mass_assim = Float64[]
 
     p_current_fc = copy(p_prior0_fc)
     p_pred_fc = similar(p_current_fc)
@@ -557,9 +575,10 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         dt_sub = Δt / nsub
 
         copy!(p_sub_fc, p_current_fc)
+        step_mass = Inf
         for s in 1:nsub
-            predict_step!(p_pred_fc, p_sub_fc, x1n_fc, x2n_fc, x3n_fc,
-                p_det_fc, dt_sub; abstol=ABSTOL_DA, reltol=RELTOL_DA)
+            mass = transport!(p_pred_fc, p_sub_fc, flow_map_fc(dt_sub), x1n_fc, x2n_fc, x3n_fc)
+            step_mass = min(step_mass, mass)
             t_sub = t_prev_fc + s * dt_sub
             μ_sub, σ²_sub = posterior_mean_var(p_pred_fc, x1n_fc, x2n_fc, x3n_fc)
             push!(t_assim_dense, t_sub)
@@ -572,9 +591,11 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             copy!(p_sub_fc, p_pred_fc)
         end
 
-        collapsed = maximum(p_pred_fc) < 1e-30
+        # Judge collapse on the mass before normalisation; afterwards it is always 1.
+        push!(step_mass_assim, step_mass)
+        collapsed = step_mass < MIN_STEP_MASS
         if collapsed
-            println(_log_io, "    WARNING: density collapsed at obs $n — reinitialising")
+            println(_log_io, "    WARNING: obs $n: only $(round(step_mass, sigdigits=2)) of the mass stayed on the grid, restarting from the prior")
             flush(_log_io)
             copy!(p_pred_fc, p_prior0_fc)
         end
@@ -596,7 +617,9 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
             (:collapsed, collapsed),
         ])
     end
-    tlog("    Assimilation complete.")
+    n_off_grid = count(x -> !SpringSlider.in_grid_bounds(x[1], x[2], x[3], bounds_fc), eachcol(x_true_obs_all))
+    tlog("    Assimilation complete. Truth off the grid at $n_off_grid of $n_obs_total observations; " *
+         "$(count(<(MIN_STEP_MASS), step_mass_assim)) restarts.")
 
     let dt_dense = length(t_assim_dense) > 1 ?
                    (t_assim_dense[end] - t_assim_dense[1]) / (length(t_assim_dense) - 1) : DT_SUB_MAX
@@ -605,17 +628,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
                           for n in eachindex(p_event_assim)]
     end
 
-    tlog("    Interpolating to forecast grid ($(N_GRID_COARSE)³)...")
-    itp_post = interpolate((x1n_fc, x2n_fc, x3n_fc), p_current_fc, Gridded(Linear()))
-    p_fc = Array{Float64}(undef, N_GRID_COARSE, N_GRID_COARSE, N_GRID_COARSE)
-    for k in 1:N_GRID_COARSE, j in 1:N_GRID_COARSE, i in 1:N_GRID_COARSE
-        c1 = clamp(x1f_fc[i], x1n_fc[1], x1n_fc[end])
-        c2 = clamp(x2f_fc[j], x2n_fc[1], x2n_fc[end])
-        c3 = clamp(x3f_fc[k], x3n_fc[1], x3n_fc[end])
-        p_fc[i, j, k] = max(itp_post(c1, c2, c3), 0.0)
-    end
-    total_fc = sum(p_fc) * step(x1f_fc) * step(x2f_fc) * step(x3f_fc)
-    total_fc > 0 && (p_fc ./= total_fc)
+    p_fc = copy(p_current_fc)
 
     tlog("    Free forecast phase...")
     T_start_fc = t_obs_all[end]
@@ -635,8 +648,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
 
     while t_fc_current < T_end_fc
         dt_step = min(DT_FORECAST_SUB, T_end_fc - t_fc_current)
-        predict_step!(p_fc_next, p_fc, x1f_fc, x2f_fc, x3f_fc,
-            p_det_fc, dt_step; abstol=ABSTOL_FC, reltol=RELTOL_FC)
+        transport!(p_fc_next, p_fc, flow_map_fc(dt_step), x1f_fc, x2f_fc, x3f_fc)
         t_fc_current += dt_step
         next!(prog_fc)
         push!(t_forecast, t_fc_current)
@@ -703,7 +715,7 @@ for (case_name, truth_mode) in [("ODE", :det), ("SDE", :sde), ("SDE_x23", :sde_x
         t_marg_assim=t_marg_assim, marg_x1_assim=marg_x1_assim_out,
         x1n_nodes=collect(x1n_fc),
         T_skill_horizon=T_skill_horizon, T_coverage=T_coverage,
-        y_obs_all=y_obs_all, x_true_obs_all=x_true_obs_all,
+        y_obs_all=y_obs_all, x_true_obs_all=x_true_obs_all, step_mass_assim=step_mass_assim,
     )
 end
 
@@ -713,6 +725,9 @@ sde_x23_fc = results_fc["SDE_x23"]
 
 jldsave(joinpath(DATA_DIR, "event_forecast.jld2");
     event_times, future_event_times, t_obs_all,
+    ode_y_obs=ode_fc.y_obs_all, sde_y_obs=sde_fc.y_obs_all, sde_x23_y_obs=sde_x23_fc.y_obs_all,
+    ode_step_mass=ode_fc.step_mass_assim, sde_step_mass=sde_fc.step_mass_assim,
+    sde_x23_step_mass=sde_x23_fc.step_mass_assim,
     σ_climate, lyapunov_time,
     x1_nodes=collect(x1n_fc), x2_nodes=collect(x2n_fc), x3_nodes=collect(x3n_fc),
     x1f_nodes=collect(x1f_fc), x2f_nodes=collect(x2f_fc), x3f_nodes=collect(x3f_fc),
@@ -766,7 +781,8 @@ Threads.@threads for idx in 1:N_KAPPA
     prob = ODEProblem(ode!, float.(u0), (0.0, T_BIF_END), p_bif)
     sol_bif = solve(prob, Vern9(); abstol=ABSTOL_DA, reltol=RELTOL_DA, saveat=DT_BIF_SAVE, verbose=false)
     post_idx = findfirst(sol_bif.t .>= T_BIF_TRANSIENT)
-    if isnothing(post_idx)
+    # A failed solve is a trajectory that blew up in finite time: no bounded attractor.
+    if isnothing(post_idx) || sol_bif.retcode != ReturnCode.Success
         maxima_by_kappa[idx] = Float64[]
     else
         x1_post = [u_bif[1] for u_bif in sol_bif.u[post_idx:end]]
@@ -774,7 +790,7 @@ Threads.@threads for idx in 1:N_KAPPA
     end
     next!(prog_bif)
 end
-tlog("  Sweep complete. κ′ values with ≥1 maximum: $(count(m -> !isempty(m), maxima_by_kappa))")
+tlog("  Sweep complete. κ′ values with a bounded solution: $(count(m -> !isempty(m), maxima_by_kappa)) of $N_KAPPA")
 
 jldsave(joinpath(DATA_DIR, "bifurcation.jld2");
     kappa_prime_vals=collect(kappa_prime_vals), maxima_by_kappa)
@@ -812,10 +828,10 @@ entropy_vals = Float64[H0]
 p_current_pr = copy(p_init_pred)
 p_next_pr = similar(p_current_pr)
 
+fm_pred = build_flow_map(x1n_pr, x2n_pr, x3n_pr, p, DT_STEP_PRED; abstol=ABSTOL_FC, reltol=RELTOL_FC)
 prog_pred = Progress(N_STEPS_PRED, 1, "  Push-forward: ")
 for step_pr in 1:N_STEPS_PRED
-    predict_step!(p_next_pr, p_current_pr, x1n_pr, x2n_pr, x3n_pr, p, DT_STEP_PRED;
-        abstol=ABSTOL_FC, reltol=RELTOL_FC)
+    transport!(p_next_pr, p_current_pr, fm_pred, x1n_pr, x2n_pr, x3n_pr)
     H_t = differential_entropy(p_next_pr, x1n_pr, x2n_pr, x3n_pr)
     push!(t_vals_pred, step_pr * DT_STEP_PRED)
     push!(entropy_vals, H_t)
@@ -830,7 +846,8 @@ tlog("  T★ = $(round(T_star, digits=1)),  τ_L = $(round(τ_L, digits=1))")
 
 n_fit = max(2, round(Int, 0.2 * N_STEPS_PRED))
 slope_fit = (entropy_vals[n_fit+1] - entropy_vals[1]) / t_vals_pred[n_fit+1]
-tlog("  Measured dH/dt (early) = $(round(slope_fit, digits=6))  vs  λ₁ = $(round(λ₁, digits=6))")
+# Without interpolation, dH/dt would be the mean trace of ∂f/∂x, i.e. Σλ < 0. Growth is numerical.
+tlog("  Measured dH/dt (early) = $(round(slope_fit, digits=6))  vs  Σλ = $(round(sum(λ_sorted), digits=6)) for exact transport")
 
 jldsave(joinpath(DATA_DIR, "predictability.jld2");
     t_vals=t_vals_pred, entropy_vals, λ₁, H_climate, H0, T_star, τ_L,
@@ -889,6 +906,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
     p_sub_is  = similar(p_current_is)
     p_post_is = similar(p_current_is)
 
+    fm_is = build_flow_map(x1n_is, x2n_is, x3n_is, p, dt_sub_is; abstol=ABSTOL_DA, reltol=RELTOL_DA)
     g_mean_x1 = Float64[]
     g_std_x1  = Float64[]
     g_skill   = Float64[]
@@ -896,13 +914,13 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
 
     for n in 1:N_OBS_IS
         copy!(p_sub_is, p_current_is)
+        step_mass = Inf
         for _ in 1:N_SUBSTEPS
-            predict_step!(p_pred_is, p_sub_is, x1n_is, x2n_is, x3n_is,
-                p, dt_sub_is; abstol=ABSTOL_DA, reltol=RELTOL_DA)
+            step_mass = min(step_mass, transport!(p_pred_is, p_sub_is, fm_is, x1n_is, x2n_is, x3n_is))
             copy!(p_sub_is, p_pred_is)
         end
 
-        if maximum(p_pred_is) < 1e-30
+        if step_mass < MIN_STEP_MASS
             tlog("    WARNING: grid density collapsed at obs $n")
             grid_ok = false
             break
@@ -922,7 +940,7 @@ for (idt, dt_obs) in enumerate(DT_OBS_VALUES)
         grid_spread[idt] = mean(g_std_x1)
         grid_zstd[idt]   = std(z_grid)
         grid_skill[idt]  = mean(g_skill)
-        tlog("    RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))")
+        tlog("    RMSE=$(round(grid_rmse[idt],digits=4))  spread=$(round(grid_spread[idt],digits=4))  z-std=$(round(grid_zstd[idt],digits=4))  mass score=$(round(grid_skill[idt],digits=4))")
     end
     next!(prog_is)
 end

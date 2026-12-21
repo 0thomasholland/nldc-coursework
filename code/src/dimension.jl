@@ -35,8 +35,8 @@ theiler_window(x, dt=0.1) = autocorr_zero(x)
     autocorr_efold(x; max_lag=nothing) -> Int
 
 Return the lag (in samples) at which the normalised autocorrelation of `x`
-first drops below 1/e.  A more conservative Theiler window than the
-zero-crossing; standard in embedding / dimension estimation literature.
+first drops below 1/e.  Here it comes before the zero crossing, so as a
+Theiler window it excludes fewer pairs and is the less conservative choice.
 """
 function autocorr_efold(x; max_lag=nothing)
     n = length(x)
@@ -287,7 +287,8 @@ single O(n²) pair-distance pass.  Pairs are binned simultaneously by (ε, Δt),
 so different temporal-exclusion thresholds are applied by cumulative-summing
 the per-interval histograms — avoiding redundant recomputation.
 
-`theiler_vals`: integer sample counts, need not be sorted.
+`theiler_vals`: integer sample counts, need not be sorted. They count samples of the
+trajectory after subsampling, so with n > n_subsample each spans more time.
 Returns the OLS slope and its standard error for each Theiler value.
 `logε_by_T` and `logC_by_T` are matched per-theiler axes (each may have different
 length due to different C > 0 masks).
