@@ -21,6 +21,11 @@ What i am doing differently:
 - I ran 120 replicated forecasts (`code/replicates.jl`). Noise weak enough to keep the truth on the grid is too weak to affect the forecast, so the experiment cannot compare noise types, and I withdrew the claim that slow-variable noise shortens forecasts more. Without the filter, noise on x₂ and x₃ does separate trajectories sooner.
 - I recomputed the correlation dimension from longer runs (`code/dimension_long.jl`). It is 1.893 ± 0.009. My 1.507 came from fitting over scales where the slope is not level.
 - I corrected the report and listed the changes in `report/ERRATA.md`.
+- I deleted the old code and started a rebuild in which every result comes from many realisations. Radiation damping is now ν = 0.005, in Gualandi's range. κ′ = 0.795 is chaotic and 0.83 is periodic.
+- I found that the submitted grid scheme loses the probability that goes through a slip event, because the density becomes thinner than a cell. The new one pushes probability forwards and conserves it. The old scheme still reproduces my submitted filter, in `code/checks/transport.jl`.
+- I added a particle filter and rewrote the IEnKF from Sakov et al. (2017). On a linear problem one IEnKF cycle matches the Kalman filter to rounding error.
+- My particle filter kept losing the truth until I started it from the model's own long-run states. An independent Gaussian start ignores that x₂ and x₃ have a correlation of 0.97.
+- I ran short trials of three experiments (triggers, noise type, filters). I have not done the full runs. The four-variable model with pore pressure is future work, and so far the new code has no smoother.
 
 ## 2026-04-11
 - Fixed and enhanced plotting for event forecasts and data assimilation (e.g., converted to z-score error metrics).
