@@ -12,12 +12,13 @@
 """Volume element dV = dx₁ × dx₂ × dx₃ for grid quadrature."""
 grid_volume(x1_nodes, x2_nodes, x3_nodes) = step(x1_nodes) * step(x2_nodes) * step(x3_nodes)
 
-"""Normalise a PDF in-place so ∑ p × dV = 1. No-op if total mass is zero."""
+"""Normalise a PDF in-place so ∑ p × dV = 1, and return the mass it had before.
+No-op if total mass is zero."""
 function normalise_pdf!(p, x1_nodes, x2_nodes, x3_nodes)
     dV = grid_volume(x1_nodes, x2_nodes, x3_nodes)
     total = sum(p) * dV
     total > 0 && (p ./= total)
-    return nothing
+    return total
 end
 
 """Grid axis bounds as (lo1, hi1, lo2, hi2, lo3, hi3)."""
@@ -91,97 +92,112 @@ end
 
 
 # ---------------------------------------------------------------------------
-# Augmented ODE for backward integration + log-Jacobian tracking
+# Transport of a density by the flow
 # ---------------------------------------------------------------------------
-# State: [x₁, x₂, x₃, logJ]
-# Forward: dx/dt = f(x),  d(logJ)/dt = tr(J(x))
-# Backward (negate f and logJ ODE):
-#   dx/dt = -f(x),  d(logJ)/dt = -tr(J(x))
-# After backward integration logJ = -∫ tr(Jf) dt, so the pushforward density is:
-#   p(x_t) = p_prev(x_0) * exp(logJ)   [= p_prev(x_0) / |det(DΦ)|]
+# Forward in time, with Φ the flow over dt:
+#   p(x) = p_prev(Φ⁻¹(x)) · |det ∂Φ⁻¹/∂x| = p_prev(Φ⁻¹(x)) · exp(logJ),
+#   logJ = -∫₀^dt tr(∂f/∂x) dτ along the backward trajectory from x, logJ(0) = 0.
+# Backward in time (reanalysis) the roles of Φ and Φ⁻¹ swap:
+#   p(x) = p_next(Φ(x)) · |det ∂Φ/∂x|,  logJ = +∫₀^dt tr(∂f/∂x) dτ.
+# The system is autonomous, so the pre-image, the interpolation weights and logJ
+# of each node depend only on the grid and dt. They are computed once.
 
-function _aug_backward!(du, u, p_sys, t)
-    x1, x2, x3 = u[1], u[2], u[3]
-    ex = exp(x1)            # slip velocity scale: V = V₀ eˣ¹
-    (; β₁, β₂, ρ, κ, v₀) = p_sys
-    spring = κ * (ex - v₀)
-    # Backward ODE: du[1:3] = -f(x)
-    du[1] = spring - ex * (x1 * (β₁ - 1) + x2 - x3) - ρ * ex * (β₂ * x1 + x3)
-    du[2] = spring
-    du[3] = ρ * ex * (β₂ * x1 + x3)
-    # d(logJ)/dt = -tr(J_forward) under backward integration
-    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
-    J33 = -ρ * ex
-    # J22 = ∂ẋ₂/∂x₂ = 0 in the quasistatic limit (ν=0): ẋ₂ = -κ(eˣ¹-v₀)
-    # depends only on x₁, so tr(J) = J₁₁ + J₃₃ exactly.
-    du[4] = -(J11 + J33)
-    return nothing
+"""
+    FlowMap
+
+Image of every grid node under the flow over a fixed time step: the lower corner
+of the cell it lands in (0 if it leaves the grid), its fractional position in that
+cell, and exp(logJ). Build with `build_flow_map`.
+"""
+struct FlowMap
+    corner::Vector{Int}
+    frac::Matrix{Float64}
+    jac::Vector{Float64}
+    dims::NTuple{3,Int}
 end
 
-function _aug_forward!(du, u, p_sys, t)
-    x1, x2, x3 = u[1], u[2], u[3]
-    ex = exp(x1)            # slip velocity scale: V = V₀ eˣ¹
-    (; β₁, β₂, ρ, κ, v₀) = p_sys
-    spring = κ * (ex - v₀)
-    # Forward ODE: du[1:3] = f(x)
-    du[1] = -spring + ex * (x1 * (β₁ - 1) + x2 - x3) + ρ * ex * (β₂ * x1 + x3)
-    du[2] = -spring
-    du[3] = -ρ * ex * (β₂ * x1 + x3)
-    # d(logJ)/dt = tr(J_forward) under forward integration
-    J11 = ex * (-κ + (1 + x1) * (β₁ - 1) + x2 - x3 + ρ * β₂ * (1 + x1) + ρ * x3)
-    J33 = -ρ * ex
-    du[4] = J11 + J33
-    return nothing
+"""
+    build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, dt;
+                   direction=:backward, abstol=1e-8, reltol=1e-8) -> FlowMap
+
+Integrate every node by `dt` (one ODE solve per node). `direction=:backward` gives
+pre-images, used to predict; `:forward` gives images, used by the smoother and by
+`reanalysis`. The augmented ODEs are the quasistatic ones, so `p_sys.ν` must be 0.
+"""
+function build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, dt;
+    direction=:backward, abstol=1e-8, reltol=1e-8)
+    iszero(p_sys.ν) || throw(ArgumentError("the density transport ODEs assume ν = 0"))
+    rhs = direction === :backward ? aug_backward_static :
+          direction === :forward ? aug_forward_static :
+          throw(ArgumentError("direction must be :backward or :forward"))
+    nodes = (x1_nodes, x2_nodes, x3_nodes)
+    n1, n2, n3 = dims = length.(nodes)
+    bounds = grid_bounds(nodes...)
+    lo, h = first.(nodes), step.(nodes)
+    n_total = prod(dims)
+    corner, frac, jac = zeros(Int, n_total), zeros(3, n_total), zeros(n_total)
+    prob_template = ODEProblem(rhs, SVector(0.0, 0.0, 0.0, 0.0), (0.0, dt), p_sys)
+
+    Threads.@threads for idx in 1:n_total
+        i, j, k = flat_to_ijk(idx, n1, n2)
+        u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
+        sol = solve(remake(prob_template; u0), Vern9(); abstol, reltol,
+            save_everystep=false, verbose=false)
+        u = sol.u[end]
+        # A failed solve is a trajectory that blew up: treat it as off the grid.
+        (sol.retcode == ReturnCode.Success && in_grid_bounds(u[1], u[2], u[3], bounds)) || continue
+        pos = ntuple(d -> (u[d] - lo[d]) / h[d], 3)
+        c = ntuple(d -> clamp(floor(Int, pos[d]), 0, dims[d] - 2), 3)
+        corner[idx] = 1 + c[1] + n1 * (c[2] + n2 * c[3])
+        for d in 1:3
+            frac[d, idx] = pos[d] - c[d]
+        end
+        jac[idx] = exp(clamp(u[4], -30.0, 30.0))  # the clamp only guards against overflow
+    end
+    return FlowMap(corner, frac, jac, dims)
+end
+
+"""Trilinear interpolation of `p` at the stored image of node `idx`."""
+@inline function interpolate_at(p, fm::FlowMap, idx)
+    n1, n2, _ = fm.dims
+    c = fm.corner[idx]
+    a, b, g = fm.frac[1, idx], fm.frac[2, idx], fm.frac[3, idx]
+    s2, s3 = n1, n1 * n2
+    @inbounds begin
+        p00 = p[c] * (1 - a) + p[c+1] * a
+        p10 = p[c+s2] * (1 - a) + p[c+s2+1] * a
+        p01 = p[c+s3] * (1 - a) + p[c+s3+1] * a
+        p11 = p[c+s3+s2] * (1 - a) + p[c+s3+s2+1] * a
+    end
+    return (p00 * (1 - b) + p10 * b) * (1 - g) + (p01 * (1 - b) + p11 * b) * g
+end
+
+"""
+    transport!(p_new, p_prev, fm, x1_nodes, x2_nodes, x3_nodes) -> Float64
+
+Move the density `p_prev` through the flow map `fm` and normalise it. Returns the
+mass on the grid before normalisation. It is 1 for a perfect step. A value far from
+1 means that mass left the grid or that the density is not resolved, and normalising
+hides that, so callers should check it.
+"""
+function transport!(p_new, p_prev, fm::FlowMap, x1_nodes, x2_nodes, x3_nodes)
+    Threads.@threads for idx in eachindex(p_new)
+        p_new[idx] = fm.corner[idx] == 0 ? 0.0 : interpolate_at(p_prev, fm, idx) * fm.jac[idx]
+    end
+    return normalise_pdf!(p_new, x1_nodes, x2_nodes, x3_nodes)
 end
 
 """
     predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_obs;
-                  abstol=1e-8, reltol=1e-8)
+                  abstol=1e-8, reltol=1e-8) -> Float64
 
-Prediction step: push the PDF `p_prev` forward by `dt_obs` using backward
-ODE integration with Jacobian-determinant tracking.
-
-For each grid point x_t (at the new time):
-  1. Integrate backward by dt_obs → obtain pre-image x_0 and logJ
-  2. p_new[x_t] = interpolate(p_prev, x_0) * exp(-logJ)
-
-Mutates `p_new` in place. Uses `Threads.@threads` for parallelism.
+Push the PDF `p_prev` forward by `dt_obs`; returns the mass before normalisation.
+For repeated steps of the same length, build the flow map once and call `transport!`.
 """
 function predict_step!(p_new, p_prev, x1_nodes, x2_nodes, x3_nodes,
     p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
-    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-
-    # Gridded(Linear()) wraps p_prev without prefiltering — no extra allocation
-    itp = interpolate((x1_nodes, x2_nodes, x3_nodes), p_prev, Gridded(Linear()))
-    bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
-
-    u0_template = SVector(0.0, 0.0, 0.0, 0.0)
-    prob_template = ODEProblem(aug_backward_static, u0_template, (0.0, dt_obs), p_sys)
-
-    n_total = n1 * n2 * n3
-    Threads.@threads for idx in 1:n_total
-        i, j, k = flat_to_ijk(idx, n1, n2)
-
-        u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
-        prob = remake(prob_template; u0=u0)
-        sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false,
-            verbose=false)
-        u_end = sol.u[end]
-        x0_1, x0_2, x0_3 = u_end[1], u_end[2], u_end[3]
-        logJ = u_end[4]
-
-        if !in_grid_bounds(x0_1, x0_2, x0_3, bounds)
-            p_new[i, j, k] = 0.0
-        else
-            # Clamp logJ to [-30, 30] to prevent exp() overflow/underflow
-            logJ_safe = clamp(logJ, -30.0, 30.0)
-            p_new[i, j, k] = itp(x0_1, x0_2, x0_3) * exp(logJ_safe)
-        end
-    end
-
-    p_new .= max.(p_new, 0.0)  # clip interpolation artefacts near zero
-    normalise_pdf!(p_new, x1_nodes, x2_nodes, x3_nodes)
-    return nothing
+    fm = build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, dt_obs; abstol, reltol)
+    return transport!(p_new, p_prev, fm, x1_nodes, x2_nodes, x3_nodes)
 end
 
 """
@@ -210,72 +226,52 @@ end
                n_steps=10, abstol=1e-8, reltol=1e-8)
     -> Array{Float64, 3}
 
-Push the final posterior `p_final` backward by total time `T_back` to obtain
-the posterior at the initial time.
+Pull the final posterior `p_final` back by total time `T_back` to the initial time,
+in `n_steps` sub-steps.
 
-Uses `n_steps` sub-steps of `T_back/n_steps` each to avoid large single-step
-backward integrations, which cause pre-images to leave the grid and produce
-spiky artefacts in the reanalysis density.
+Volumes contract forwards in time, so they expand backwards, and errors along the
+contracting direction grow at about 0.08 per time unit. Over many time units the
+result is dominated by the grid. The RTS smoother is the better-behaved route.
 """
 function reanalysis(p_final, x1_nodes, x2_nodes, x3_nodes, p_sys, T_back;
     n_steps=10, abstol=1e-8, reltol=1e-8)
-    dt_step = T_back / n_steps
+    fm = build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, T_back / n_steps;
+        direction=:forward, abstol, reltol)
     p_current = copy(p_final)
     p_tmp = similar(p_current)
     for _ in 1:n_steps
-        predict_step!(p_tmp, p_current, x1_nodes, x2_nodes, x3_nodes,
-            p_sys, dt_step; abstol, reltol)
+        transport!(p_tmp, p_current, fm, x1_nodes, x2_nodes, x3_nodes)
         copy!(p_current, p_tmp)
     end
     return p_current
 end
 
 """
-    smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_nodes, x3_nodes,
-                 p_sys, dt_obs; abstol=1e-8, reltol=1e-8)
+    smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, fm_forward,
+                     x1_nodes, x2_nodes, x3_nodes; max_ratio=100.0)
 
-Smoothing step using the exact forward-backward (RTS) formula on the grid:
-  p_s_prev(x_t) = p_f_prev(x_t) * p_s_next(f(x_t)) / p_p_next(f(x_t))
+One backward step of the forward-backward (RTS) recursion on the grid:
+  p_s_prev(x) = p_f_prev(x) * p_s_next(Φ(x)) / p_p_next(Φ(x))
 
 Where:
   - `p_f_prev` is the filter posterior at time `t`
   - `p_p_next` is the filter prediction at time `t+1`
   - `p_s_next` is the smoother posterior at time `t+1`
-  - `f(x_t)` is the forward dynamics mapping by `dt_obs`
+  - `fm_forward` is the forward flow map Φ over one step
 """
-function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, x1_nodes, x2_nodes, x3_nodes,
-    p_sys, dt_obs; abstol=1e-8, reltol=1e-8, max_ratio=100.0)
-    n1, n2, n3 = length(x1_nodes), length(x2_nodes), length(x3_nodes)
-
-    itp_s = interpolate((x1_nodes, x2_nodes, x3_nodes), p_s_next, Gridded(Linear()))
-    itp_p = interpolate((x1_nodes, x2_nodes, x3_nodes), p_p_next, Gridded(Linear()))
-    bounds = grid_bounds(x1_nodes, x2_nodes, x3_nodes)
-
-    u0_template = SVector(0.0, 0.0, 0.0, 0.0)
-    prob_template = ODEProblem(aug_forward_static, u0_template, (0.0, dt_obs), p_sys)
-
-    n_total = n1 * n2 * n3
-    Threads.@threads for idx in 1:n_total
-        i, j, k = flat_to_ijk(idx, n1, n2)
-
-        u0 = SVector(x1_nodes[i], x2_nodes[j], x3_nodes[k], 0.0)
-        prob = remake(prob_template; u0=u0)
-        sol = solve(prob, Vern9(); abstol, reltol, save_everystep=false, verbose=false)
-        u_end = sol.u[end]
-        xn1, xn2, xn3 = u_end[1], u_end[2], u_end[3]
-
-        if !in_grid_bounds(xn1, xn2, xn3, bounds)
-            p_s_prev[i, j, k] = 0.0
+function smooth_step_rts!(p_s_prev, p_f_prev, p_p_next, p_s_next, fm::FlowMap,
+    x1_nodes, x2_nodes, x3_nodes; max_ratio=100.0)
+    Threads.@threads for idx in eachindex(p_s_prev)
+        if fm.corner[idx] == 0
+            p_s_prev[idx] = 0.0
         else
-            val_s = itp_s(xn1, xn2, xn3)
-            val_p = itp_p(xn1, xn2, xn3)
+            val_s = interpolate_at(p_s_next, fm, idx)
+            val_p = interpolate_at(p_p_next, fm, idx)
             # Cap ratio to prevent smoother blowup under model-truth mismatch
             ratio = (val_p > 1e-12) ? min(val_s / val_p, max_ratio) : 0.0
-            p_s_prev[i, j, k] = p_f_prev[i, j, k] * ratio
+            p_s_prev[idx] = p_f_prev[idx] * ratio
         end
     end
-
-    p_s_prev .= max.(p_s_prev, 0.0)
     normalise_pdf!(p_s_prev, x1_nodes, x2_nodes, x3_nodes)
     return nothing
 end
@@ -291,6 +287,8 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     n_steps = length(p_p_history)
     p_s_current = copy(p_f_history[end])
     p_s_prev = similar(p_s_current)
+    fm = build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step;
+        direction=:forward, abstol, reltol)
 
     marginals_x1 = Vector{Vector{Float64}}(undef, n_steps + 1)
     marginals_x2 = Vector{Vector{Float64}}(undef, n_steps + 1)
@@ -306,7 +304,7 @@ function smoother_history(p_f_history, p_p_history, x1_nodes, x2_nodes, x3_nodes
     end
 
     for i in n_steps:-1:1
-        smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, x1_nodes, x2_nodes, x3_nodes, p_sys, dt_step; abstol, reltol, max_ratio)
+        smooth_step_rts!(p_s_prev, p_f_history[i], p_p_history[i], p_s_current, fm, x1_nodes, x2_nodes, x3_nodes; max_ratio)
         copy!(p_s_current, p_s_prev)
         marginals_x1[i] = marginal_x1(p_s_current, x1_nodes, x2_nodes, x3_nodes)
         marginals_x2[i] = marginal_x2(p_s_current, x1_nodes, x2_nodes, x3_nodes)
@@ -489,8 +487,9 @@ end
     -> Float64  (0 to 1)
 
 Return the fraction of total probability mass in grid cells with PDF value
-below that at the nearest grid point to `x_true`. A value > 0.5 means the
-true state is in the high-density (top-50%) region of the posterior.
+below that at the nearest grid point to `x_true`. For a calibrated posterior this is
+uniform on [0, 1] with mean 0.5, so it measures calibration, not accuracy. In 3D the
+1σ contour of a Gaussian is at 0.80.
 """
 function true_state_quantile(p, x1_nodes, x2_nodes, x3_nodes, x_true)
     dx1, dx2, dx3 = step(x1_nodes), step(x2_nodes), step(x3_nodes)
@@ -597,14 +596,16 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
 
     # ── Predict–analyse loop ──────────────────────────────────────────────
     dense_idx = 1
+    fm_sub = build_flow_map(x1_nodes, x2_nodes, x3_nodes, p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+    min_mass = Inf   # smallest mass left on the grid by any prediction step
     prog_assim = Progress(N_OBS, 1, "    Assimilating: ")
     for n in 1:N_OBS
         t_n_start = n == 1 ? t_start : t_obs[n-1]
         copy!(p_sub, p_current)
 
         for s in 1:n_substeps
-            predict_step!(p_pred, p_sub, x1_nodes, x2_nodes, x3_nodes,
-                p_sys, DT_SUB; abstol=1e-8, reltol=1e-8)
+            mass = transport!(p_pred, p_sub, fm_sub, x1_nodes, x2_nodes, x3_nodes)
+            min_mass = min(min_mass, mass)
             dense_idx += 1
             t_sub = t_n_start + s * DT_SUB
             marg   = marginal_x1(p_pred, x1_nodes, x2_nodes, x3_nodes)
@@ -658,6 +659,8 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         ])
     end
 
+    log_fn("    Smallest mass kept by a prediction step: $(round(min_mass, sigdigits=3))")
+
     # ── Reanalysis ────────────────────────────────────────────────────────
     T_back = N_OBS * DT_OBS
     log_fn("    Reanalysis (T_back=$T_back)...")
@@ -701,7 +704,7 @@ function run_assimilation(t_obs, y_obs, x_true_obs, t_start,
         prior_marg_hist=prior_marg_hist, post_marg_hist=post_marg_hist,
         prior_mean_hist=prior_mean_hist, prior_var_hist=prior_var_hist,
         post_mean_hist=post_mean_hist, post_var_hist=post_var_hist,
-        skill=skill, kl_hist=kl_hist,
+        skill=skill, kl_hist=kl_hist, min_mass=min_mass,
         marg_prior0=marg_prior0, marg_reana=marg_reana,
         z_scores=z_scores, z_scores_prior=z_scores_prior,
         z_scores_smooth=z_scores_smooth,

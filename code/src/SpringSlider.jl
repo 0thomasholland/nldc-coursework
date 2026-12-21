@@ -31,6 +31,7 @@ export
     correlation_dimension, theiler_sweep, correlation_dimension_multi,
     # bayesian.jl
     make_grid, gaussian_prior, grid_volume, normalise_pdf!,
+    FlowMap, build_flow_map, transport!,
     predict_step!, analysis_step!, reanalysis,
     smooth_step_rts!, smoother_history,
     marginal_x1, marginal_x2, marginal_x3,
