@@ -1,5 +1,5 @@
 
-\begin{figure*}[t]
+\begin{figure*}
   \centering
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
@@ -10,18 +10,18 @@
   \begin{subfigure}[b]{0.48\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig3_sde_ensemble_x23.pdf}
- \caption{Same as (a) but with additive noise on the slow variables $(x_2, x_3)$ at identical amplitudes. Mean spread $\bar{\sigma}(x_1) = 0.85,\, 0.90,\, 0.94$ — substantially larger than the $x_1$-noise case, showing that slow-variable perturbations project efficiently onto slip velocity.}
+ \caption{Same as (a) but with independent additive noise on $x_2$ and $x_3$ at identical amplitudes. Mean spread $\bar{\sigma}(x_1) = 0.85,\, 0.90,\, 0.94$.}
  \label{fig:sdex23_ensemble_sub}
   \end{subfigure}\\
   \hfill
   \begin{subfigure}[b]{0.55\textwidth}
  \centering
  \includegraphics[width=\linewidth]{figures/fig3c_divergence_3d.pdf}
- \caption{Three individual SDE realisations ($\sigma = 10^{-2}$ on $x_1$, coloured) launched from identical initial conditions in $(x_1, x_2, x_3)$ phase space, alongside the deterministic reference (black). Trajectories diverge within one inter-event cycle ($\approx 80$ time units), illustrating how noise amplifies the underlying chaotic instability ($\tau_L \approx 216$ time units).}
+ \caption{Three individual SDE realisations ($\sigma = 10^{-2}$ on $x_1$, coloured) launched from identical initial conditions in $(x_1, x_2, x_3)$ phase space, alongside the deterministic reference (black). The reference uses $\nu = 0$ and the coloured trajectories $\nu = 10^{-3}$, so they would separate even without noise.}
  \label{fig:sde_ensemble_3d}
   \end{subfigure}
   \hfill\null
-  \caption{Stochastic ensemble behaviour of the spring-slider SDE ($N = 200$ members). \textit{Top left/right:} $x_1$ spread under noise on $x_1$ vs.\ noise on $(x_2, x_3)$ at $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$; slow-variable noise produces greater spread at all amplitudes. \textit{Bottom:} phase-space divergence of three individual realisations ($\sigma = 10^{-2}$, $x_1$ noise) from a shared initial condition, demonstrating chaotic amplification of stochastic perturbations.}
+  \caption{Stochastic ensemble behaviour of the spring-slider SDE ($N = 200$ members). \textit{Top left/right:} $x_1$ spread under noise on $x_1$ vs.\ noise on $(x_2, x_3)$ at $\sigma \in \{5\times10^{-3}, 10^{-2}, 2\times10^{-2}\}$; the spread on the attractor itself is 0.98. \textit{Bottom:} three realisations ($\sigma = 10^{-2}$, $x_1$ noise) from a shared initial condition.}
   \label{fig:sde_group}
 \end{figure*}
 
@@ -29,37 +29,61 @@
 \subsection{Deterministic system characterisation}
 \label{sec:results_det}
 
-The deterministic spring-slider system, shown in Figure~\ref{fig:deterministic_group}, exhibits a positive leading Lyapunov exponent $\lambda_1 = +4.62 \times 10^{-3}$, a near-zero second exponent $\lambda_2 \approx 0$ ($-1.0 \times 10^{-5}$), and a negative third exponent $\lambda_3 = -0.081$, yielding a Lyapunov time of $\tau_L \approx 216$ time units. This confirms that the system is chaotic, albeit with relatively mild instability compared to more strongly chaotic systems.
+The deterministic spring-slider system, shown in Figure~\ref{fig:deterministic_group}, has a positive leading Lyapunov exponent $\lambda_1 = (4.6 \pm 0.2) \times 10^{-3}$, a second exponent consistent with zero, and a third exponent $\lambda_3 = -0.081$. The Lyapunov time is $\tau_L = 216 \pm 10$ time units. The uncertainty is the sampling error of a run of this length; other initial conditions give values between 200 and 226. The system is therefore chaotic at $\nu = 0$, with an instability that is weak compared with the cycle length of 80 time units.
 
-The attractor geometry is characterised by a Kaplan--Yorke dimension of $D_{\rm KY} = 2.057$, indicating that the attractor is confined to a near-2D subspace within the 3D state space. The correlation dimension, estimated via the Grassberger--Procaccia method with a Theiler window of 92 steps (the first zero-crossing of the $x_1$ autocorrelation), is $d_2 = 1.507$, which is consistent with the theoretical requirement that $d_2 \leq D_{\rm KY}$ for strange attractors.
+The Kaplan--Yorke dimension is $D_{\rm KY} = 2.057 \pm 0.003$, so the attractor is close to a surface in the three-dimensional state space. The correlation dimension is less well determined. The automatic procedure gives $d_2 = 1.507$ for $\varepsilon \in [0.076, 0.53]$, but the local slope never settles to a constant. The same correlation sum gives $1.88$ for $\varepsilon \in [0.005, 0.013]$, $1.72$ for $[0.018, 0.09]$ and $1.27$ for $[0.45, 1.3]$. The $C > 0.005$ limit excludes the smaller scales, where the slope is steepest. We therefore treat $1.507$ as a property of the fitting window, and take $d_2 \approx 1.9$ at the smallest resolved scales as the better estimate. The regression error of $\pm 0.007$ is much smaller than this range and does not describe the uncertainty.
 
-The negligible difference in $d_2$ with and without the Theiler window (1.506 vs 1.507) confirms that temporal correlations do not significantly bias the dimension estimate, and convergence analysis shows that $d_2$ stabilises from around 10\% of the trajectory length onward. These results confirm that the attractor has a weakly fractal, near-2D geometry, which supports the feasibility of applying grid-based data assimilation on a $50^3$ grid to resolve the relevant state space effectively.
+Theory requires $d_2 \leq d_1$, where $d_1$ is the information dimension \citep{hentschelInfiniteNumberGeneralized1983}, and $d_1$ does not exceed the Lyapunov dimension for an ergodic measure of a smooth diffeomorphism on a compact manifold \citep{ledrappierMetricEntropyDiffeomorphisms1985}. The estimates satisfy $d_2 \leq D_{\rm KY}$, but a value that is too low satisfies the inequality as easily as a correct one, so this is not a confirmation. The Theiler window has almost no effect on the main estimate ($1.507$ with, $1.506$ without), because it removes only about 0.04\% of the pairs. A low attractor dimension also does not show that a $50^3$ grid resolves a density on it. That is tested in Section~\ref{sec:results_grid}.
 
 \subsection{SDE ensemble behaviour}\label{sec:results_sde}
 
-Ensemble realisations of the spring-slider SDE, shown in Figure~\ref{fig:sde_group}, reveal that the location of the stochastic forcing has a significant impact on the spread of the slip velocity $x_1$. When additive noise is applied directly to $x_1$, the mean ensemble spread $\bar{\sigma}(x_1)$ over $t \in [400, 800]$ ranges from 0.39 to 0.83 as the noise amplitude $\sigma$ increases from $5 \times 10^{-3}$ to $2 \times 10^{-2}$. In contrast, when the same amplitude of noise is applied to the slow variables $(x_2, x_3)$, the mean spread in $x_1$ is substantially larger, ranging from 0.85 to 0.94 across the same noise amplitudes.
+Figure~\ref{fig:sde_group} shows ensembles for each type of noise. With noise on $x_1$, the mean ensemble spread $\bar{\sigma}(x_1)$ over $t \in [400, 800]$ rises from 0.39 to 0.83 as $\sigma$ increases from $5 \times 10^{-3}$ to $2 \times 10^{-2}$. With independent noise of the same amplitude on $x_2$ and $x_3$, it is 0.85 to 0.94. For comparison, the standard deviation of $x_1$ on the attractor is 0.98. Most of these values are close to that ceiling, so they measure how soon the members lose their common phase and not how strongly the noise projects onto $x_1$. The ordering is not caused by forcing two variables instead of one: at $\sigma = 0.01$, noise on $x_2$ alone gives 0.88 and on $x_3$ alone 0.87. It does depend on the noise being independent. With one shared increment the spread at $\sigma = 0.02$ is 0.83, the same as for noise on $x_1$.
 
 \subsection{Bayesian data assimilation}
 \label{sec:results_da_det}
 \label{sec:results_da_sde}
 
-Figure \ref{fig:assim_ba_group} shows the grid-based Bayesian filter and RTS smoother posterior mean $\pm 1\sigma$ for all three state variables under three truth scenarios with observations on $x_1$ alone.
+Figure~\ref{fig:assim_ba_group} shows the filter and smoother means $\pm 1\sigma$ for all three state variables under the three truth scenarios, with observations of $x_1$ alone. Table~\ref{tab:assim} gives the scores.
 
-The ODE case with matched deterministic truth (Fig. \ref{fig:det_ass}) achieves a mean tracking skill of 0.629, with a z-score standard deviation of 1.018, indicating that the filter is well-calibrated and does not suffer from ensemble collapse or underdispersion.
+\begin{table*}
+  \centering
+  \caption{Assimilation scores over 40 observations, one realisation per case. The RMSE is that of the posterior mean at observation times. For reference, the RMSE of the raw observations of $x_1$ is 0.045, 0.057 and 0.053. A calibrated posterior has a z-score standard deviation of 1 and a mean mass score of 0.5. Brackets give 95\% block-bootstrap intervals.}
+  \label{tab:assim}
+  \begin{tabular}{llccccc}
+    \hline
+    Truth & Estimator & RMSE $x_1$ & RMSE $x_2$ & RMSE $x_3$ & z-score std & mean $q$ \\
+    \hline
+    ODE & filter & 0.046 & 0.188 & 0.143 & 1.056 & 0.629 [0.53, 0.73] \\
+     & smoother & 0.043 & 0.068 & 0.063 & 1.018 [0.79, 1.18] & 0.723 \\
+    SDE($x_1$) & filter & 0.052 & 0.154 & 0.104 & 1.282 & 0.646 [0.57, 0.72] \\
+     & smoother & 0.048 & 0.043 & 0.037 & 1.435 [0.99, 1.82] & 0.703 \\
+    SDE($x_2x_3$) & filter & 0.050 & 0.268 & 0.216 & 1.179 & 0.622 [0.49, 0.74] \\
+     & smoother & 0.046 & 0.155 & 0.149 & 1.090 [0.90, 1.24] & 0.572 \\
+    \hline
+  \end{tabular}
+\end{table*}
 
-Under model-truth mismatch, the SDE($x_1$) (Fig. \ref{fig:sde_x1_ass}) and SDE($x_2 x_3$) (Fig. \ref{fig:sde_x23_ass}) cases with a deterministic forward model yield mean tracking skills of 0.646 and 0.622 respectively; all three skills cluster within 0.62--0.65.
+The filter follows $x_1$ in all three cases, but its error in $x_1$ is no smaller than that of the raw observations in the ODE case, and only slightly smaller in the others. Its main value is in the two unobserved variables, which start from a prior with a standard deviation of 1.5.
 
-However, the z-score standard deviations, shown in Figure~\ref{fig:zscore_kde}, reveal differences in calibration: the SDE($x_1$) case is overdispersed (z-score std 1.435), while SDE($x_2 x_3$) is near well-calibrated (z-score std 1.090).
-In all cases, the RTS smoother's backward pass improves the posterior estimates.
+The z-score standard deviations (Fig.~\ref{fig:zscore_kde}) are above 1 in every case, which suggests over-confidence, most clearly for the SDE($x_1$) smoother at 1.435. The differences between cases are not significant: the intervals in Table~\ref{tab:assim} overlap, and removing one observation with $|z| = 4.55$ lowers 1.435 to 1.26. The mean mass scores of 0.62--0.65 also overlap.
 
-In constraining the $x_2$ and $x_3$ posteriors, the smoother has a large impact on the accuracy of the unobserved variables. For the ODE and SDE($x_1$) cases, the filter and to a greater extent the smoother constrains the unobserved variables well, with a good estimation of uncertainty in the posterior. However, in the SDE($x_2 x_3$) case, when there is a large jump in the slow variables to outside the typical attractor bounds, the filter PDF for these loses contact with the true trajectory, leading to larger errors. The smoother helps to partially recover the true state during these episodes.
+The smoother lowers the RMSE of every variable in every case, by 7--8\% in $x_1$ and by 31--72\% in $x_2$ and $x_3$. It does not improve calibration throughout. The z-score standard deviation of SDE($x_1$) rises from 1.28 to 1.44. In the ODE and SDE($x_1$) cases the smoothed spread of $x_2$ and $x_3$ is two to three times wider than the errors (z-score standard deviations of 0.30--0.39). In the SDE($x_2x_3$) case the truth moves slightly outside the range of the deterministic attractor near $t = 551$--$571$, and the filter error in $x_2$ and $x_3$ reaches 2.9 standard deviations. The smoother partly corrects this.
 
+These numbers describe one realisation. When the two SDE cases are repeated with 80 random seeds, the filter's z-score standard deviation exceeds 2 in 21\% of runs with noise on $x_1$ and in 50\% of runs with noise on $x_2$ and $x_3$. The realisations shown here are among the better ones. They were generated without a stored random seed, so they survive only in the saved data.
 
+\subsection{Sensitivity to the grid}
+\label{sec:results_grid}
+
+We measured the variance that interpolation adds to a density at the sub-step used for assimilation. Per unit time it is 61, 16 and 6.7 times the variance that the SDE noise ($\sigma^2 = 10^{-4}$) adds to $x_1$, $x_2$ and $x_3$. After one observation interval of 4 time units, the median predicted spread in $x_1$ is 0.208 on the grid and 0.145 for particles that are moved without interpolation. The numerical spread is therefore larger than the model error that the SDE cases are meant to represent.
+
+The calibration scores depend on the grid as a result. With the same truths and observations, the smoother's z-score standard deviations for the ODE, SDE($x_1$) and SDE($x_2x_3$) cases are 1.02, 1.44 and 1.09 on the $50^3$ grid, 1.08, 1.12 and 1.04 on a $52^3$ grid, and 0.76, 0.79 and 0.74 on a $140^3$ grid. The contrast between the cases at $50^3$ is not a property of the system. Part of the cause is the spacing in $x_1$: with nodes 2.5 observation errors apart, the posterior spread depends on where the observation falls between two nodes.
+
+The flow also produces structure that no fixed grid can follow for long. Phase-space volume contracts as $e^{-0.076t}$ and the thinnest direction as $e^{-0.081t}$, a factor of 0.72 over 4 time units and $2\times10^{-6}$ over the 160 time units of the assimilation window.
 
 \subsection{Forecasting}
 \label{sec:results_event_forecast}
 
-Figure \ref{fig:forecast} shows the Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). All three cases track the unseen forward trajectory well initially. In the ODE case, the posterior mean dampens relative to the true trajectory after 3--4 events; the SDE cases lose phase alignment sooner, with SDE($x_2 x_3$) drifting earliest.
+Figure~\ref{fig:forecast} shows forecasts of $x_1$ after assimilating 115 observations at $\Delta t_{\rm obs} = 10$. The forecast mean is damped from the first event onward: in the ODE case the first two large events are forecast with peaks of 0.65 and 0.15, against 1.43 and 2.52 in the truth. This is expected of a mean over a spreading distribution, but part of the spreading is numerical.
 
 \begin{figure*}
   \centering
@@ -69,34 +93,37 @@ Figure \ref{fig:forecast} shows the Bayesian forecast of $x_1$ following assimil
       \begin{subfigure}[t]{0.32\linewidth}
         \centering
         \includegraphics[width=\linewidth,keepaspectratio]{figures/fig4_bayes_det_assimilation_lines_x123.pdf}
-        \caption{Matched deterministic ODE truth (mean tracking skill 0.629). Rows: $x_1$, $x_2$, $x_3$; columns: filter posterior mean $\pm 1\sigma$ (left), RTS smoother (right). Dots: observations ($\sigma_{\rm obs} = 0.05$). Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
+        \caption{Matched deterministic ODE truth (mean mass score 0.629). Rows: $x_1$, $x_2$, $x_3$; columns: filter posterior mean $\pm 1\sigma$ (left), RTS smoother (right). Dots: noisy observations of $x_1$ ($\sigma_{\rm obs} = 0.05$). Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
         \label{fig:det_ass}
       \end{subfigure}\hfill
       \begin{subfigure}[t]{0.32\linewidth}
         \centering
         \includegraphics[width=\linewidth,keepaspectratio]{figures/fig5_bayes_sde_assimilation_lines_x123.pdf}
-        \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (mean tracking skill 0.646). Same layout as (a).}
+        \caption{SDE($x_1$) truth ($\sigma_{\rm SDE} = 0.01$) with deterministic forward model (mean mass score 0.646). Same layout as (a).}
         \label{fig:sde_x1_ass}
       \end{subfigure}\hfill
       \begin{subfigure}[t]{0.32\linewidth}
         \centering
         \includegraphics[width=\linewidth,keepaspectratio]{figures/fig5_bayes_sde_x23_assimilation_lines_x123.pdf}
-        \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) with deterministic forward model (mean tracking skill 0.622). Same layout as (a). Noise entering the slow variables broadens $x_2$, $x_3$ posteriors.}
+        \caption{SDE($x_2 x_3$) truth ($\sigma_{\rm SDE} = 0.01$ on $x_2, x_3$) with deterministic forward model (mean mass score 0.622). Same layout as (a).}
         \label{fig:sde_x23_ass}
       \end{subfigure}
-      \caption{Grid-based Bayesian filter and smoother posterior mean $\pm 1\sigma$ ($50^3$ grid, $N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units, $\sigma_{\rm obs} = 0.05$) for all three state variables under three truth scenarios with observations on $x_1$ alone. Each panel shows six sub-panels (rows: $x_1$, $x_2$, $x_3$; columns: filter, smoother). \textit{(a)} Matched ODE model (skill 0.629). \textit{(b)} SDE($x_1$) truth with deterministic model (skill 0.646). \textit{(c)} SDE($x_2 x_3$) truth with deterministic model (skill 0.622). Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
+      \caption{Grid-based Bayesian filter and smoother posterior mean $\pm 1\sigma$ ($50^3$ grid, $N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units, $\sigma_{\rm obs} = 0.05$) for all three state variables under three truth scenarios with observations on $x_1$ alone. Each panel shows six sub-panels (rows: $x_1$, $x_2$, $x_3$; columns: filter, smoother). The grey line in the $x_1$ row is the undamped, noise-free trajectory, which is the truth in (a) and only a reference in (b) and (c), where the truth is a faint dashed line. The true $x_2$ and $x_3$ are not drawn. \textit{(a)} Matched ODE model. \textit{(b)} SDE($x_1$) truth. \textit{(c)} SDE($x_2 x_3$) truth, with one noise increment shared by $x_2$ and $x_3$. Scores are given in Table~\ref{tab:assim}. Full marginal PDFs in Fig.~\ref{fig:assim_heatmap_group}.}
       \label{fig:assim_ba_group}
     \end{minipage}
   }
 \end{figure*}
 
-The smoothed z-score $z(t)$, shown in the right column of Figure~\ref{fig:forecast}, crosses the skill threshold of 1.5 at skill horizons of 83 time units ($0.38\,\tau_L$) for the ODE truth, 145 time units ($0.67\,\tau_L$) for the SDE($x_1$) truth, and 69 time units ($0.32\,\tau_L$) for the SDE($x_2 x_3$) truth. The coverage horizons (Fig.~\ref{fig:calibration}), defined as the last time the running $\pm 1\sigma$ coverage fraction remains $\geq 68\%$, are 122 time units ($0.56\,\tau_L$) for the ODE case, 120 time units ($0.55\,\tau_L$) for the SDE($x_1$) case, and 80 time units ($0.37\,\tau_L$) for the SDE($x_2 x_3$) case.
+The smoothed z-score, shown in the right column of Figure~\ref{fig:forecast}, crosses 1.5 at 83 time units ($0.38\,\tau_L$) for the ODE truth, 145 ($0.67\,\tau_L$) for SDE($x_1$) and 69 ($0.32\,\tau_L$) for SDE($x_2x_3$). These horizons are fragile. They fall just after large events, and raising the threshold from 1.5 to 1.6 moves the ODE horizon from 83 to 153 time units and reverses its order with SDE($x_1$). The running coverage (Fig.~\ref{fig:calibration}) was last at or above 68\% at 122, 120 and 80 time units, and first fell below it at 98, 121 and 81.
 
+None of the forecasts beats climatology for long. The RMSE of the forecast mean exceeds that of a constant equal to the attractor mean after 79, 77 and 74 time units in the three cases, which is about one cycle. The longer SDE($x_1$) skill horizon therefore reflects a wider stated spread and not a more accurate forecast.
+
+\paragraph{Limits of the forecast experiment.} Three problems restrict what these runs can show. First, in both SDE cases the truth leaves the grid during assimilation. Slip events reach $x_1 = 7.0$ and $6.2$, and the grid ends at 3.58. The truth is off the grid at 15 and 21 of the 115 observations, and the posterior collapses onto a single node at 7 and 9 analyses. The filter had no working check for this. Second, all three forecasts relax to the same state at long lead, with mean $-0.089$ and standard deviation 0.456, close to the unstable steady state. The attractor has mean $-0.65$ and standard deviation 0.98. This end state changes with grid size, so it is numerical. Third, in the ODE case, particles moved without interpolation keep $z$ below the threshold for the full 475 time units. The 83 time units found here is a limit of the grid and not of the dynamics.
 
 \begin{figure*}
   \centering
   \includegraphics[width=\linewidth]{figures/figE_forecast_comparison.pdf}
-  \caption{Free Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units spanning 15 stick-slip events ($t \in [430, 1550]$, $\approx 5.2\,\tau_L$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row corresponds to one truth case. \textit{Left:} posterior mean $\pm 1\sigma$ of $x_1$ vs lead time; grey shading marks the assimilation window (lead time $< 0$); observations (dots) and true $x_1$ (solid) are overlaid. \textit{Right:} posterior-normalised z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint: instantaneous; solid: rolling-mean smoothed over $\approx 20$ time units); dashed horizontal line at $z = 1.5$ marks the skill horizon threshold. Skill horizons (smoothed $z$ first exceeding 1.5): ODE truth 83 time units ($0.38\,\tau_L$); SDE($x_1$) truth 145 time units ($0.67\,\tau_L$); SDE($x_2 x_3$) truth 69 time units ($0.32\,\tau_L$). The running calibration diagnostics are shown in Fig.~\ref{fig:calibration}; full marginal probability distributions are in Fig.~\ref{fig:full-marginal-forecast}.}
+  \caption{Free Bayesian forecast of $x_1$ following assimilation of $N_{\rm obs} = 115$ observations at $\Delta t_{\rm obs} = 10$ time units ($t \in [430, 1570]$; $\sigma_{\rm obs} = 0.05$; $50^3$ grid). Each row corresponds to one truth case. \textit{Left:} posterior mean $\pm 1\sigma$ of $x_1$ vs lead time; grey shading marks the assimilation window (lead time $< 0$); noisy observations (dots) and true $x_1$ (dashed) are overlaid. \textit{Right:} posterior-normalised z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint: instantaneous; solid: rolling-mean smoothed over $\approx 20$ time units); dashed horizontal line at $z = 1.5$ marks the skill horizon threshold. Thin vertical lines mark the large events of the undamped trajectory in every row, not those of the SDE truths. Skill horizons (smoothed $z$ first exceeding 1.5 after lead time 0): ODE truth 83 time units ($0.38\,\tau_L$); SDE($x_1$) truth 145 time units ($0.67\,\tau_L$); SDE($x_2 x_3$) truth 69 time units ($0.32\,\tau_L$). The running calibration diagnostics are shown in Fig.~\ref{fig:calibration}; full marginal probability distributions are in Fig.~\ref{fig:full-marginal-forecast}.}
   \label{fig:forecast}
 \end{figure*}
 
@@ -105,17 +132,66 @@ The smoothed z-score $z(t)$, shown in the right column of Figure~\ref{fig:foreca
   \begin{subfigure}[b]{0.8\textwidth}
   \centering
   \includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{figures/fig7_zscore_kde_facet.pdf}
-  \caption{Kernel density estimates of the posterior z-score $z = (x_1^{\rm true} - \mu)/\sigma$ evaluated at each observation time, for the filter (solid) and smoother (dashed) under three truth scenarios: ODE (blue), SDE($x_1$) (red), SDE($x_2 x_3$) (green). The reference $\mathcal{N}(0,1)$ curve (grey) indicates ideal calibration. Broadened tails under SDE truth reflect episodes where the stochastic truth departs from the deterministic prior.}\label{fig:zscore_kde}
+  \caption{Kernel density estimates of the posterior z-score $z = (x_1^{\rm true} - \mu)/\sigma$ evaluated at each observation time, for the filter (top row) and smoother (bottom row) under three truth scenarios: ODE (blue), SDE($x_1$) (red), SDE($x_2 x_3$) (green). The dotted grey curve is $\mathcal{N}(0,1)$, the ideal for a Gaussian posterior.}\label{fig:zscore_kde}
   \end{subfigure}\\
   \begin{subfigure}[b]{0.8\textwidth}
   \centering
   \includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{figures/figE_coverage_zscore.pdf}
-  \caption{Instantaneous z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint) and cumulative mean z-score $\bar{z}(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$ (solid) during the free forecast phase for three truth configurations. Vertical coloured lines mark where $\bar{z}$ first reaches 1.0; horizontal dashed line is $z = 1$; black dashed vertical line is $\tau_L$.}\label{fig:calibration_zscore}
+  \caption{Instantaneous z-score $z(t) = |\hat{x}_1 - x_1^{\rm true}|/\sigma_{\rm post}$ (faint) and cumulative mean z-score $\bar{z}(T) = T^{-1}\!\int_0^T z\,\mathrm{d}t$ (solid) during the free forecast phase for three truth configurations. The horizontal dashed line is $\sqrt{2/\pi} = 0.798$, the expected value for a calibrated Gaussian forecast. Vertical coloured lines mark where $\bar{z}$ first reaches it: 149, 122 and 77 time units. The black dashed vertical line is $\tau_L$.}\label{fig:calibration_zscore}
   \end{subfigure}\\
   \begin{subfigure}[b]{0.8\textwidth}
   \centering
   \includegraphics[width=\linewidth,height=0.22\textheight,keepaspectratio]{figures/figE_coverage_fraction.pdf}
-  \caption{Running ±$1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat{x}_1 - x_1^{\rm true}| \leq \sigma_{\rm post}$. Dashed horizontal line at 68\% (nominal ±$1\sigma$ level); coloured vertical lines mark the coverage horizon $T_{\rm cov}$ (last time the running fraction remains $\geq 68\%$): ODE 122 t.u.\ ($0.56\,\tau_L$); SDE($x_1$) 120 t.u.\ ($0.55\,\tau_L$); SDE($x_2x_3$) 80 t.u.\ ($0.37\,\tau_L$).}\label{fig:coverage}
+  \caption{Running ±$1\sigma$ coverage fraction: at each lead time $T$, the fraction of all forecast steps up to $T$ for which $|\hat{x}_1 - x_1^{\rm true}| \leq \sigma_{\rm post}$. Dashed horizontal line at 68\% (nominal ±$1\sigma$ level); coloured vertical lines mark the coverage horizon $T_{\rm cov}$ (last time the running fraction is $\geq 68\%$): ODE 122 t.u.\ ($0.56\,\tau_L$); SDE($x_1$) 120 t.u.\ ($0.55\,\tau_L$); SDE($x_2x_3$) 80 t.u.\ ($0.37\,\tau_L$).}\label{fig:coverage}
   \end{subfigure}
-  \caption{Calibration diagnostics for the assimilation and forecasting results. \textit{Top:} z-score distributions at observation times quantify filter and smoother fidelity during the assimilation phase ($N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units); model--truth mismatch broadens the tails relative to the ideal $\mathcal{N}(0,1)$. \textit{Middle:} cumulative mean z-score vs.\ lead time during the free forecast ($N_{\rm obs} = 115$, $\Delta t_{\rm obs} = 10$ time units); calibration crossing ($\bar{z} = 1$) arrives sooner under SDE truth. \textit{Bottom:} running ±$1\sigma$ coverage fraction vs.\ lead time; ODE and SDE($x_1$) maintain $\geq 68\%$ coverage to $\approx 120$ t.u., while SDE($x_2 x_3$) drops below at 80 t.u. Together, the panels show that slow-variable model error ($x_2, x_3$ noise) degrades both analysis quality and forecast reliability most severely.}\label{fig:calibration}
+  \caption{Calibration diagnostics for the assimilation and forecasting results. \textit{Top:} z-score distributions at observation times during assimilation ($N_{\rm obs} = 40$, $\Delta t_{\rm obs} = 4$ time units). \textit{Middle:} cumulative mean z-score against lead time in the forecast experiment ($N_{\rm obs} = 115$, $\Delta t_{\rm obs} = 10$ time units). \textit{Bottom:} running $\pm 1\sigma$ coverage fraction against lead time. Each curve is one realisation, so differences between the cases should not be read as effects of the noise.}\label{fig:calibration}
 \end{figure*}
+
+\subsection{Replicated experiments}
+\label{sec:results_replicates}
+
+\begin{table}
+  \centering
+  \caption{Replicated forecasts: 120 replicates per case. Noise is given relative to the attractor's standard deviation. The last two rows use the setting of the main experiments with independent increments. The skill horizon is in time units, with 95\% intervals, over all runs whose truth did not diverge. The horizons in the last two rows come almost entirely from invalid runs.}
+  \label{tab:replicates}
+  \begin{tabular}{lcc}
+    \hline
+    Noise & Valid runs & Skill horizon \\
+    \hline
+    none & 100\% & 97 [90, 103] \\
+    $x_1$, 0.01\% & 100\% & 101 [94, 107] \\
+    $x_2x_3$, 0.01\% & 100\% & 106 [99, 113] \\
+    $x_1$, 0.03\% & 100\% & 104 [97, 110] \\
+    $x_2x_3$, 0.03\% & 99\% & 107 [100, 114] \\
+    $x_1$, 0.1\% & 94\% & 106 [99, 114] \\
+    $x_2x_3$, 0.1\% & 51\% & 105 [95, 113] \\
+    \hline
+    $x_1$, $\sigma = 0.01$ & 14\% & 99 [89, 110] \\
+    $x_2x_3$, $\sigma = 0.01$ & 0\% & 60 [49, 72] \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:replicates} shows the replicated forecasts. For noise small enough to keep the truth on the grid, the skill horizon is about 100 time units whatever the noise. The paired difference between noise on $x_1$ and on $x_2$ and $x_3$ is $-5$ [$-13$, 2] time units at 0.01\% and $-4$ [$-13$, 6] at 0.03\%, where a positive value would mean that noise on $x_2$ and $x_3$ shortens the forecast more. Adding noise at these levels does not shorten the horizon relative to the noise-free case, which confirms that the grid sets it. The filter is over-confident even without model error, with a z-score standard deviation of 1.44.
+
+At the noise amplitude of the main experiments the comparison cannot be made. With noise on $x_2$ and $x_3$ the truth left the grid in every replicate and the filter restarted in 66\% of them. The difference of 39 [23, 55] time units in favour of noise on $x_1$ therefore measures how often the experiment fails.
+
+\begin{table}
+  \centering
+  \caption{Median time in time units for noise to separate a path from its noise-free twin, without a filter (120 starts, stopped at 600). The last column is the mean paired difference between noise on $x_1$ and on $x_2$ and $x_3$ together, with its 95\% interval.}
+  \label{tab:twins}
+  \begin{tabular}{llccccc}
+    \hline
+    $\nu$ & Noise & $x_1$ & $x_2$ & $x_3$ & $x_2x_3$ & Difference \\
+    \hline
+    0 & 0.1\% & 600 & 520 & 600 & 409 & 138 [103, 174] \\
+     & 0.3\% & 368 & 170 & 338 & 166 & 189 [148, 230] \\
+     & 1\% & 135 & 76 & 103 & 73 & 72 [55, 89] \\
+    $10^{-3}$ & 0.1\% & 600 & 600 & 600 & 600 & 0 \\
+     & 0.3\% & 600 & 600 & 600 & 409 & 200 [166, 235] \\
+     & 1\% & 208 & 98 & 172 & 98 & 131 [101, 163] \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Without the filter the two kinds of noise do differ (Table~\ref{tab:twins}). Noise on $x_2$ and $x_3$ separates a path from its noise-free twin sooner than noise of the same relative size on $x_1$, at every level where separation occurs within 600 time units. Most of this comes from the shear stress. Noise on $x_2$ alone takes about half as long as noise on $x_1$ at 0.3\% and 1\% without damping, and noise on $x_3$ alone is close to $x_1$ at 0.3\%. With damping, noise of 0.1\% separates few paths within 600 time units, as expected when the noise-free motion is periodic.

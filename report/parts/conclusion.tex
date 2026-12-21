@@ -1,18 +1,11 @@
-
 % ============================================================
 % CONCLUSION  –  summary in wider context, no new interpretation
 % ============================================================
 
-This paper demonstrates grid-based exact Bayesian filtering and RTS smoothing for state estimation and forecasting in a low-dimensional chaotic system, achieving meaningful skill (0.32--0.67\,$\tau_L$) under model-truth mismatch for both seen and unseen stochastic forcing. The robustness of the filter to unresolved stochastic forcing supports its use for historic state estimation on weakly chaotic fault systems.
+This report applied a grid-based Bayesian filter and RTS smoother to a chaotic spring-slider observed only through its slip velocity. The filter recovered the hidden shear stress and friction state, and the smoother reduced their error by 31--72\%.
 
-The results are consistent with \citet{gualandiDeterministicStochasticChaos2023} in that stochastic stress perturbations on slow fault-state variables reduce predictability more than equivalent noise on slip velocity. For real fault systems, unobserved slow creep fluctuations ($x_2$, $x_3$ analogues) are therefore the primary limit on forecast skill, not stochastic fluctuations in seismic velocity alone.
+Forecasts from the final posterior stayed within their stated uncertainty for 69--145 time units, or 0.32--0.67\,$\tau_L$. At the grid resolution used, interpolation error exceeds the stochastic forcing under study and sets these horizons. They are therefore a property of the implementation and not a measure of the predictability of the system.
 
-Forecast horizons of up to 0.67\,$\tau_L$ (SDE($x_1$) case) with a deliberately simple grid method suggest that exact Bayesian propagation of non-Gaussian posteriors show that these methods can be used on these systems, at least in the low-dimensional limit.
+In 120 replicated forecasts, the type of noise made no detectable difference to the skill horizon. In a test without the filter, noise on shear stress and friction state separated paths sooner than equal relative noise on slip velocity, mostly through the shear stress. Whether this shortens forecasts is an open question that a more accurate filter could answer.
 
-The primary limitation is the exponential scaling of grid-based assimilation with state-space dimension; dimension-reduction techniques would be required to extend this approach beyond low-dimensional systems.
-
-Robustness assessments across initial conditions, stochastic realisations, grid resolutions, and mismatched model parameters would strengthen these conclusions and better bound the skill horizon under realistic conditions.
-
-Future implementations could incorporate process noise in the forward model, compare with Gaussian-mixture or particle-flow filters \citep{diab-monteroEnsembleKalmanAdaptive2025}, or couple the approach to machine-learned reduced-order models to extend applicability to higher-dimensional fault systems.
-
-Grid-based exact Bayesian assimilation is robust to model error and long observation intervals in low-dimensional chaotic systems; practical seismic application will require careful design of grid resolution, observation strategy, and stochastic representation, with event-triggered observations offering a promising path forward for operational networks.
+The cost of the grid grows exponentially with dimension, so the approach is limited to models of this size. The next steps are to reduce the interpolation error, to add process noise to the forward model, and to repeat the comparison with noise small enough for the truth to stay on the grid. Comparison with ensemble, particle-flow or Gaussian-mixture filters \citep{diab-monteroEnsembleKalmanAdaptive2025} would show whether the grid representation has an advantage. Any application to real faults would also need a model with spatial extent and parameters set from data.
