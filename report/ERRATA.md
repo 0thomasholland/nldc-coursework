@@ -1,6 +1,6 @@
 # Corrections to the submitted report
 
-The report as submitted is at commit `ef36a5b`. The `submitted` branch adds later changes that let it build with pdfLaTeX. Section and equation numbers below refer to the submitted version.
+The report as submitted is at commit `50c9256`. The `submitted` branch adds later changes that let it build with pdfLaTeX. Section and equation numbers below refer to the submitted version.
 
 ## Derivation of the density propagation (Section 2, equations 13–18)
 

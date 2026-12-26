@@ -35,7 +35,7 @@ For details, see `report/parts/{introduction,methods,results,discussion,conclusi
 
 ## Repository layout
 
-The code in `code/` is being rebuilt so that every result comes from many realisations. **The report has not caught up with it.** The report's results come from the previous code, at commit [`91d2fe9`](https://github.com/0thomasholland/nldc-coursework/tree/91d2fe9/code).
+The code in `code/` is being rebuilt so that every result comes from many realisations. **The report has not caught up with it.** The report's results come from the previous code, at the [`corrected-report`](https://github.com/0thomasholland/nldc-coursework/tree/corrected-report/code) tag.
 
 ### `code/`
 
